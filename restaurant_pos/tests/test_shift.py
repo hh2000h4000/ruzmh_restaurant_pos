@@ -589,6 +589,18 @@ class TestTheZNumber(ShiftTestBase):
 
 		self.assertFalse(service.summarise(outcome["shift"])["z_number"])
 
+	def test_the_closed_day_keeps_its_refunds(self):
+		"""`05` — ``total_returns`` is "calculated at close", beside the sales and voids."""
+		outcome = service.open_till(pos_profile=self.profile)
+		order = self._sold_by(frappe.session.user)
+		refund = self._refund_one(order)
+		service.close_day(shift_name=outcome["shift"])
+
+		self.assertEqual(
+			frappe.db.get_value("Restaurant Shift", outcome["shift"], "total_returns"),
+			abs(refund["refund_amount"]),
+		)
+
 	def test_the_closed_day_carries_it_onto_the_report(self):
 		outcome = service.open_till(pos_profile=self.profile)
 		service.close_day(shift_name=outcome["shift"])

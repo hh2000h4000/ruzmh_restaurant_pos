@@ -220,6 +220,9 @@ def close_day(*, shift_name: str, force: bool = False, pos_profile: str | None =
 	day.total_sales = report["sales"]
 	day.total_orders = report["orders"]["closed"]
 	day.total_voids = report["voids"]
+	# `05` asks for it "calculated at close" and nothing wrote it: a day that
+	# refunded money read 0.00 on its own record (found in the full-day run).
+	day.total_returns = report["returns"]
 	day.settlement_data = frappe.as_json({"report": report, "tills": closed_tills})
 	day.save(ignore_permissions=True)
 

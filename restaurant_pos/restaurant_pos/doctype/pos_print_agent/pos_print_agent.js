@@ -13,6 +13,18 @@ frappe.ui.form.on("POS Print Agent", {
 			)}</p>`,
 		);
 
+		// A Datetime field writes its own help, the timezone beside it, and skips
+		// translation on the way: said here, as the HTML help above is.
+		// The timezone is written into `df.description` itself, so the words are
+		// taken back out of it before they are looked up.
+		const seen = frm.fields_dict.last_seen;
+		if (seen && seen.df.description) {
+			const zone = seen.get_user_time_zone();
+			const words = seen.df.description.replace(zone, "").replace(/(<br>\s*)+$/, "").trim();
+			seen.df.description = __(words);
+			seen.set_description();
+		}
+
 		if (frm.is_new()) return;
 
 		// D-212 — the everyday way: a short code typed into the installer.

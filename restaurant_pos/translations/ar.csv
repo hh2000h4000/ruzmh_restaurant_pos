@@ -1715,3 +1715,9 @@ Program fingerprint (SHA-256),بصمة الملف (SHA-256)
 Update Automatically,تحديث تلقائي
 Program version,إصدار البرنامج
 Another till is working on this order at this moment. Try again.,جهاز ثاني يشتغل على نفس الطلب الحين. حاول مرة ثانية.
+"The Windows print agent (RPOS-Print-Agent.exe). A till's menu hands it to the computer it runs on, already paired (D-424). Upload it private.",برنامج الطباعة لويندوز. قائمة الكاشير تنزّله على الكمبيوتر اللي هي عليه، ومربوط جاهز. ارفعه خاص (Private).
+"Read from inside the uploaded program on save, as Windows shows it under Properties → Details (D-427). Empty for a program built before it.",يُقرأ من داخل الملف عند الحفظ، مثل ما يعرضه ويندوز في الخصائص ← التفاصيل. فاضي للنسخ اللي قبل 1.6.1.
+"Worked out on save. Every agent with Update Automatically on, and another program, takes this one when it has no paper to print (D-426).",يُحسب عند الحفظ. كل برنامج طباعة «التحديث التلقائي» فيه مفعّل، وعليه ملف ثاني، ياخذ هذا الملف لما ما يكون عنده ورق يطبعه.
+Install the print agent on a till's computer from the till's menu: makes the agent's keys and sets the terminal to print direct (D-424).,تثبيت برنامج الطباعة من قائمة الكاشير: ينشئ مفاتيحه ويضبط نقطة البيع على الطباعة المباشرة.
+"Take the program in Restaurant POS Settings when it changes, at a moment with no paper to print (D-426). Off to keep this computer on its version — to try a new one on another first.",ياخذ الملف اللي في «إعدادات نقاط البيع» لما يتغيّر، في لحظة ما فيها ورق يطبعه. اطفيه عشان يبقى هالكمبيوتر على نسخته، مثلاً تجرّب نسخة جديدة على جهاز ثاني أول.
+The till page that installed this agent from its menu (D-424). Paper from it is taken whatever address the agent reaches the site at (D-425).,صفحة الكاشير اللي ثبّتت هالبرنامج من قائمتها. البرنامج يقبل الورق منها مهما كان العنوان اللي يكلم فيه السيرفر.

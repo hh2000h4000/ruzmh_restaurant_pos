@@ -185,7 +185,7 @@ def create_order(
 	_apply_customer(order, config, customer)
 	_apply_address(order, delivery_address)
 	_apply_cover_count(order, config, cover_count)
-	order.order_type_data = _validated_order_type_data(config, order_type_data, moment="on_open")
+	order.order_type_data = validated_order_type_data(config, order_type_data, moment="on_open")
 
 	totals.calculate(order)
 	order.insert(ignore_permissions=True)
@@ -469,21 +469,29 @@ def _apply_cover_count(order, config, cover_count) -> None:
 	order.cover_count = cint(cover_count)
 
 
-def _validated_order_type_data(config, data: dict | None, *, moment: str) -> dict:
-	"""FR-1.2 — the order type's additional fields."""
+def validated_order_type_data(config, data: dict | None, *, moment: str) -> dict:
+	"""FR-1.2 — the order type's additional fields, checked at ``moment``.
+
+	``on_open`` when the order opens or changes type, ``on_close`` when it is
+	paid (`D-433`). A field shown at ``both`` is checked at each. Answers are
+	keyed by the English label, the one the till sends.
+	"""
 	data = dict(data or {})
 	for row in config.additional_fields or []:
 		if row.show_at not in (moment, "both"):
 			continue
 
+		# The cashier reads the label in their own language on the dialog; a
+		# refusal naming the other one names a field they never saw.
+		label = row.field_label_ar if frappe.local.lang == "ar" and row.field_label_ar else row.field_label
 		value = data.get(row.field_label)
 		if row.is_required and (value is None or str(value).strip() == ""):
-			frappe.throw(_("{0} is required.").format(row.field_label))
+			frappe.throw(_("{0} is required.").format(label))
 
 		if value is not None and row.field_type == "select":
 			options = [line.strip() for line in (row.field_options or "").splitlines() if line.strip()]
 			if options and str(value) not in options:
-				frappe.throw(_("{0} must be one of: {1}").format(row.field_label, ", ".join(options)))
+				frappe.throw(_("{0} must be one of: {1}").format(label, ", ".join(options)))
 
 	return data
 
@@ -1517,7 +1525,7 @@ def change_order_type(
 	order.section = section
 
 	_apply_cover_count(order, target, cover_count if cover_count is not None else order.cover_count)
-	order.order_type_data = _validated_order_type_data(target, order_type_data, moment="on_open")
+	order.order_type_data = validated_order_type_data(target, order_type_data, moment="on_open")
 
 	changed = _reprice_lines(order)
 	_reroute_pending_lines(order)

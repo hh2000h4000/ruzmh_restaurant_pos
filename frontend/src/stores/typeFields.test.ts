@@ -72,6 +72,25 @@ describe("asking", () => {
   });
 });
 
+describe("asking at the close (D-433)", () => {
+  it("asks the closing and the both-moments fields, filled with what is known", async () => {
+    const closing: OrderTypeField = { ...NUMBER, label: "Driver", show_at: "on_close" };
+    const both: OrderTypeField = { ...NUMBER, label: "Pickup", show_at: "both" };
+    const fields = useTypeFieldsStore();
+
+    const answer = fields.ask(type("OT-X", [NUMBER, closing, both]), "on_close", { Pickup: "7" });
+
+    expect(fields.asking?.fields.map((field) => field.label)).toEqual(["Driver", "Pickup"]);
+    expect(fields.asking?.known).toEqual({ Pickup: "7" });
+    fields.answer({ Driver: "Ali", Pickup: "7" });
+    await expect(answer).resolves.toEqual({ Driver: "Ali", Pickup: "7" });
+  });
+
+  it("answers at once when nothing is asked at the close", async () => {
+    await expect(useTypeFieldsStore().ask(HUNGER, "on_close")).resolves.toEqual({});
+  });
+});
+
 describe("opening a bill under a type that asks", () => {
   it("sends what was typed with the order", async () => {
     vi.mocked(orderApi.createOrder).mockResolvedValue({ order_name: "RO-1" } as never);

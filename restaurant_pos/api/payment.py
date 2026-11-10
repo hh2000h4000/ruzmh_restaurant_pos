@@ -31,9 +31,13 @@ def process_payment(
 	promotion: str | None = None,
 	loyalty_points_redeemed: float = 0,
 	manager_override_token: str | None = None,
+	order_type_data: dict | str | None = None,
 	queue_id: str | None = None,
 ) -> dict:
-	"""Settle an order and submit its Sales Invoice (FR-2.7)."""
+	"""Settle an order and submit its Sales Invoice (FR-2.7).
+
+	``order_type_data`` — the order type's questions asked at the close (`D-433`).
+	"""
 	replay = idempotency.previous_result(queue_id)
 	if replay is not None:
 		return replay
@@ -65,6 +69,7 @@ def process_payment(
 		# FR-10.5, D-189 — spent as a discount and checked against the balance
 		# under a lock, inside the same transaction as the invoice.
 		loyalty_points=cint(loyalty_points_redeemed),
+		order_type_data=frappe.parse_json(order_type_data) if order_type_data else None,
 	)
 
 	idempotency.remember(

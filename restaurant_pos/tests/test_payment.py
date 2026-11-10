@@ -693,3 +693,71 @@ class TheZATCAAppsPaymentCode(FrappeTestCase):
 		fill_zatca_means(doc, "30")
 
 		self.assertIsNone(doc.get(ZATCA_MEANS_FIELD))
+
+
+class TestOrderTypeFieldsAtClose(PaymentTestBase):
+	"""`D-433` — a field shown "on close" is asked, and enforced, at payment."""
+
+	def setUp(self):
+		super().setUp()
+		config = frappe.get_doc("Restaurant Order Type", self.order_type)
+		config.append(
+			"additional_fields",
+			{
+				"field_label": "Driver",
+				"field_label_ar": "السائق",
+				"field_type": "text",
+				"show_at": "on_close",
+				"is_required": 1,
+			},
+		)
+		config.append(
+			"additional_fields",
+			{
+				"field_label": "Pickup",
+				"field_label_ar": "رمز الاستلام",
+				"field_type": "text",
+				"show_at": "both",
+				"is_required": 1,
+			},
+		)
+		config.save(ignore_permissions=True)
+
+	def tearDown(self):
+		frappe.db.rollback()
+		config = frappe.get_doc("Restaurant Order Type", self.order_type)
+		config.additional_fields = [
+			row for row in config.additional_fields if row.field_label not in ("Driver", "Pickup")
+		]
+		config.save(ignore_permissions=True)
+		frappe.clear_cache(doctype="Restaurant Order Type")
+		frappe.db.commit()
+		super().tearDown()
+
+	def _opened(self):
+		order = self._order(order_type_data={"Pickup": "7"})
+		orders.add_item(order, item=ITEM, qty=1)
+		order.reload()
+		return order
+
+	def test_the_close_field_is_not_asked_at_the_open(self):
+		order = self._opened()
+		self.assertEqual(frappe.parse_json(order.order_type_data), {"Pickup": "7"})
+
+	def test_a_required_close_field_refuses_the_payment(self):
+		order = self._opened()
+		with self.assertRaises(frappe.ValidationError):
+			self._pay(order)
+		self.assertFalse(frappe.db.get_value("Restaurant Order", order.name, "sales_invoice"))
+
+	def test_the_answer_at_payment_is_kept_beside_the_open_one(self):
+		order = self._opened()
+		self._pay(order, order_type_data={"Driver": "Ali"})
+
+		saved = frappe.parse_json(frappe.db.get_value("Restaurant Order", order.name, "order_type_data"))
+		self.assertEqual(saved, {"Pickup": "7", "Driver": "Ali"})
+
+	def test_a_both_field_cleared_at_the_close_is_refused(self):
+		order = self._opened()
+		with self.assertRaises(frappe.ValidationError):
+			self._pay(order, order_type_data={"Driver": "Ali", "Pickup": ""})

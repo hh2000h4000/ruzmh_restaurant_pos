@@ -17,6 +17,7 @@ import TenderSheet from "@/components/order/TenderSheet.vue";
 import { formatNumber, methodName, pick, t } from "@/i18n";
 import { useOrderStore } from "@/stores/order";
 import { useSessionStore } from "@/stores/session";
+import { useTypeFieldsStore } from "@/stores/typeFields";
 
 /**
  * Screen 6 — payment, **inside the order screen** (`D-386`).
@@ -58,6 +59,7 @@ const emit = defineEmits<{
 
 const session = useSessionStore();
 const orders = useOrderStore();
+const typeFields = useTypeFieldsStore();
 
 const orderName = props.orderName;
 
@@ -638,6 +640,23 @@ function onApproved(token: string): void {
   void confirm();
 }
 
+/**
+ * What the cashier typed at the close, kept for a second press: a payment the
+ * server refuses for another reason must not make them type it all again.
+ */
+const closeAnswers = ref<Record<string, string>>({});
+
+/** The order type's "on close" questions, filled with what is known (`D-433`). */
+async function askAtClose(): Promise<Record<string, string> | null> {
+  const bill = orders.order?.order_name === orderName ? orders.order : null;
+  const type = session.orderTypes.find((row) => row.name === bill?.order_type);
+  if (!bill || !type) return {};
+
+  const answers = await typeFields.ask(type, "on_close", { ...bill.order_type_data, ...closeAnswers.value });
+  if (answers) closeAnswers.value = answers;
+  return answers;
+}
+
 async function confirm(): Promise<void> {
   if (!canConfirm.value) return;
 
@@ -651,6 +670,16 @@ async function confirm(): Promise<void> {
   if (needsApproval.value && !overrideToken.value) {
     askingPin.value = true;
     return;
+  }
+
+  // `D-433` — the type's questions for the close, before any money is taken.
+  // Online only: offline selling is frozen (`D-083`) and its queue entry does
+  // not carry them.
+  let asked: Record<string, string> = {};
+  if (!offline.value) {
+    const answers = await askAtClose();
+    if (!answers) return;
+    asked = answers;
   }
 
   busy.value = true;
@@ -685,6 +714,7 @@ async function confirm(): Promise<void> {
       promotion: chosenPromotion.value,
       manager_override_token: overrideToken.value,
       loyalty_points_redeemed: loyaltyPoints.value,
+      order_type_data: asked,
     });
   } catch (cause) {
     failure.value = cause instanceof Error ? cause.message : String(cause);

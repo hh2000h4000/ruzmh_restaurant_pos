@@ -17,12 +17,14 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { LoyaltyOffer } from "@/api/order";
+import type { LoyaltyOffer, OrderDetail } from "@/api/order";
 import type { PaymentMethodOption, PaymentSummary } from "@/api/payment";
 import * as giftCardApi from "@/api/giftCard";
 import * as paymentApi from "@/api/payment";
+import { useOrderStore } from "@/stores/order";
 import { useSessionStore } from "@/stores/session";
-import type { PosSession } from "@/types/session";
+import { useTypeFieldsStore } from "@/stores/typeFields";
+import type { OrderTypeField, PosSession } from "@/types/session";
 import PaymentPane from "@/components/order/PaymentPane.vue";
 
 const ORDER = "RO-2026-09-00001";
@@ -586,5 +588,61 @@ describe("paying with a gift card", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("رقم البطاقة");
+  });
+});
+
+describe("the order type's questions at the close (D-433)", () => {
+  const DRIVER: OrderTypeField = {
+    label: "Driver",
+    label_ar: "السائق",
+    type: "text",
+    options: [],
+    is_required: 1,
+    show_at: "on_close",
+    placeholder: null,
+  };
+
+  async function billWithDriver() {
+    useSessionStore().data = {
+      can_sell: true,
+      order_types: [{ name: "OT-DELIVERY", additional_fields: [DRIVER] }],
+    } as unknown as PosSession;
+    useOrderStore().order = {
+      order_name: ORDER,
+      order_type: "OT-DELIVERY",
+      order_type_data: { "App Order No": "29541" },
+      items: [],
+    } as unknown as OrderDetail;
+    vi.mocked(paymentApi.processPayment).mockResolvedValue({ order_name: ORDER } as never);
+
+    const wrapper = await open(summary());
+    await tender(wrapper, "نقد");
+    confirmButton(wrapper).click();
+    await flushPromises();
+    return wrapper;
+  }
+
+  it("asks before taking the money, and sends the answer with it", async () => {
+    await billWithDriver();
+
+    const fields = useTypeFieldsStore();
+    expect(fields.asking?.fields.map((field) => field.label)).toEqual(["Driver"]);
+    expect(paymentApi.processPayment).not.toHaveBeenCalled();
+
+    fields.answer({ Driver: "Ali" });
+    await flushPromises();
+
+    expect(vi.mocked(paymentApi.processPayment).mock.calls[0][0]).toMatchObject({
+      order_type_data: { Driver: "Ali" },
+    });
+  });
+
+  it("takes nothing when the cashier backs out", async () => {
+    await billWithDriver();
+
+    useTypeFieldsStore().answer(null);
+    await flushPromises();
+
+    expect(paymentApi.processPayment).not.toHaveBeenCalled();
   });
 });

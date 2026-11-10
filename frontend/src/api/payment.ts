@@ -147,6 +147,8 @@ export function processPayment(payload: {
   manager_override_token?: string | null;
   /** Points the customer spends on this bill (`FR-10.5`, `D-189`). */
   loyalty_points_redeemed?: number;
+  /** The order type's questions answered at the close (`D-433`). */
+  order_type_data?: Record<string, string>;
 }): Promise<PaymentResult> {
   return mutate<PaymentResult>("payment.process_payment", payload);
 }

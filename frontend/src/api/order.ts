@@ -257,6 +257,8 @@ export interface OrderDetail extends OrderSummary {
   cover_count: number;
   /** Printed on every station's ticket, unlike a line's own note (FR-2.9). */
   notes: string | null;
+  /** The type's questions as answered so far, keyed by label (`D-433`). */
+  order_type_data: Record<string, string>;
   opened_at: string;
   items: OrderLine[];
   /** Tickets still on their way to a printer — the screen checks back while this is above zero. */

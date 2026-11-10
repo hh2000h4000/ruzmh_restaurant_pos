@@ -144,6 +144,7 @@ export function toOrderDetail(state: LocalOrderState, pricing: Pricing): OrderDe
     delivery_address_line: null,
     cover_count: state.cover_count,
     notes: state.notes,
+    order_type_data: {},
     opened_at: state.opened_at,
     items,
   };

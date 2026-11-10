@@ -1158,6 +1158,9 @@ def get_order(order_name: str) -> dict:
 		else None,
 		"cover_count": order.cover_count,
 		"notes": order.notes,
+		# What the type's questions were answered with at the open, so the close
+		# asks only what is still missing (`D-433`).
+		"order_type_data": frappe.parse_json(order.order_type_data) if order.order_type_data else {},
 		"opened_at": order.opened_at,
 		"items": [
 			{

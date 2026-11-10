@@ -65,6 +65,7 @@ def process_payment(
 	promotion: str | None = None,
 	override_token: str | None = None,
 	loyalty_points: int = 0,
+	order_type_data: dict | None = None,
 ) -> dict:
 	"""Settle an order and submit its Sales Invoice (FR-2.7)."""
 	# BR-044 is in here too (D-058): taking money is the sale, not a step after
@@ -74,6 +75,17 @@ def process_payment(
 
 	if not order.items or all(row.status == "void" for row in order.items):
 		frappe.throw(_("An empty order cannot be paid."))
+
+	# `D-433` — the order type's questions for the close, checked where the bill
+	# closes: here, the one place a bill is closed. What was answered at the
+	# open is kept; an answer given now for the same field replaces it.
+	from restaurant_pos.utils.order import validated_order_type_data
+
+	config = frappe.get_cached_doc("Restaurant Order Type", order.order_type)
+	known = frappe.parse_json(order.order_type_data) if order.order_type_data else {}
+	order.order_type_data = validated_order_type_data(
+		config, {**(known or {}), **(order_type_data or {})}, moment="on_close"
+	)
 
 	blocker = invoice_blocker(order)
 	if blocker:

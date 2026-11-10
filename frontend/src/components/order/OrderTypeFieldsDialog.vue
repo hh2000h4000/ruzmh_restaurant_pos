@@ -8,8 +8,8 @@ import { useTypeFieldsStore } from "@/stores/typeFields";
 
 /**
  * The order type's questions — "App Order No" and whatever else a restaurant
- * adds to a type (FR-1.2, `D-409`). One dialog for opening and for converting,
- * because it is one question: what does this type need to know?
+ * adds to a type (FR-1.2, `D-409`). One dialog for opening, converting and
+ * paying (`D-433`), because it is one question: what does this type need to know?
  *
  * The keys under the finger are `CodePad`'s, shown only on a till with no
  * keyboard of its own (`D-250`, `D-277`): a platform's order number is read off
@@ -24,7 +24,9 @@ const active = ref(0);
 watch(
   () => store.asking,
   (asking) => {
-    values.value = Object.fromEntries((asking?.fields ?? []).map((field) => [field.label, ""]));
+    values.value = Object.fromEntries(
+      (asking?.fields ?? []).map((field) => [field.label, String(asking?.known[field.label] ?? "")]),
+    );
     active.value = 0;
   },
 );

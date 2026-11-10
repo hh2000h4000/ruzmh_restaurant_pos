@@ -1732,3 +1732,17 @@ Scheduler never ran,ما اشتغلت أبداً
 Shift Date,تاريخ اليوم,Restaurant Shift
 open,مفتوح,Restaurant Shift
 closed,مقفول,Restaurant Shift
+Label (English),الاسم (إنجليزي),OT Additional Field
+Label (Arabic),الاسم (عربي),OT Additional Field
+Type,النوع,OT Additional Field
+Options,الخيارات,OT Additional Field
+One option per line.,خيار في كل سطر.,OT Additional Field
+Show At,يُسأل عند,OT Additional Field
+Required,إلزامي,OT Additional Field
+Placeholder,نص توضيحي,OT Additional Field
+text,نص,OT Additional Field
+number,رقم,OT Additional Field
+select,قائمة اختيار,OT Additional Field
+on_open,فتح الطلب,OT Additional Field
+on_close,الدفع,OT Additional Field
+both,الفتح والدفع,OT Additional Field

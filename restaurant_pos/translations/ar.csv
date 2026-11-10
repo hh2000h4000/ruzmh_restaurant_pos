@@ -1721,3 +1721,14 @@ Another till is working on this order at this moment. Try again.,جهاز ثان
 Install the print agent on a till's computer from the till's menu: makes the agent's keys and sets the terminal to print direct (D-424).,تثبيت برنامج الطباعة من قائمة الكاشير: ينشئ مفاتيحه ويضبط نقطة البيع على الطباعة المباشرة.
 "Take the program in Restaurant POS Settings when it changes, at a moment with no paper to print (D-426). Off to keep this computer on its version — to try a new one on another first.",ياخذ الملف اللي في «إعدادات نقاط البيع» لما يتغيّر، في لحظة ما فيها ورق يطبعه. اطفيه عشان يبقى هالكمبيوتر على نسخته، مثلاً تجرّب نسخة جديدة على جهاز ثاني أول.
 The till page that installed this agent from its menu (D-424). Paper from it is taken whatever address the agent reaches the site at (D-425).,صفحة الكاشير اللي ثبّتت هالبرنامج من قائمتها. البرنامج يقبل الورق منها مهما كان العنوان اللي يكلم فيه السيرفر.
+Failed Postings,ترحيل فشل
+Days Left Open,أيام ما انقفلت
+Items Below Zero,أصناف بالسالب
+Scheduler,المهام الخلفية
+Scheduler running,شغّالة
+Scheduler off,مطفية
+Scheduler stopped since {0},واقفة من {0}
+Scheduler never ran,ما اشتغلت أبداً
+Shift Date,تاريخ اليوم,Restaurant Shift
+open,مفتوح,Restaurant Shift
+closed,مقفول,Restaurant Shift

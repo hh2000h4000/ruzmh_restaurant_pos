@@ -1,0 +1,18 @@
+{
+ "color": "#E24C4C",
+ "creation": "2026-11-10 16:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Number Card",
+ "idx": 0,
+ "is_public": 1,
+ "is_standard": 1,
+ "label": "Failed Postings",
+ "method": "restaurant_pos.api.posting_watch.failed_batches",
+ "modified": "2026-11-10 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "Failed Postings",
+ "owner": "Administrator",
+ "show_percentage_stats": 0,
+ "type": "Custom"
+}

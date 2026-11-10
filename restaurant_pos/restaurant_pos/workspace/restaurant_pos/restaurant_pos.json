@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"RPOS Tiles\", \"col\": 12}}, {\"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Open the till\", \"col\": 3}}, {\"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"POS User Guide\", \"col\": 3}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Branches and Devices\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"The menu\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Staff\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"The floor\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Printing\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Offers and Loyalty\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Daily Work\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Books and Logs\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Reports\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Settings\", \"col\": 4}}]",
+ "content": "[{\"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"RPOS Tiles\", \"col\": 12}}, {\"id\": \"MlWozwF5IC\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Failed Postings\", \"col\": 3}}, {\"id\": \"0vGobe39Uj\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Days Left Open\", \"col\": 3}}, {\"id\": \"ioNC3AQzpk\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Items Below Zero\", \"col\": 3}}, {\"id\": \"9Pv7mRiRWJ\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Scheduler\", \"col\": 3}}, {\"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Open the till\", \"col\": 3}}, {\"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"POS User Guide\", \"col\": 3}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Branches and Devices\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"The menu\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Staff\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"The floor\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Printing\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Offers and Loyalty\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Daily Work\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Books and Logs\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Reports\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Settings\", \"col\": 4}}]",
  "creation": "2026-09-06 00:00:00.000000",
  "custom_blocks": [
   {
@@ -855,11 +855,28 @@
    "type": "Link"
   }
  ],
- "modified": "2026-10-13 12:00:00.000000",
+ "modified": "2026-11-10 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "Restaurant POS",
- "number_cards": [],
+ "number_cards": [
+  {
+   "label": "Failed Postings",
+   "number_card_name": "Failed Postings"
+  },
+  {
+   "label": "Days Left Open",
+   "number_card_name": "Days Left Open"
+  },
+  {
+   "label": "Items Below Zero",
+   "number_card_name": "Items Below Zero"
+  },
+  {
+   "label": "Scheduler",
+   "number_card_name": "Scheduler"
+  }
+ ],
  "owner": "Administrator",
  "parent_page": "",
  "public": 1,

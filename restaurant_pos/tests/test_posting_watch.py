@@ -1,0 +1,88 @@
+# Copyright (c) 2026, RPOS and contributors
+# For license information, please see license.txt
+
+"""The accountant's four cards (`D-432`).
+
+What the accountant depends on: a card counts what is wrong and nothing else,
+a click lands on the list behind the number, the scheduler card notices a
+scheduler that stopped, and a cashier is not shown any of it.
+"""
+
+from unittest.mock import patch
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+from frappe.utils import add_days, add_to_date, now_datetime, today
+
+from restaurant_pos.api import posting_watch as api
+from restaurant_pos.tests.test_order import BRANCH, _make_cashier
+from restaurant_pos.utils import posting_watch
+
+
+class TheAccountantsCards(FrappeTestCase):
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def test_a_day_left_open_from_before_today_is_counted_and_today_s_is_not(self):
+		before = posting_watch.days_left_open()["value"]
+		for day in (add_days(today(), -1), today()):
+			frappe.get_doc(
+				{
+					"doctype": "Restaurant Shift",
+					"title": f"Watch {day}",
+					"branch": BRANCH,
+					"shift_date": day,
+					"shift_type": "full_day",
+					"status": "open",
+					"opened_by": "Administrator",
+					"opened_at": now_datetime(),
+				}
+			).insert(ignore_permissions=True)
+
+		card = posting_watch.days_left_open()
+
+		self.assertEqual(card["value"], before + 1, "yesterday's open day; today's is a day at work")
+		self.assertEqual(card["route"], ["List", "Restaurant Shift"])
+		self.assertEqual(card["route_options"]["status"], "open")
+
+	def test_a_failed_batch_is_counted_and_opens_the_failed_list(self):
+		card = posting_watch.failed_batches()
+
+		self.assertEqual(card["value"], frappe.db.count("POS Posting Batch", {"status": "Failed"}))
+		self.assertEqual(
+			(card["route"], card["route_options"]), (["List", "POS Posting Batch"], {"status": "Failed"})
+		)
+
+	def test_stock_below_zero_is_counted_in_the_branches_warehouses_only(self):
+		warehouse = frappe.db.get_value("Branch", BRANCH, "default_warehouse")
+		with patch.object(frappe.db, "count", return_value=3) as counted:
+			card = posting_watch.negative_stock()
+
+		self.assertEqual(card["value"], 3)
+		doctype, filters = counted.call_args.args
+		self.assertEqual(doctype, "Bin")
+		self.assertIn(warehouse, filters["warehouse"][1])
+		self.assertEqual(filters["actual_qty"], ("<", 0))
+
+	def test_the_scheduler_card_says_off_stopped_or_running(self):
+		with patch("frappe.utils.scheduler.is_scheduler_disabled", return_value=True):
+			self.assertEqual(posting_watch.scheduler_state(), "Scheduler off")
+
+		with patch("frappe.utils.scheduler.is_scheduler_disabled", return_value=False):
+			self._last_ran(add_to_date(now_datetime(), hours=-3))
+			self.assertTrue(posting_watch.scheduler_state().startswith("Scheduler stopped since"))
+
+			self._last_ran(now_datetime())
+			self.assertEqual(posting_watch.scheduler_state(), "Scheduler running")
+
+	def _last_ran(self, moment):
+		"""Every job as last run at ``moment`` — rolled back with the test."""
+		for name in frappe.get_all("Scheduled Job Type", filters={"stopped": 0}, pluck="name"):
+			frappe.db.set_value("Scheduled Job Type", name, "last_execution", moment, update_modified=False)
+
+	def test_a_cashier_sees_none_of_it(self):
+		frappe.set_user(_make_cashier())
+		for card in (api.failed_batches, api.days_left_open, api.negative_stock, api.scheduler_state):
+			with self.subTest(card=card.__name__), self.assertRaises(frappe.PermissionError):
+				card()

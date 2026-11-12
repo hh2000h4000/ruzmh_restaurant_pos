@@ -464,6 +464,8 @@ const messages: Catalogue["messages"] = {
   "panel.noOrder": "لا يوجد طلب مفتوح",
   "panel.startHint": "اختر صنفاً، أو اضغط «جديد».",
   "panel.covers": "الضيوف",
+  "panel.couponFreeItem": "كوبون {code}: {item} مجاناً — أضفه للطلب",
+  "panel.couponNotYet": "كوبون {code}: {offer} — ما انطبق على الفاتورة بعد",
   "line.sentLocked": "المطبخ استلم هذا السطر. لإزالته من الفاتورة استخدم الإلغاء.",
   "totals.subtotal": "المجموع",
   "totals.discount": "الخصم",

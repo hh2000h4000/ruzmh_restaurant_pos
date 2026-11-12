@@ -24,7 +24,15 @@ import { t } from "@/i18n";
  * into whatever holds focus and presses Enter, so the field it feeds is the same
  * one this pad fills — which is why the field keeps focus and Enter applies.
  */
-const props = defineProps<{ value: string; maxLength?: number }>();
+const props = defineProps<{
+  value: string;
+  maxLength?: number;
+  /**
+   * The digit row alone — for a field that is a number, such as a platform's
+   * order number (`D-436`). Letters there were keys nobody may press.
+   */
+  digits?: boolean;
+}>();
 const emit = defineEmits<{ update: [value: string] }>();
 
 /**
@@ -55,7 +63,15 @@ const shown = !hasOwnKeyboard();
  * their pocket. It was A to Z in rows of nine, which nobody has typed on, so
  * every letter was a search.
  */
-const ROWS = ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].map((row) => [...row]);
+const ALL_ROWS = ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].map((row) => [...row]);
+const ROWS = props.digits ? ALL_ROWS.slice(0, 1) : ALL_ROWS;
+
+/**
+ * Every key is one share of the widest row: ten across for the keyboard, and
+ * twelve when the digits carry clear and delete on their own row.
+ */
+const across = props.digits ? 12 : 10;
+const keyWidth = { width: `calc((100% - ${across - 1} * 0.375rem) / ${across})` };
 
 function press(key: string): void {
   if (props.maxLength && props.value.length >= props.maxLength) return;
@@ -82,7 +98,8 @@ function press(key: string): void {
         v-for="key in row"
         :key="key"
         type="button"
-        class="rpos-pad-key h-11 w-[calc((100%-9*0.375rem)/10)] shrink-0 text-base"
+        :style="keyWidth"
+        class="rpos-pad-key h-11 shrink-0 text-base"
         @click="press(key)"
       >
         {{ key }}
@@ -93,7 +110,8 @@ function press(key: string): void {
       <template v-if="index === ROWS.length - 1">
         <button
           type="button"
-          class="rpos-pad-key h-11 w-[calc((100%-9*0.375rem)/10)] shrink-0 text-base"
+          :style="keyWidth"
+          class="rpos-pad-key h-11 shrink-0 text-base"
           :aria-label="t('keypad.clear')"
           @click="emit('update', '')"
         >
@@ -101,7 +119,8 @@ function press(key: string): void {
         </button>
         <button
           type="button"
-          class="rpos-pad-key grid h-11 w-[calc((100%-9*0.375rem)/10)] shrink-0 place-items-center"
+          :style="keyWidth"
+          class="rpos-pad-key grid h-11 shrink-0 place-items-center"
           :disabled="!value"
           :aria-label="t('keypad.back')"
           @click="emit('update', value.slice(0, -1))"

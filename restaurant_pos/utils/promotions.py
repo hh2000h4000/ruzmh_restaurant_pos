@@ -517,6 +517,38 @@ def offers_for(order) -> list[dict]:
 	]
 
 
+def _coupon_waiting(coupon: str, applied: list) -> dict | None:
+	"""The coupon's offer when it is on the bill and has not landed yet (`D-435`).
+
+	A free-item coupon gives nothing until that item is ordered (`D-175`): the
+	code went on, the total did not move, and the order screen said nothing — in
+	the full-day run the cashier could not tell the coupon had been accepted.
+	So the bill names the offer it is waiting on, and the item that will be free.
+	``None`` once the offer has landed: the reduction row says it from then on.
+	"""
+	promotion = frappe.db.get_value("POS Coupon", coupon, "promotion")
+	if not promotion or promotion in {row.name for row in applied}:
+		return None
+
+	offer = frappe.get_cached_value(
+		"Restaurant Promotion", promotion, ["title", "title_ar", "promotion_type", "free_item"], as_dict=True
+	)
+	if not offer:
+		return None
+
+	free = (
+		frappe.get_cached_value("Item", offer.free_item, ["item_name", "pos_display_name_ar"], as_dict=True)
+		if offer.promotion_type == "free_item" and offer.free_item
+		else None
+	)
+	return {
+		"title": offer.title or "",
+		"title_ar": offer.title_ar or "",
+		"free_item": (free.item_name or "") if free else "",
+		"free_item_ar": (free.pos_display_name_ar or free.item_name or "") if free else "",
+	}
+
+
 def on_the_bill(order) -> dict:
 	"""What the bill has to say about the promotion that was applied (`D-163`).
 
@@ -561,7 +593,12 @@ def on_the_bill(order) -> dict:
 		"promotion_title": (titles[0] if titles else "") or "",
 		"promotion_title_ar": (titles[1] if titles else "") or "",
 		"coupon": (
-			{"name": order.coupon, "code": coupon.coupon_code, "campaign": coupon.campaign or ""}
+			{
+				"name": order.coupon,
+				"code": coupon.coupon_code,
+				"campaign": coupon.campaign or "",
+				"waiting": _coupon_waiting(order.coupon, applied),
+			}
 			if coupon
 			else None
 		),

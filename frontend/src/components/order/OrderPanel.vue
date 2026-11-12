@@ -76,6 +76,30 @@ const typeLabel = computed(() => pick(orderType.value?.title_ar, orderType.value
  */
 const reductions = computed(() => reductionsOn(props.order ?? null));
 
+/**
+ * The type's questions as answered — a platform's order number above all
+ * (`D-436`). Typed at the open and then seen nowhere, so the bag on the counter
+ * could not be matched to the bill on the screen.
+ */
+const answered = computed(() => {
+  const data = props.order?.order_type_data ?? {};
+  return (orderType.value?.additional_fields ?? [])
+    .filter((field) => String(data[field.label] ?? "").trim() !== "")
+    .map((field) => `${pick(field.label_ar, field.label)} ${data[field.label]}`)
+    .join(" · ");
+});
+
+/** A coupon on the bill whose offer has not landed yet (`D-435`). */
+const couponWaiting = computed(() => {
+  const coupon = props.order?.coupon;
+  const waiting = coupon?.waiting;
+  if (!coupon || !waiting) return "";
+  const item = pick(waiting.free_item_ar, waiting.free_item);
+  return item
+    ? t("panel.couponFreeItem", { code: coupon.code, item })
+    : t("panel.couponNotYet", { code: coupon.code, offer: pick(waiting.title_ar, waiting.title) });
+});
+
 /** Where this order is: the table if it sits at one, else nothing to say. */
 const seat = computed(() =>
   props.order?.table_number ? t("card.table", { number: props.order.table_number }) : "",
@@ -177,6 +201,14 @@ function money(value: number | undefined): string {
         <span class="truncate">{{ order.delivery_address_line }}</span>
       </p>
 
+      <p
+        v-if="answered"
+        data-answered
+        class="rpos-numeric mt-1 truncate text-sm font-medium"
+      >
+        {{ answered }}
+      </p>
+
       <p class="rpos-numeric mt-2 truncate text-xs text-muted">
         {{ order.order_name }}
       </p>
@@ -245,9 +277,18 @@ function money(value: number | undefined): string {
     -->
     <div>
       <dl
-        v-if="reductions.promotion || reductions.loyalty || reductions.discount"
+        v-if="reductions.promotion || reductions.loyalty || reductions.discount || couponWaiting"
         class="space-y-2 border-t border-line px-[22px] py-3 text-sm"
       >
+        <!-- Accepted, and giving nothing yet: said, or the cashier cannot tell
+             the code went on at all (`D-435`). -->
+        <div
+          v-if="couponWaiting"
+          data-coupon-waiting
+          class="text-muted"
+        >
+          <dt>{{ couponWaiting }}</dt>
+        </div>
         <div
           v-if="reductions.promotion"
           class="flex justify-between gap-3 text-status-available"

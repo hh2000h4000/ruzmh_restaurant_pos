@@ -112,6 +112,7 @@ function send(): void {
       v-if="typing && typing.type !== 'select'"
       class="mb-3"
       :value="values[typing.label] ?? ''"
+      :digits="typing.type === 'number'"
       @update="set(typing.label, $event)"
     />
 

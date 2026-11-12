@@ -46,7 +46,16 @@ export interface PromotionOnBill {
    * guest may present it at the order screen and ask about it at the payment
    * screen, and both have to be able to name it and take it back off.
    */
-  coupon?: { name: string; code: string; campaign: string } | null;
+  coupon?: {
+    name: string;
+    code: string;
+    campaign: string;
+    /**
+     * Its offer while it has not landed (`D-435`) — a free item nobody has
+     * ordered yet. `null` once it has; the reduction row says it from then.
+     */
+    waiting?: { title: string; title_ar: string; free_item: string; free_item_ar: string } | null;
+  } | null;
 }
 
 /**

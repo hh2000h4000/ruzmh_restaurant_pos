@@ -176,7 +176,7 @@ def process_payment(
 
 	reservation.complete(order)
 
-	kots = _send_kitchen_if_due(order)
+	kots = _send_what_the_kitchen_lacks(order)
 
 	if flt(order.discount_amount):
 		# 08 §5 — a discount is a sensitive action even when it was within limits.
@@ -856,18 +856,17 @@ def _create_sales_invoice(order, payments):
 	return invoice
 
 
-def _send_kitchen_if_due(order) -> list:
-	"""FR-2.7e — order types configured to hold the ticket until payment.
+def _send_what_the_kitchen_lacks(order) -> list:
+	"""FR-2.7e — whatever the kitchen has not been sent goes with the payment.
 
-	**And a ``save`` type paid before it was put down** (`D-223`). That type sends
-	when the cashier leaves the bill; paying straight from the bill is leaving it
-	too, and the only moment the server sees. Without this, a takeaway rung up
-	and paid in one go would reach the customer and never the kitchen.
+	**Whatever the type's rule** (`D-434`). ``payment`` holds the ticket until
+	now, and a ``save`` type paid straight from the bill is being put down
+	(`D-223`) — but a ``manual`` type paid before anybody pressed Send was paid
+	and never cooked: an app order in the full-day run reached the customer's
+	bill and not the kitchen. Toast's Pay and Square's payment fire unsent items
+	the same way; after payment nothing can be added, so holding them serves no
+	one.
 	"""
-	when = frappe.db.get_value("Restaurant Order Type", order.order_type, "send_to_kitchen_on")
-	if when not in ("payment", "save"):
-		return []
-
 	if not any(row.status == "pending" for row in order.items):
 		return []
 

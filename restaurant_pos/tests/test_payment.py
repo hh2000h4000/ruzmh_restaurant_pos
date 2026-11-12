@@ -15,9 +15,9 @@ from frappe.utils import add_to_date, flt, getdate, now_datetime
 
 from restaurant_pos.api import payment as api
 from restaurant_pos.tests.test_order import ITEM, OrderTestBase, _make_cashier, free_table
+from restaurant_pos.utils import kitchen, totals
 from restaurant_pos.utils import order as orders
 from restaurant_pos.utils import payment as service
-from restaurant_pos.utils import totals
 from restaurant_pos.utils.sale_doc import SALE
 
 CASH = "Cash"
@@ -477,6 +477,37 @@ class TestPaymentSideEffects(PaymentTestBase):
 		result = self._pay(order)
 
 		self.assertEqual(len(result["kots_created"]), 1)
+		self.assertEqual(frappe.db.count("Kitchen Order Ticket", {"restaurant_order": order.name}), 1)
+
+	def test_a_manual_order_type_paid_before_send_still_reaches_the_kitchen(self):
+		"""D-434 — paying a bill nobody sent sends it; the food is never lost to a forgotten tap."""
+		frappe.db.set_value("Restaurant Order Type", self.order_type, "send_to_kitchen_on", "manual")
+		self.addCleanup(
+			frappe.db.set_value, "Restaurant Order Type", self.order_type, "send_to_kitchen_on", "payment"
+		)
+
+		order = self._payable_order()
+		grill = frappe.db.get_value("Production Center", {"title": "RPOS Test Grill"}, "name")
+		order.items[0].production_center = grill
+		order.save(ignore_permissions=True)
+
+		result = self._pay(order)
+
+		self.assertEqual(len(result["kots_created"]), 1)
+		self.assertEqual(frappe.db.count("Kitchen Order Ticket", {"restaurant_order": order.name}), 1)
+
+	def test_a_bill_already_sent_sends_nothing_more_at_payment(self):
+		"""The rule sends what is pending, never a second ticket for what the kitchen has."""
+		order = self._payable_order()
+		grill = frappe.db.get_value("Production Center", {"title": "RPOS Test Grill"}, "name")
+		order.items[0].production_center = grill
+		order.save(ignore_permissions=True)
+		kitchen.send_to_kitchen(order)
+		order.reload()
+
+		result = self._pay(order)
+
+		self.assertEqual(result["kots_created"], [])
 		self.assertEqual(frappe.db.count("Kitchen Order Ticket", {"restaurant_order": order.name}), 1)
 
 

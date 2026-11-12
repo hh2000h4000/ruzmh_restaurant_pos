@@ -19,12 +19,16 @@ import type { OrderDetail, OrderLine } from "@/api/order";
 import OrderPanel from "@/components/order/OrderPanel.vue";
 import { t } from "@/i18n";
 
+const session = vi.hoisted(() => ({ orderTypes: [] as unknown[] }));
+
 vi.mock("@/stores/session", () => ({
   useSessionStore: () => ({
     can: () => true,
     profile: null,
     data: null,
-    orderTypes: [],
+    get orderTypes() {
+      return session.orderTypes;
+    },
   }),
 }));
 
@@ -106,5 +110,54 @@ describe("the bill's status", () => {
 
     expect(text).toContain(t(`status.${status}`));
     expect(text).not.toContain(status);
+  });
+});
+
+describe("what the bill says beyond its lines", () => {
+  it("shows the platform's order number typed at the open (D-436)", () => {
+    session.orderTypes = [
+      {
+        name: "OT-APPS",
+        title: "Apps",
+        title_ar: "تطبيقات",
+        additional_fields: [{ label: "order no", label_ar: "رقم الطلب", type: "number" }],
+      },
+    ];
+    const wrapper = panel(
+      bill({ order_type: "OT-APPS", order_type_data: { "order no": "7788" } }),
+      [line()],
+    );
+    session.orderTypes = [];
+
+    expect(wrapper.find("[data-answered]").text()).toBe("رقم الطلب 7788");
+  });
+
+  it("says a free-item coupon is on, while its item is not (D-435)", () => {
+    const wrapper = panel(
+      bill({
+        promotion_amount: 0,
+        discount_amount: 0,
+        coupon: {
+          name: "1111",
+          code: "1111",
+          campaign: "",
+          waiting: { title: "Free coffee", title_ar: "قهوة مجانية", free_item: "Coffee", free_item_ar: "قهوة عربية" },
+        },
+      }),
+      [line()],
+    );
+
+    expect(wrapper.find("[data-coupon-waiting]").text()).toBe(
+      t("panel.couponFreeItem", { code: "1111", item: "قهوة عربية" }),
+    );
+  });
+
+  it("says nothing more once the offer has landed", () => {
+    const wrapper = panel(
+      bill({ coupon: { name: "1111", code: "1111", campaign: "", waiting: null } }),
+      [line({ promotion_amount: 5 })],
+    );
+
+    expect(wrapper.find("[data-coupon-waiting]").exists()).toBe(false);
   });
 });

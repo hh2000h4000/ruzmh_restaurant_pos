@@ -19,7 +19,7 @@ from restaurant_pos.api import coupons as issuing
 from restaurant_pos.restaurant_pos.report.coupon_sales import coupon_sales as report
 from restaurant_pos.tests.test_order import ITEM
 from restaurant_pos.tests.test_payment import PaymentTestBase
-from restaurant_pos.utils import coupons
+from restaurant_pos.utils import coupons, promotions
 from restaurant_pos.utils import order as orders
 
 PROMOTION = "RPOS test coupon offer"
@@ -455,3 +455,36 @@ class TheCodesCanBeUploadedInstead(FrappeTestCase):
 
 		importers = {perm.role for perm in meta.permissions if perm.get("import")}
 		self.assertIn("Restaurant Manager", importers)
+
+
+class AFreeItemCouponWaitsWhereItCanBeSeen(CouponTestBase):
+	"""`D-435` — a free-item code gives nothing until the item is ordered (`D-175`).
+
+	In the full-day run the code went on, the total did not move, and the order
+	screen said nothing: the cashier could not tell it had been accepted.
+	"""
+
+	def setUp(self):
+		super().setUp()
+		frappe.delete_doc("Restaurant Promotion", self.promotion.name, force=True, ignore_permissions=True)
+		self.promotion = self._offer(promotion_type="free_item", discount_value=0, free_item=ITEM, free_qty=1)
+		self._coupon()
+
+	def test_the_bill_names_the_item_it_is_waiting_for(self):
+		order = self._order()
+		coupons.attach(order, "RPOSTEST1")
+		order.reload()
+
+		waiting = promotions.on_the_bill(order)["coupon"]["waiting"]
+
+		self.assertEqual(waiting["title_ar"], "عرض بكوبون")
+		self.assertEqual(waiting["free_item"], frappe.db.get_value("Item", ITEM, "item_name"))
+
+	def test_once_the_item_is_on_the_bill_it_waits_no_more(self):
+		order = self._order()
+		coupons.attach(order, "RPOSTEST1")
+		orders.add_item(order, item=ITEM, qty=1)
+		order.reload()
+
+		self.assertGreater(order.promotion_amount, 0)
+		self.assertIsNone(promotions.on_the_bill(order)["coupon"]["waiting"])

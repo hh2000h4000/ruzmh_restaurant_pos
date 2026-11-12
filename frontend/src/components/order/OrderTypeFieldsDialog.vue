@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 
 import BaseDialog from "@/components/BaseDialog.vue";
+import DigitPad from "@/components/DigitPad.vue";
 import CodePad from "@/components/order/CodePad.vue";
 import { pick, t } from "@/i18n";
 import { useTypeFieldsStore } from "@/stores/typeFields";
@@ -108,11 +109,18 @@ function send(): void {
       </label>
     </div>
 
-    <CodePad
-      v-if="typing && typing.type !== 'select'"
+    <!-- A number takes the digit pad the mobile number uses, in its grid
+         (`D-436`); letters there were keys nobody may press. -->
+    <DigitPad
+      v-if="typing && typing.type === 'number'"
       class="mb-3"
       :value="values[typing.label] ?? ''"
-      :digits="typing.type === 'number'"
+      @update="set(typing.label, $event)"
+    />
+    <CodePad
+      v-else-if="typing && typing.type !== 'select'"
+      class="mb-3"
+      :value="values[typing.label] ?? ''"
       @update="set(typing.label, $event)"
     />
 

@@ -64,14 +64,3 @@ describe("the letter pad", () => {
     expect(keys.startsWith("1234567890QWERTYUIOPASDFGHJKLZXCVBNMc")).toBe(true);
   });
 });
-
-describe("a number field's pad (D-436)", () => {
-  it("has the digits, clear and delete, and no letters", () => {
-    device("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/129.0", 10);
-
-    const keys = mount(CodePad, { props: { value: "", digits: true } }).findAll("button");
-
-    expect(keys).toHaveLength(12);
-    expect(keys.map((key) => key.text()).join("")).not.toMatch(/[A-Z]/);
-  });
-});

@@ -85,3 +85,20 @@ describe("the type's questions", () => {
     await expect(answer).resolves.toBeNull();
   });
 });
+
+describe("a number field (D-436)", () => {
+  it("takes the digit pad, with no letters on it", async () => {
+    const view = mount(OrderTypeFieldsDialog, { global: { stubs: { teleport: true } } });
+    const numbered = {
+      ...HUNGER,
+      additional_fields: [{ ...HUNGER.additional_fields[0], type: "number" }],
+    } as unknown as OrderType;
+    void useTypeFieldsStore().ask(numbered);
+    await flushPromises();
+
+    const keys = view.findAll("button").map((one) => one.text().trim());
+
+    expect(keys).toContain("7");
+    expect(keys).not.toContain("Q");
+  });
+});

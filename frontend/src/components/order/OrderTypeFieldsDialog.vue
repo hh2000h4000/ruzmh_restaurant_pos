@@ -33,6 +33,13 @@ watch(
 );
 
 const fields = computed(() => store.asking?.fields ?? []);
+
+/**
+ * Every question a number — a platform's order number — and the dialog takes
+ * the keypad look of the cash dialog (`D-370`, `D-436`): narrow, the figure in
+ * the white band, one button, and tapping outside to back out.
+ */
+const numbers = computed(() => fields.value.length > 0 && fields.value.every((field) => field.type === "number"));
 const typing = computed(() => fields.value[active.value]);
 
 /** The server checks again; this only keeps the button honest. */
@@ -59,6 +66,7 @@ function send(): void {
   <BaseDialog
     :open="Boolean(store.asking)"
     :title="store.asking ? pick(store.asking.type.title_ar, store.asking.type.title) : ''"
+    :pad="numbers"
     @close="store.answer(null)"
   >
     <div class="mb-4 grid gap-3">
@@ -67,7 +75,10 @@ function send(): void {
         :key="field.label"
         class="grid gap-1"
       >
-        <span class="text-sm font-medium">
+        <span
+          class="text-sm"
+          :class="numbers ? 'text-center text-subtle' : 'font-medium'"
+        >
           {{ pick(field.label_ar, field.label) }}
           <span
             v-if="field.is_required"
@@ -92,20 +103,33 @@ function send(): void {
           </option>
         </select>
 
-        <input
+        <!-- The white band is a box, not the field: a band pulled to the
+             dialog's edges by negative margins cannot be a full-width input,
+             which kept its width and slid off one side. -->
+        <div
           v-else
-          :value="values[field.label]"
-          :inputmode="field.type === 'number' ? 'numeric' : 'text'"
-          type="text"
-          autocomplete="off"
-          dir="ltr"
-          class="min-h-tap w-full rounded-rpos border bg-background p-3 text-center text-lg tracking-wider"
-          :class="active === index ? 'border-primary' : 'border-line'"
-          :placeholder="field.placeholder ?? ''"
-          @focus="active = index"
-          @input="set(field.label, ($event.target as HTMLInputElement).value)"
-          @keyup.enter="send"
+          :class="numbers ? 'rpos-pad-display' : 'contents'"
         >
+          <input
+            :value="values[field.label]"
+            :inputmode="field.type === 'number' ? 'numeric' : 'text'"
+            type="text"
+            autocomplete="off"
+            dir="ltr"
+            :class="
+              numbers
+                ? 'rpos-numeric w-full bg-transparent text-center text-2xl font-medium outline-none'
+                : [
+                  'min-h-tap w-full rounded-rpos border bg-background p-3 text-center text-lg tracking-wider',
+                  active === index ? 'border-primary' : 'border-line',
+                ]
+            "
+            :placeholder="field.placeholder ?? ''"
+            @focus="active = index"
+            @input="set(field.label, ($event.target as HTMLInputElement).value)"
+            @keyup.enter="send"
+          >
+        </div>
       </label>
     </div>
 
@@ -124,7 +148,20 @@ function send(): void {
       @update="set(typing.label, $event)"
     />
 
-    <div class="flex gap-2">
+    <button
+      v-if="numbers"
+      type="button"
+      class="rpos-pad-done"
+      :disabled="!complete"
+      @click="send"
+    >
+      {{ t("typeFields.continue") }}
+    </button>
+
+    <div
+      v-else
+      class="flex gap-2"
+    >
       <button
         type="button"
         class="min-h-tap flex-1 rounded-rpos border border-line"

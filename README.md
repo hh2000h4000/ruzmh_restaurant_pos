@@ -5,6 +5,10 @@ a Vue 3 till, kitchen tickets and receipts, shifts and drawers, returns,
 promotions, coupons, gift cards, loyalty points, and one aggregated posting to
 the books when the day is closed.
 
+> **This is the ERPNext 15 line, on the `version-15` branch.** It receives bug
+> fixes only. New work happens on `main`, for ERPNext 16 — see the
+> [main branch](https://github.com/hh2000h4000/ruzmh_restaurant_pos/tree/main).
+
 ### Requirements
 
 - A working bench with **Frappe v15** and **ERPNext v15** installed on the site
@@ -21,8 +25,10 @@ Replace `your-site` with the name of your site.
 **1. Get the app**
 
 ```bash
-bench get-app https://github.com/hh2000h4000/ruzmh_restaurant_pos.git
+bench get-app --branch version-15 https://github.com/hh2000h4000/ruzmh_restaurant_pos.git
 ```
+
+`--branch version-15` matters: without it you get `main`, which is for ERPNext 16.
 
 The repository is private: when asked, enter your GitHub username, and a
 personal access token as the password.

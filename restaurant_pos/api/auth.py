@@ -28,14 +28,18 @@ from restaurant_pos.utils.permissions import is_pos_user
 
 
 @frappe.whitelist(allow_guest=True)
-def sign_in(pin: str, pos_profile: str | None = None) -> dict:
+def sign_in(pin_secret: str, pos_profile: str | None = None) -> dict:
 	"""Sign in with a PIN. Returns who it is and whether they are clocked in.
 
 	`allow_guest` because a locked terminal has no session: whoever just walked
 	up is exactly who this has to identify. That is why `identify` counts wrong
 	PINs per device and makes it wait (`D-204`) — five digits are only 100,000.
+
+	**Named `pin_secret`, not `pin`** (`docs/17` §3.0): a failed request writes
+	its arguments to `frappe.log`, and Frappe masks only names containing
+	`secret`, `password`, `token`, `key`… — `pin` went in as typed.
 	"""
-	pin = (pin or "").strip()
+	pin = (pin_secret or "").strip()
 
 	user = manager_pin.identify(pin)
 

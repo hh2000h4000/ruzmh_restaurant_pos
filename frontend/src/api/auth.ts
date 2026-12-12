@@ -36,7 +36,7 @@ export interface Identity {
  * nobody signed in to authorise the unlocking (`D-094`).
  */
 export async function signIn(pin: string, posProfile: string | null): Promise<Identity> {
-  const identity = await command<Identity>("auth.sign_in", { pin, pos_profile: posProfile });
+  const identity = await command<Identity>("auth.sign_in", { pin_secret: pin, pos_profile: posProfile });
 
   // The session is a different one now, and a CSRF token minted for the old
   // one is refused (`D-102`). Dropped here rather than in the store, so every

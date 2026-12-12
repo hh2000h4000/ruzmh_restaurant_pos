@@ -300,3 +300,24 @@ class TheApiSurfaceIsAuthorised(UnitTestCase):
 			if self._reaches_guard(module, node, MAX_DEPTH, set())
 		]
 		self.assertGreater(len(guarded), 25, "No endpoint resolved to a guard — alias resolution is broken")
+
+	def test_no_endpoint_takes_a_pin_that_frappe_would_log(self):
+		"""A failed request writes its arguments to `frappe.log` and to the Error
+		Log, through Frappe's `sanitized_dict`, which masks by name. `pin` was not
+		a name it masks, so a mistyped PIN sat in the log as typed (`docs/17`
+		§3.0, and so in v15 too). Asked of Frappe's own function, so a change to
+		its list shows up here rather than in a log."""
+		from frappe.utils.logger import sanitized_dict
+
+		typed = "13579"
+		leaks = []
+		pin_arguments = 0
+		for key, (_module, node) in self.endpoints.items():
+			for arg in node.args.args + node.args.kwonlyargs:
+				if "pin" not in arg.arg.lower():
+					continue
+				pin_arguments += 1
+				if typed in str(sanitized_dict({arg.arg: typed})):
+					leaks.append(f"{key}({arg.arg})")
+		self.assertEqual(leaks, [], "a PIN argument Frappe would write to its log in clear")
+		self.assertGreaterEqual(pin_arguments, 3, "the PIN endpoints were not found — the walk is broken")

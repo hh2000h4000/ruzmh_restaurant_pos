@@ -136,7 +136,7 @@ class TestDiscountOverride(PaymentTestBase):
 		frappe.local.rpos_permission_cache = {}
 		try:
 			approval = permissions_api.validate_discount_override(
-				pin="77425",
+				pin_secret="77425",
 				percentage=40,
 				reason="Complaint about the wait",
 				branch=order.branch,
@@ -195,7 +195,9 @@ class TestARefusedOverrideStaysOnRecord(RPOSTestCase):
 
 	def _refuse(self, endpoint, **kwargs) -> list[str]:
 		with self.assertRaises(frappe.PermissionError):
-			endpoint(pin="00000", reason=self.MARK, branch=self.branch, pos_profile=self.profile, **kwargs)
+			endpoint(
+				pin_secret="00000", reason=self.MARK, branch=self.branch, pos_profile=self.profile, **kwargs
+			)
 
 		# What Frappe does to a request that raised.
 		frappe.db.rollback()

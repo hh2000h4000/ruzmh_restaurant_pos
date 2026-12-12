@@ -433,7 +433,7 @@ class TestADinnerService(ShiftTestBase, LoyaltyTestBase):
 			order_api.add_item(order_name=dinner, item=ITEM, qty=4)
 			kitchen_api.send_to_kitchen(order_name=dinner)
 			approval = permissions_api.validate_discount_override(
-				pin=DINNER_MANAGER_PIN,
+				pin_secret=DINNER_MANAGER_PIN,
 				percentage=40,
 				reason="RPOS test: a long wait",
 				branch=BRANCH,

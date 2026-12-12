@@ -162,7 +162,8 @@ export function validateDiscountOverride(payload: {
   order_name: string;
 }): Promise<{ success: boolean; approved_by: string; override_token: string }> {
   // POST, never GET: the PIN must not reach a URL (04 §7, CLAUDE.md §5.4).
-  return command("permissions.validate_discount_override", payload);
+  const { pin, ...rest } = payload;
+  return command("permissions.validate_discount_override", { ...rest, pin_secret: pin });
 }
 
 /**
@@ -182,7 +183,10 @@ export function validateManagerOverride(payload: {
   order_name?: string | null;
 }): Promise<{ success: boolean; approved_by: string; override_token: string }> {
   // POST, never GET: the PIN must not reach a URL (04 §7, CLAUDE.md §5.4).
-  return command("permissions.validate_manager_override", payload);
+  // Sent as `pin_secret`: Frappe masks a failed request's arguments in its log
+  // by name, and `pin` is not one of the names (`docs/17` §3.0).
+  const { pin, ...rest } = payload;
+  return command("permissions.validate_manager_override", { ...rest, pin_secret: pin });
 }
 
 /**

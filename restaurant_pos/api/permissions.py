@@ -32,7 +32,7 @@ def get_permission_set(user: str | None = None) -> dict:
 
 @frappe.whitelist()
 def validate_discount_override(
-	pin: str,
+	pin_secret: str,
 	percentage: float,
 	reason: str,
 	branch: str,
@@ -54,7 +54,7 @@ def validate_discount_override(
 	perms.validate_branch_access(branch)
 
 	ceiling = "max_order_discount_pct"
-	approver = perms.find_approver_for_discount(ceiling, percentage, pin)
+	approver = perms.find_approver_for_discount(ceiling, percentage, pin_secret)
 
 	if not approver:
 		log_refusal(
@@ -89,7 +89,7 @@ def validate_discount_override(
 @frappe.whitelist()
 def validate_manager_override(
 	action_type: str,
-	pin: str,
+	pin_secret: str,
 	reason: str,
 	branch: str,
 	pos_profile: str,
@@ -105,7 +105,7 @@ def validate_manager_override(
 
 	perms.validate_branch_access(branch)
 
-	approver = pins.find_approver_for_pin(action_type, pin)
+	approver = pins.find_approver_for_pin(action_type, pin_secret)
 
 	if not approver:
 		# Logged without the attempted PIN (CLAUDE.md §5.4).

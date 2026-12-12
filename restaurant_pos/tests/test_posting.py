@@ -637,3 +637,32 @@ class WhatTheFirstTrialFound(PostingTestBase):
 		self.assertNotIn("Not enough stock", batch.error)
 		self.assertIn(RECIPE[0][0], batch.error)
 		self.assertEqual(frappe.local.lang, spoken, "and the caller's language is left as it was")
+
+
+class ADrawerCloseLeavesTheSalesToThePosting(PostingTestBase):
+	"""`docs/17` break 11 — ERPNext 16 refused a closing that leaves out its
+	session's invoices, and merged them itself on submit: while tests run,
+	every unmerged invoice of the site when the list is empty."""
+
+	def test_closing_the_drawer_after_a_sale_merges_nothing(self):
+		from restaurant_pos.utils import shift
+
+		order = self._sold(qty=1)
+		entry = order.pos_opening_entry
+		logs = frappe.db.count("POS Invoice Merge Log")
+
+		closing = shift.close_till(opening_entry=entry)["closing_entry"]
+
+		self.assertEqual(frappe.db.get_value("POS Closing Entry", closing, "docstatus"), 1)
+		self.assertEqual(frappe.db.count("POS Invoice Merge Log"), logs)
+		self.assertFalse(frappe.db.get_value(SALE, order.sales_invoice, "consolidated_invoice"))
+
+	def test_an_invoice_erpnext_merged_is_not_posted_again(self):
+		self._sold(qty=1)
+		merged_into = self._post()[-1].sales_invoice
+		order = self._sold(qty=1)
+		frappe.db.set_value(SALE, order.sales_invoice, "consolidated_invoice", merged_into)
+
+		self._post()
+
+		self.assertFalse(frappe.db.get_value(SALE, order.sales_invoice, "rpos_posting_batch"))

@@ -44,7 +44,11 @@ has_permission = {
 # stored as a one-way hash instead (DECISIONS.md D-015, D-016).
 # D-312 — a till sale is ERPNext's POS Invoice with two checks asked our way:
 # the open drawer without needing to read it, and no all-time stock sum.
-override_doctype_class = {SALE: "restaurant_pos.overrides.pos_invoice.RPOSInvoice"}
+override_doctype_class = {
+	SALE: "restaurant_pos.overrides.pos_invoice.RPOSInvoice",
+	# docs/17 break 11 — our drawer closes with an empty list; ERPNext 16 refuses that.
+	"POS Closing Entry": "restaurant_pos.overrides.pos_invoice.RPOSClosingEntry",
+}
 
 doc_events = {
 	# D-357 — cancelling a drawer difference's entry hands the difference back.

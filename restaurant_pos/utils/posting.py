@@ -228,6 +228,9 @@ def _unposted(branch: str):
 		(invoice.rpos_branch == branch)
 		& (invoice.docstatus == 1)
 		& (invoice.rpos_posting_batch.isnull() | (invoice.rpos_posting_batch == ""))
+		# Merged by ERPNext already — a merge log made by hand at the desk: in the
+		# books once, and never a second time from here (`docs/17` break 11).
+		& (invoice.consolidated_invoice.isnull() | (invoice.consolidated_invoice == ""))
 	)
 
 

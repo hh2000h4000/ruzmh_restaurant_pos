@@ -27,6 +27,7 @@ and neither ERPNext nor HRMS overrides this class.
 """
 
 import frappe
+from erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry import POSClosingEntry
 from erpnext.accounts.doctype.pos_invoice.pos_invoice import POSInvoice
 from frappe import _
 
@@ -67,6 +68,40 @@ class RPOSInvoice(POSInvoice):
 	def validate_stock_availablility(self):
 		if not self.is_a_till_sale():
 			return super().validate_stock_availablility()
+
+
+class RPOSClosingEntry(POSClosingEntry):
+	"""Our drawer's close: an empty invoice list, on purpose (`D-022`, `D-312`).
+
+	ERPNext 16 refuses to submit a closing that leaves out any invoice of its
+	session, and on submit merges what the list holds — and while tests run,
+	**every** unmerged POS Invoice of the site when the list is empty. Our
+	posting takes a terminal's sales to the books itself, a day at a time
+	(`D-313`), so for our terminals both are skipped (`docs/17` break 11).
+	Any other profile gets ERPNext's closing, untouched.
+	"""
+
+	def is_a_till_close(self) -> bool:
+		return bool(branch_of_profile(self.pos_profile))
+
+	def validate_session_invoices_are_included(self):
+		if not self.is_a_till_close():
+			return super().validate_session_invoices_are_included()
+
+	def on_submit(self):
+		if not self.is_a_till_close():
+			return super().on_submit()
+
+		# What ERPNext's merge does when it finishes, with nothing to merge: the
+		# closing is submitted and its drawer marked closed.
+		self.set_status(update=True, status="Submitted")
+		self.update_opening_entry()
+		frappe.publish_realtime(
+			f"poe_{self.pos_opening_entry}",
+			message={"operation": "Closed", "doc": self},
+			docname=f"POS Opening Entry/{self.pos_opening_entry}",
+		)
+		self.update_sales_invoices_closing_entry()
 
 
 def keep_sales_out_of_the_closing(doc, method=None) -> None:

@@ -541,6 +541,10 @@ def _aggregate(batch, rows: list, is_return: int, owed: tuple | None = None) -> 
 		}
 	)
 	entry.flags.ignore_permissions = True
+	# **ERPNext 16 keeps `is_consolidated` only with the flag beside it** (`docs/17`
+	# break 20): without it the invoice is reset to an ordinary one, every line
+	# and tax recomputed, the way `POS Invoice Merge Log` sets both.
+	entry.flags.is_consolidated = True
 	entry.insert()
 	entry.submit()
 	return entry.name

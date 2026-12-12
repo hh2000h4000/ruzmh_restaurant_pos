@@ -12,6 +12,8 @@ someone who may edit the agent, and slowly for anyone guessing.
 Refs: D-204, D-212
 """
 
+from unittest.mock import patch
+
 import frappe
 from frappe.utils import add_to_date, now_datetime
 from frappe.utils.password import get_decrypted_password
@@ -19,12 +21,33 @@ from frappe.utils.password import get_decrypted_password
 from restaurant_pos.restaurant_pos.doctype.pos_print_agent import pos_print_agent as agents
 from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_permissions import _make_user
-from restaurant_pos.tests.test_printing import _agent
+from restaurant_pos.tests.test_printing import BRANCH, _agent
 from restaurant_pos.utils import manager_pin
 
 #: Somewhere on the restaurant's network.
 DEVICE = "203.0.113.30"
 MANAGER = "rpos_pairing_manager@example.com"
+
+
+class TheAgentsUser(RPOSTestCase):
+	"""`docs/17` break 3 — Frappe 16 refuses a `.invalid` address on a new user,
+	and skips that check while tests run, so the suite never saw it. Here the
+	check is switched back on."""
+
+	def test_a_new_agent_gets_a_user_frappe_accepts_and_that_is_never_notified(self):
+		with patch.object(frappe, "in_test", False):
+			agent = frappe.get_doc(
+				{"doctype": "POS Print Agent", "title": "RPOS Fresh Agent", "branch": BRANCH, "is_active": 1}
+			).insert(ignore_permissions=True)
+
+		user = frappe.db.get_value("POS Print Agent", agent.name, "user")
+		self.assertTrue(user.endswith("@" + agents.AGENT_EMAIL_DOMAIN))
+		self.assertEqual(
+			frappe.db.get_value(
+				"Notification Settings", user, ["enabled", "enable_email_notifications"], as_dict=True
+			),
+			{"enabled": 0, "enable_email_notifications": 0},
+		)
 
 
 class TestPairingAPrintAgent(RPOSTestCase):

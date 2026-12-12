@@ -19,12 +19,33 @@ PAIRING_DIGITS = pairing.PAIRING_DIGITS
 #: this is defined by `pos_print_job.json` rather than by a fixture.
 AGENT_ROLE = "Restaurant Print Agent"
 
-#: Reserved by RFC 2606 — it can never resolve, so the agent's user can never
-#: be mailed by accident.
-AGENT_EMAIL_DOMAIN = "print-agent.invalid"
+#: The agent's user needs an address only because Frappe names users by one.
+#: `.local` is reserved for the local network (RFC 6762): never delegated in
+#: public DNS, so nothing sent to it reaches anyone. It was `.invalid` (RFC
+#: 2606) until Frappe 16 refused that on a new user (`docs/17` break 3);
+#: agents made before keep their `.invalid` address, which Frappe checks only
+#: when an address changes.
+AGENT_EMAIL_DOMAIN = "print-agent.rpos.local"
 
 #: How often an agent that keeps asking is written down as seen.
 SEEN_EVERY_SECONDS = 60
+
+
+def _silence(user: str) -> None:
+	"""No notifications for an account that is a key, not a person.
+
+	The address already reaches nobody; this keeps Frappe from queueing mail
+	and desk alerts for it at all (the review's addition to break 3).
+	"""
+	settings = (
+		frappe.get_doc("Notification Settings", user)
+		if frappe.db.exists("Notification Settings", user)
+		else frappe.new_doc("Notification Settings")
+	)
+	settings.name = user
+	settings.enabled = 0
+	settings.enable_email_notifications = 0
+	settings.save(ignore_permissions=True)
 
 
 class POSPrintAgent(Document):
@@ -61,6 +82,7 @@ class POSPrintAgent(Document):
 			}
 		)
 		user.insert(ignore_permissions=True)
+		_silence(user.name)
 		self.db_set("user", user.name, update_modified=False)
 
 	def on_trash(self):

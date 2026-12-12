@@ -41,6 +41,8 @@ class TestADeskPageAsTiles(RPOSTestCase):
 				"label": PAGE,
 				"title": PAGE,
 				"public": 1,
+				# Required on Frappe 16 (`docs/17` break 12); ours ships with it.
+				"module": "Restaurant POS",
 				"content": json.dumps(
 					[
 						{"type": "header", "data": {"text": "A heading", "col": 12}},

@@ -162,7 +162,7 @@ def _columns() -> list[dict]:
 	return [
 		{
 			"fieldname": "customer",
-			"label": _("Customer"),
+			"label": _("Customer", context="RPOS report"),
 			"fieldtype": "Link",
 			"options": "Customer",
 			"width": 170,
@@ -175,10 +175,15 @@ def _columns() -> list[dict]:
 			"options": "Loyalty Program",
 			"width": 160,
 		},
-		{"fieldname": "points", "label": _("Points"), "fieldtype": "Int", "width": 110},
+		{
+			"fieldname": "points",
+			"label": _("Points", context="RPOS report"),
+			"fieldtype": "Int",
+			"width": 110,
+		},
 		{
 			"fieldname": "value",
-			"label": _("Value"),
+			"label": _("Value", context="RPOS report"),
 			"fieldtype": "Currency",
 			"options": "currency",
 			"width": 130,

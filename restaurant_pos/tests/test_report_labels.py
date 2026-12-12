@@ -13,6 +13,7 @@ reads every one of them the way the owner's screen does.
 Refs: D-174, D-280, D-283
 """
 
+import csv
 import glob
 import os
 import re
@@ -63,3 +64,23 @@ class EveryColumnReadsInArabic(RPOSTestCase):
 			}
 		)
 		self.assertEqual(wrong, [], "columns reading as ERPNext's word for something else")
+
+	def test_every_column_is_in_our_own_translations(self):
+		"""`docs/17` break 17 — «Points» read in Arabic only because ERPNext 15
+		happened to translate the word; ERPNext 16 does not. A label borrowed
+		from another app is one that app's next release can take away."""
+		path = frappe.get_app_path("restaurant_pos", "translations", "ar.csv")
+		ours = set()
+		with open(path, encoding="utf-8", newline="") as rows:
+			for row in csv.reader(rows):
+				if len(row) >= 2 and row[1]:
+					ours.add(f"{row[0]}:{row[2]}" if len(row) > 2 and row[2] else row[0])
+
+		borrowed = sorted(
+			{
+				f"{report}: {label}"
+				for label, context, report in _labels()
+				if not ((context and f"{label}:{context}" in ours) or label in ours)
+			}
+		)
+		self.assertEqual(borrowed, [], "columns whose Arabic comes from another app")

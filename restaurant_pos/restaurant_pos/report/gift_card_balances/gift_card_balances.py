@@ -125,7 +125,7 @@ def _columns() -> list[dict]:
 		},
 		{
 			"fieldname": "customer",
-			"label": _("Customer"),
+			"label": _("Customer", context="RPOS report"),
 			"fieldtype": "Link",
 			"options": "Customer",
 			"width": 180,

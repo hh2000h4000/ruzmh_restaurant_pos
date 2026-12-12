@@ -251,7 +251,12 @@ def _books(company: str, from_date: str, to_date: str, accounts: set[str], rows:
 def _columns() -> list[dict]:
 	return [
 		{"fieldname": "box", "label": _("Box"), "fieldtype": "Data", "width": 60},
-		{"fieldname": "description", "label": _("Description"), "fieldtype": "Data", "width": 380},
+		{
+			"fieldname": "description",
+			"label": _("Description", context="RPOS report"),
+			"fieldtype": "Data",
+			"width": 380,
+		},
 		{"fieldname": "amount", "label": _("Amount (SAR)"), "fieldtype": "Currency", "width": 140},
 		{"fieldname": "adjustment", "label": _("Adjustment (SAR)"), "fieldtype": "Currency", "width": 140},
 		{"fieldname": "vat", "label": _("VAT Amount (SAR)"), "fieldtype": "Currency", "width": 140},

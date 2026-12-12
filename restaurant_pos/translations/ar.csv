@@ -1755,3 +1755,11 @@ An order billed to an account is billed to one account only.,الطلب اللي
 "Give the payment method {0} a receivable account on {1}: what is settled with it is billed to the customer who owes it when the day is posted.","اربط طريقة الدفع {0} بحساب مدينين في {1}: اللي ينسجل عليها ينفوتر على العميل المدين عند ترحيل اليوم."
 Gift cards spent,بطاقات هدايا مصروفة
 Restaurant POS,نقاط بيع المطعم,POS Profile
+Customer,العميل,RPOS report
+Employee,الموظف,RPOS report
+Qty,العدد,RPOS report
+Item Group,مجموعة الأصناف,RPOS report
+Points,النقاط,RPOS report
+Value,القيمة,RPOS report
+Mode of Payment,طريقة الدفع,RPOS report
+Description,البيان,RPOS report

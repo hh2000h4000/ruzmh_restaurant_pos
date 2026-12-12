@@ -311,7 +311,7 @@ def _invoice_columns() -> list[dict]:
 		},
 		{
 			"fieldname": "customer",
-			"label": _("Customer"),
+			"label": _("Customer", context="RPOS report"),
 			"fieldtype": "Link",
 			"options": "Customer",
 			"width": 130,
@@ -378,7 +378,7 @@ def _item_columns() -> list[dict]:
 			"fieldtype": "Data",
 			"width": 170,
 		},
-		{"fieldname": "qty", "label": _("Qty"), "fieldtype": "Float", "width": 70},
+		{"fieldname": "qty", "label": _("Qty", context="RPOS report"), "fieldtype": "Float", "width": 70},
 		{
 			"fieldname": "rate",
 			"label": _("Rate", context="RPOS report"),

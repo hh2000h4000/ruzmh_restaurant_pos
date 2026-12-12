@@ -379,7 +379,7 @@ def _columns(*, by_group: bool, costed: bool, meals: bool = False) -> list[dict]
 	}
 	group = {
 		"fieldname": "item_group",
-		"label": _("Item Group"),
+		"label": _("Item Group", context="RPOS report"),
 		"fieldtype": "Link",
 		"options": "Item Group",
 		"width": 170,

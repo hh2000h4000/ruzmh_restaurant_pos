@@ -96,7 +96,7 @@ def _columns() -> list[dict]:
 	return [
 		{
 			"fieldname": "method",
-			"label": _("Mode of Payment"),
+			"label": _("Mode of Payment", context="RPOS report"),
 			"fieldtype": "Link",
 			"options": "Mode of Payment",
 			"width": 220,

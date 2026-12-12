@@ -139,6 +139,8 @@ class LoyaltyTestBase(PaymentTestBase):
 					"customer": customer,
 					"loyalty_points": points,
 					"purchase_amount": 0,
+					# Required on ERPNext 16 (`docs/17` break 10); RPOS's own rows set it.
+					"invoice_type": SALE,
 					"expiry_date": add_days(today(), days),
 					"posting_date": today(),
 				}

@@ -19,6 +19,7 @@ from frappe.utils import add_days, cint, today
 from restaurant_pos.restaurant_pos.report.loyalty_points_balance import loyalty_points_balance as report
 from restaurant_pos.tests.test_loyalty import LEDGER, POINT_VALUE, LoyaltyTestBase
 from restaurant_pos.utils import loyalty
+from restaurant_pos.utils.sale_doc import SALE
 
 #: The test terminal's template, from the demo builder (`LoyaltyTestBase`).
 VAT = 1.15
@@ -43,6 +44,8 @@ class TestBalanceReport(LoyaltyTestBase):
 					"customer": customer,
 					"loyalty_points": points,
 					"purchase_amount": 0,
+					# Required on ERPNext 16 (`docs/17` break 10); RPOS's own rows set it.
+					"invoice_type": SALE,
 					"redeem_against": against,
 					"posting_date": add_days(today(), posted),
 					"expiry_date": add_days(today(), expires),

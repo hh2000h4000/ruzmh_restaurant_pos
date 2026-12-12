@@ -10,9 +10,9 @@ pages it together with the tickets that did not print.
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, nowdate
 
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import BRANCH, CASHIER, _make_cashier
 from restaurant_pos.utils import announcements, bell
 
@@ -56,7 +56,7 @@ def _sent(**audience):
 	return doc
 
 
-class AnnouncementTestBase(FrappeTestCase):
+class AnnouncementTestBase(RPOSTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()

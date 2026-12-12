@@ -18,7 +18,8 @@ import re
 from pathlib import Path
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+
+from restaurant_pos.tests.integration import RPOSTestCase
 
 #: `method: "some.dotted.path"` in a `frappe.call`, in either quote.
 CALL = re.compile(r"""method:\s*["']([\w.]+)["']""")
@@ -31,7 +32,7 @@ def _scripts() -> list[Path]:
 	return sorted(set(APP.glob("public/js/**/*.js")) | set(APP.glob("restaurant_pos/doctype/**/*.js")))
 
 
-class TestDeskScripts(FrappeTestCase):
+class TestDeskScripts(RPOSTestCase):
 	def test_every_button_calls_something_that_exists(self):
 		for script in _scripts():
 			for path in CALL.findall(script.read_text(encoding="utf-8")):
@@ -69,7 +70,7 @@ class TestDeskScripts(FrappeTestCase):
 				self.assertEqual(body.count("("), body.count(")"), "unbalanced brackets")
 
 
-class TestThisTestSeesTheProject(FrappeTestCase):
+class TestThisTestSeesTheProject(RPOSTestCase):
 	def test_it_found_the_scripts_at_all(self):
 		"""A glob that matches nothing passes every assertion above it."""
 		names = {script.name for script in _scripts()}

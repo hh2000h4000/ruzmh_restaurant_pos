@@ -11,9 +11,9 @@ Refs: BR-070, D-017, D-095
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.api import routing as api
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import BRANCH
 
 GRILL = "RPOS Test Grill"
@@ -24,7 +24,7 @@ def _center(title: str) -> str:
 	return frappe.db.get_value("Production Center", {"title": title, "branch": BRANCH}, "name")
 
 
-class RoutingEditorTestBase(FrappeTestCase):
+class RoutingEditorTestBase(RPOSTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()

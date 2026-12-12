@@ -13,12 +13,11 @@ Refs: FR-7.4, D-092, D-250
 import base64
 import io
 
-from frappe.tests.utils import FrappeTestCase
-
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils import barcodes
 
 
-class TestTheImage(FrappeTestCase):
+class TestTheImage(RPOSTestCase):
 	def test_it_is_a_png_of_whole_modules(self):
 		"""Fractional modules print grey on thermal paper and misread."""
 		png = barcodes.qr_png("RPOSTEST")

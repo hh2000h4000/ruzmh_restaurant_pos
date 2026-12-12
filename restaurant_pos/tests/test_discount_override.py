@@ -7,12 +7,12 @@ Refs: BR-031, FR-10.4, FR-12.2
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
 from restaurant_pos.api import payment as payment_api
 from restaurant_pos.api import permissions as permissions_api
 from restaurant_pos.setup.defaults import create_default_data
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_payment import CASH, PaymentTestBase
 from restaurant_pos.utils import manager_pin as pins
 from restaurant_pos.utils import payment as service
@@ -162,7 +162,7 @@ class TestDiscountOverride(PaymentTestBase):
 		# FR-12.7 — the approval is attributable to a person, not a role.
 
 
-class TestARefusedOverrideStaysOnRecord(FrappeTestCase):
+class TestARefusedOverrideStaysOnRecord(RPOSTestCase):
 	"""`D-205` — the refusal is the audit row that matters most, and it vanished.
 
 	Both overrides wrote it and then raised, and Frappe rolls back every POST

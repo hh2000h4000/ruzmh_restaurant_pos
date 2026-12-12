@@ -18,14 +18,14 @@ Refs: BR-024, FR-10.1
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils import totals
 
 STEP = 0.05
 
 
-class SplittingEvenly(FrappeTestCase):
+class SplittingEvenly(RPOSTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()

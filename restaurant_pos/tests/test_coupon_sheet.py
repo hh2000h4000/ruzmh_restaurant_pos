@@ -18,10 +18,10 @@ import json
 import os
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import set_request
 from frappe.website.serve import get_response_content
 
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils.barcodes import qr_data_uri
 from restaurant_pos.www import rpos_card_sheet as sheet
 
@@ -29,7 +29,7 @@ PROMOTION = "RPOS sheet offer"
 PREFIX = "RPOSSHEET"
 
 
-class SheetTestBase(FrappeTestCase):
+class SheetTestBase(RPOSTestCase):
 	def setUp(self):
 		super().setUp()
 		self._clear()

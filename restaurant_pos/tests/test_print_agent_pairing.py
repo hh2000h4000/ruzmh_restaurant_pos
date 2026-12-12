@@ -13,11 +13,11 @@ Refs: D-204, D-212
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_to_date, now_datetime
 from frappe.utils.password import get_decrypted_password
 
 from restaurant_pos.restaurant_pos.doctype.pos_print_agent import pos_print_agent as agents
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_permissions import _make_user
 from restaurant_pos.tests.test_printing import _agent
 from restaurant_pos.utils import manager_pin
@@ -27,7 +27,7 @@ DEVICE = "203.0.113.30"
 MANAGER = "rpos_pairing_manager@example.com"
 
 
-class TestPairingAPrintAgent(FrappeTestCase):
+class TestPairingAPrintAgent(RPOSTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()

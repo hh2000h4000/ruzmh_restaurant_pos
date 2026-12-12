@@ -14,10 +14,10 @@ import base64
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import get_datetime
 
 from restaurant_pos.setup.test_fixtures import PROFILE
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils import zatca
 
 
@@ -34,7 +34,7 @@ def _walk(payload: str) -> dict:
 	return fields
 
 
-class TestTheTagLengthValue(FrappeTestCase):
+class TestTheTagLengthValue(RPOSTestCase):
 	def test_a_length_counts_bytes_not_characters(self):
 		"""The trap that breaks every Arabic seller and no English one.
 
@@ -57,7 +57,7 @@ class TestTheTagLengthValue(FrappeTestCase):
 		encoded[2:].decode("utf-8")
 
 
-class TestThePayload(FrappeTestCase):
+class TestThePayload(RPOSTestCase):
 	def _payload(self, **overrides):
 		fields = {
 			"seller_name": "مطعم الرُزمة",
@@ -101,7 +101,7 @@ class TestThePayload(FrappeTestCase):
 		base64.b64decode(self._payload(), validate=True)
 
 
-class TestAnInvoiceWithoutAVatNumber(FrappeTestCase):
+class TestAnInvoiceWithoutAVatNumber(RPOSTestCase):
 	def test_no_qr_rather_than_an_invalid_one(self):
 		"""Tag 2 *is* the VAT number; a QR without it only looks compliant."""
 		company = frappe.db.get_value("Company", {}, "name")
@@ -124,7 +124,7 @@ class TestAnInvoiceWithoutAVatNumber(FrappeTestCase):
 			frappe.clear_cache(doctype="Company")
 
 
-class TestTheIntegrationOwnsTheQr(FrappeTestCase):
+class TestTheIntegrationOwnsTheQr(RPOSTestCase):
 	"""`D-154` — whose QR goes on the paper when a ZATCA app is installed.
 
 	Phase one is a specification and both implementations satisfy it. **Phase
@@ -172,7 +172,7 @@ class TestTheIntegrationOwnsTheQr(FrappeTestCase):
 		self.assertIsNone(zatca.integration_qr(self._invoice()))
 
 
-class TestAReprintCarriesTheSaleTime(FrappeTestCase):
+class TestAReprintCarriesTheSaleTime(RPOSTestCase):
 	"""`D-430` — the QR is drawn at every print, never stored, so its time must
 	be the invoice's: a copy printed a month later for an inspector that said
 	the day of the reprint would disagree with its own invoice."""
@@ -204,7 +204,7 @@ class TestAReprintCarriesTheSaleTime(FrappeTestCase):
 			self.assertEqual(call.kwargs["timestamp"], get_datetime("2026-09-06 13:00:00"))
 
 
-class TestTheStampedQrIsReadOffTheDocument(FrappeTestCase):
+class TestTheStampedQrIsReadOffTheDocument(RPOSTestCase):
 	"""`D-271` — the phase-two lookup failed on every print, logged without why.
 
 	`qr_image_src` is a property of the app's document, not a column, and the

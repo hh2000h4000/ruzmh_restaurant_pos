@@ -11,10 +11,10 @@ Refs: FR-8.4, FR-12.2, D-057, D-094
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_to_date, now_datetime
 
 from restaurant_pos.api import auth as auth_api
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import BRANCH, OrderTestBase
 from restaurant_pos.utils import attendance
 from restaurant_pos.utils import manager_pin as pins
@@ -40,7 +40,7 @@ def _user(email: str) -> str:
 	return email
 
 
-class TestFindingSomebodyByPin(FrappeTestCase):
+class TestFindingSomebodyByPin(RPOSTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -95,7 +95,7 @@ class TestFindingSomebodyByPin(FrappeTestCase):
 		self.assertIsNone(pins.find_user_by_pin("51234"))
 
 
-class TestAnOrdinarySaveDoesNotDestroyAPin(FrappeTestCase):
+class TestAnOrdinarySaveDoesNotDestroyAPin(RPOSTestCase):
 	"""The defect that logged people out of the till for no reason (`D-136`).
 
 	`BaseDocument._save_passwords` runs on **every** save and reads an empty
@@ -160,7 +160,7 @@ class TestAnOrdinarySaveDoesNotDestroyAPin(FrappeTestCase):
 		self.assertIsNone(frappe.db.get_value("User", STAFF, pins.FIELDNAME))
 
 
-class TestTwoPeopleCannotShareAPin(FrappeTestCase):
+class TestTwoPeopleCannotShareAPin(RPOSTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -187,7 +187,7 @@ class TestTwoPeopleCannotShareAPin(FrappeTestCase):
 		pins.set_pin(STAFF, "51234")
 
 
-class TestAHandoverDoesNotInheritPermissions(FrappeTestCase):
+class TestAHandoverDoesNotInheritPermissions(RPOSTestCase):
 	"""Why the till reloads its session when somebody signs in (`D-096`).
 
 	The terminal payload carries `permissions`, and permissions belong to the
@@ -220,7 +220,7 @@ class TestAHandoverDoesNotInheritPermissions(FrappeTestCase):
 		)
 
 
-class TestWhyAPinWasRefused(FrappeTestCase):
+class TestWhyAPinWasRefused(RPOSTestCase):
 	"""The cashier gets one sentence; the audit log gets the reason (`D-099`).
 
 	A PIN refused because the account has no POS role reads, at the pad,
@@ -246,7 +246,7 @@ class TestWhyAPinWasRefused(FrappeTestCase):
 		self.assertTrue(perms.is_pos_user(_user(STAFF)))
 
 
-class TestClockingInAndOut(FrappeTestCase):
+class TestClockingInAndOut(RPOSTestCase):
 	"""A login that is on no payroll.
 
 	**It owns its own user**, and that is the point of `NOBODY`. These used to
@@ -275,7 +275,7 @@ class TestClockingInAndOut(FrappeTestCase):
 			attendance.punch(NOBODY, log_type=attendance.IN)
 
 
-class TestAPunchThatActuallyLands(FrappeTestCase):
+class TestAPunchThatActuallyLands(RPOSTestCase):
 	"""The half of `FR-8.4` nothing covered, and what that cost.
 
 	Every test above this one runs with **no** `Employee` behind the login, so
@@ -703,7 +703,7 @@ def _a_gender() -> str:
 	return frappe.get_doc({"doctype": "Gender", "gender": "Other"}).insert(ignore_permissions=True).name
 
 
-class TestWhoIsAtWork(FrappeTestCase):
+class TestWhoIsAtWork(RPOSTestCase):
 	"""The manager's half of `FR-8.4`.
 
 	Punches nobody at the restaurant can read are a table only payroll will ever
@@ -795,7 +795,7 @@ class TestWhoIsAtWork(FrappeTestCase):
 		self.assertIsNone(row, "a person who did not work in the window is not on the list")
 
 
-class TestTheRosterAlwaysAnswers(FrappeTestCase):
+class TestTheRosterAlwaysAnswers(RPOSTestCase):
 	"""Whatever the site is missing, the screen gets something to render.
 
 	Deliberately outside the class above, which skips without hrms — a guard
@@ -815,7 +815,7 @@ class TestTheRosterAlwaysAnswers(FrappeTestCase):
 		self.assertEqual(roster["available"], attendance.is_available())
 
 
-class TestWrongPinsMakeTheDeviceWait(FrappeTestCase):
+class TestWrongPinsMakeTheDeviceWait(RPOSTestCase):
 	"""`D-204` — a PIN is five digits, so guessing has to be slow.
 
 	The limit this replaced counted per PIN *value*, so each new guess started

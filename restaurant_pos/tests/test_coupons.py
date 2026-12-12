@@ -13,10 +13,10 @@ Refs: FR-11.1, D-163, D-248
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.api import coupons as issuing
 from restaurant_pos.restaurant_pos.report.coupon_sales import coupon_sales as report
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import ITEM
 from restaurant_pos.tests.test_payment import PaymentTestBase
 from restaurant_pos.utils import coupons, promotions
@@ -286,7 +286,7 @@ class TheCampaignCanBeMeasured(CouponTestBase):
 		self.assertEqual(sum(row["bills"] for row in self._report()), before)
 
 
-class IssuingABatch(FrappeTestCase):
+class IssuingABatch(RPOSTestCase):
 	"""Making the codes in the first place (`D-250`, `D-251`).
 
 	**The generator had no test at all** until the day the button that calls it
@@ -378,7 +378,7 @@ class IssuingABatch(FrappeTestCase):
 			self._make(count=issuing.MAX_BATCH + 1)
 
 
-class TheCodesCanBeUploadedInstead(FrappeTestCase):
+class TheCodesCanBeUploadedInstead(RPOSTestCase):
 	"""A spreadsheet of codes the restaurant already printed (`D-251`).
 
 	**Nothing here is ours.** Frappe ships a Data Import that reads `.csv` and

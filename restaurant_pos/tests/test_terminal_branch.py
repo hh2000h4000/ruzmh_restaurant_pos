@@ -11,11 +11,11 @@ Refs: D-040, D-226, D-309, D-354, D-391
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.api import auth as auth_api
 from restaurant_pos.api import session as session_api
 from restaurant_pos.setup.test_fixtures import BRANCH, PROFILE
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils import order as orders
 from restaurant_pos.utils import printing, quick_setup, shift
 from restaurant_pos.utils.invoice_number import DEVICE_NUMBER, series_for
@@ -95,7 +95,7 @@ def _outsider(name: str, hall: str) -> str:
 	return made
 
 
-class TerminalBranchTestBase(FrappeTestCase):
+class TerminalBranchTestBase(RPOSTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()

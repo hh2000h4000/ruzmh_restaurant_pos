@@ -6,9 +6,9 @@
 import uuid
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.api import quick_setup as api
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils import quick_setup as service
 
 
@@ -24,7 +24,7 @@ def _answers(**over) -> dict:
 	}
 
 
-class QuickSetupMakesATillThatCanSell(FrappeTestCase):
+class QuickSetupMakesATillThatCanSell(RPOSTestCase):
 	def test_the_branch_its_hall_tables_and_terminal_are_made(self):
 		answers = _answers()
 

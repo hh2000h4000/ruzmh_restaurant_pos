@@ -22,13 +22,15 @@ import pathlib
 import sys
 import unittest
 
+from frappe.tests import UnitTestCase
+
 #: `…/restaurant_pos/restaurant_pos/tests/this.py` -> the repo root beside the
 #: app. `resolve()` matters: the app is a symlink into the working copy
 #: (`D-011`), and the agent lives next to the real files, not next to the link.
 AGENT = pathlib.Path(__file__).resolve().parents[3] / "print_agent"
 
 
-class ThePrintAgentsOwnTests(unittest.TestCase):
+class ThePrintAgentsOwnTests(UnitTestCase):
 	def test_they_pass(self):
 		"""Runs the agent's suite in-process and reports its failures as ours."""
 		if not (AGENT / "test_rpos_print_agent.py").exists():

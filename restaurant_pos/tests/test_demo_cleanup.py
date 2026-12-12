@@ -15,12 +15,12 @@ Refs: D-087
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.setup import demo_cleanup
+from restaurant_pos.tests.integration import RPOSTestCase
 
 
-class TestTheGuard(FrappeTestCase):
+class TestTheGuard(RPOSTestCase):
 	def test_it_refuses_on_the_site_the_suite_runs_against(self):
 		self.assertTrue(
 			frappe.db.exists("POS Profile", demo_cleanup.TEST_SITE_MARKER),

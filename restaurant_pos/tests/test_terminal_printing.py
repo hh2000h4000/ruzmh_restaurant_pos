@@ -9,9 +9,9 @@ Refs: D-212, D-363, D-402
 import uuid
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.setup.test_fixtures import BRANCH, PROFILE
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_printing import _agent
 from restaurant_pos.utils import terminal_printing
 
@@ -40,7 +40,7 @@ def _cable_printer(title: str, agent: str) -> str:
 	)
 
 
-class AReceiptPrinterIsOnTheDevicesOwnComputer(FrappeTestCase):
+class AReceiptPrinterIsOnTheDevicesOwnComputer(RPOSTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		self.mine = _agent("RPOS Till One Agent")
@@ -106,7 +106,7 @@ class AReceiptPrinterIsOnTheDevicesOwnComputer(FrappeTestCase):
 		self.assertEqual(frappe.db.get_value("POS Profile", PROFILE, "rpos_print_agent"), self.mine)
 
 
-class SettingUpADevicesPrinting(FrappeTestCase):
+class SettingUpADevicesPrinting(RPOSTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		vat = frappe.db.get_value("POS Profile", PROFILE, "taxes_and_charges")

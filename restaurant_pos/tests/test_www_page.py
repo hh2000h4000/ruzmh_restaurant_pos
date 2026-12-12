@@ -7,12 +7,13 @@ Refs: D-030, D-031
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+
+from restaurant_pos.tests.integration import RPOSTestCase
 
 ROUTE = "restaurant-pos"
 
 
-class TestCsrfToken(FrappeTestCase):
+class TestCsrfToken(RPOSTestCase):
 	"""The page can ask for a token when its own copy is empty (D-031)."""
 
 	def test_a_signed_in_session_gets_its_own_token(self):
@@ -60,7 +61,7 @@ class TestCsrfToken(FrappeTestCase):
 			frappe.set_user("Administrator")
 
 
-class TestPublishedPage(FrappeTestCase):
+class TestPublishedPage(RPOSTestCase):
 	def _renderer(self):
 		from frappe.website.page_renderers.template_page import TemplatePage
 

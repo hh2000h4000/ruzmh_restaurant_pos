@@ -9,8 +9,8 @@ is refused when it is saved, and a job is refused when it is queued.
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import BRANCH
 from restaurant_pos.utils import printing
 from restaurant_pos.utils.printing import Rendered
@@ -61,7 +61,7 @@ def _kept(title: str, branch: str) -> str:
 	)
 
 
-class APrinterBelongsToOneBranch(FrappeTestCase):
+class APrinterBelongsToOneBranch(RPOSTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		self.theirs = _kept("RPOS Their Grill", _other_branch())

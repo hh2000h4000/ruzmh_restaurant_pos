@@ -16,11 +16,11 @@ Refs: CLAUDE.md §4, 08_Security.md §1, D-208
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.api import customer as customer_api
 from restaurant_pos.api import routing as routing_api
 from restaurant_pos.api import table as table_api
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import BRANCH
 from restaurant_pos.tests.test_routing_editor import GRILL
 from restaurant_pos.utils import permissions as perms
@@ -46,7 +46,7 @@ def _user(email: str, roles: list[str]) -> str:
 	return email
 
 
-class TestTheTillNeedsATillRole(FrappeTestCase):
+class TestTheTillNeedsATillRole(RPOSTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()

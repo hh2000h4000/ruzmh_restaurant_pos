@@ -17,7 +17,8 @@ import json
 import pathlib
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+
+from restaurant_pos.tests.integration import RPOSTestCase
 
 WORKSPACES = pathlib.Path(__file__).resolve().parent.parent / "restaurant_pos" / "workspace"
 
@@ -26,7 +27,7 @@ def _pages() -> list[tuple[str, dict]]:
 	return [(path.stem, json.loads(path.read_text(encoding="utf-8"))) for path in WORKSPACES.glob("*/*.json")]
 
 
-class TestTheDeskPages(FrappeTestCase):
+class TestTheDeskPages(RPOSTestCase):
 	def test_there_are_pages_to_check(self):
 		"""The glob is the whole test; an empty one would pass everything."""
 		self.assertTrue(_pages())

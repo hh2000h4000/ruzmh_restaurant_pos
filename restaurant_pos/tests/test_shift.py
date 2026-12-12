@@ -19,9 +19,9 @@ Refs: FR-8.1..8.3, BR-040..BR-045, D-029, D-046, D-047
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_to_date, flt, now_datetime
 
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import BRANCH, ITEM, OrderTestBase
 from restaurant_pos.tests.test_payment import CASH, _ensure_fiscal_year
 from restaurant_pos.utils import order as orders
@@ -1176,7 +1176,7 @@ class ADisabledTerminalStopsTakingMoney(ShiftTestBase):
 		self.assertEqual(frappe.db.get_value("POS Opening Entry", entry, "status"), "Closed")
 
 
-class ClosingADrawerCommitsNothingInTheSuite(FrappeTestCase):
+class ClosingADrawerCommitsNothingInTheSuite(RPOSTestCase):
 	"""ERPNext's closing commits in a `finally`; the suite's hook takes it out.
 
 	Without it every test that closed a drawer committed everything it had made,

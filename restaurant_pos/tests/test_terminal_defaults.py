@@ -9,10 +9,10 @@ Refs: D-337, D-392, D-400
 import uuid
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.setup.install import TERMINAL_FORM_ORDER
 from restaurant_pos.setup.test_fixtures import BRANCH, PROFILE
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils import terminal_defaults
 
 
@@ -22,7 +22,7 @@ def _new(**fields):
 	)
 
 
-class ADeviceIsItsBranch(FrappeTestCase):
+class ADeviceIsItsBranch(RPOSTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		self.company = frappe.db.get_value("Branch", BRANCH, "company")
@@ -72,7 +72,7 @@ class ADeviceIsItsBranch(FrappeTestCase):
 			_new(company=self.company, taxes_and_charges=self.vat).insert(ignore_permissions=True)
 
 
-class TheFormFillsWhenTheBranchIsPicked(FrappeTestCase):
+class TheFormFillsWhenTheBranchIsPicked(RPOSTestCase):
 	"""The browser checks required fields before a save reaches the server, so the
 	form asks for the answers as soon as the branch is chosen (`D-400`)."""
 
@@ -100,7 +100,7 @@ class TheFormFillsWhenTheBranchIsPicked(FrappeTestCase):
 			frappe.set_user("Administrator")
 
 
-class TheFormAsksTheEssentialsFirst(FrappeTestCase):
+class TheFormAsksTheEssentialsFirst(RPOSTestCase):
 	def test_the_required_fields_lead_the_form(self):
 		meta = frappe.get_meta("POS Profile", cached=False)
 		names = [df.fieldname for df in meta.fields]

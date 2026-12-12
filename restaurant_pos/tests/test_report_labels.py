@@ -18,8 +18,9 @@ import os
 import re
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.translate import get_all_translations
+
+from restaurant_pos.tests.integration import RPOSTestCase
 
 #: Whitespace-tolerant: `ruff format` wraps a long label over several lines, and a
 #: pattern that read one line only would skip exactly those, silently.
@@ -39,7 +40,7 @@ def _labels() -> list[tuple[str, str | None, str]]:
 	return found
 
 
-class EveryColumnReadsInArabic(FrappeTestCase):
+class EveryColumnReadsInArabic(RPOSTestCase):
 	def setUp(self):
 		super().setUp()
 		self.arabic = get_all_translations("ar")

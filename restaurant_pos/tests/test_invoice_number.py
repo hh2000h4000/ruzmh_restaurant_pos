@@ -16,8 +16,8 @@ import uuid
 
 import frappe
 from frappe.model.naming import NamingSeries
-from frappe.tests.utils import FrappeTestCase
 
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_returns import REASON, ReturnTestBase
 from restaurant_pos.utils import invoice_number as numbers
 from restaurant_pos.utils import quick_setup
@@ -54,7 +54,7 @@ def _second_till(first: str) -> "frappe.model.document.Document":
 	return twin
 
 
-class ABranchAndItsTerminalsAreNumbered(FrappeTestCase):
+class ABranchAndItsTerminalsAreNumbered(RPOSTestCase):
 	def test_a_new_branch_and_its_terminal_are_given_numbers(self):
 		made = _branch_with_a_till()
 

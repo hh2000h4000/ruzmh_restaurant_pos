@@ -17,14 +17,13 @@ Refs: D-071, CLAUDE.md §5.1, 09 §5
 import json
 from pathlib import Path
 
-from frappe.tests.utils import FrappeTestCase
-
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils import totals
 
 CONTRACT = Path(__file__).resolve().parents[2] / "shared" / "totals_contract.json"
 
 
-class TestTheTotalsContract(FrappeTestCase):
+class TestTheTotalsContract(RPOSTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()

@@ -20,7 +20,6 @@ import uuid
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
 from restaurant_pos.api import bell as bell_api
@@ -30,6 +29,7 @@ from restaurant_pos.api import payment as payment_api
 from restaurant_pos.api import returns as returns_api
 from restaurant_pos.api import session as session_api
 from restaurant_pos.api import shift as shift_api
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import ITEM, TEST_ITEM_RATE
 from restaurant_pos.tests.test_payment import _ensure_fiscal_year
 from restaurant_pos.tests.test_permissions import SENIOR, _make_user
@@ -42,7 +42,7 @@ from restaurant_pos.utils.sale_doc import SALE
 FLOAT = 100
 
 
-class ACounterBranchSellsWithNothingElseSetUp(FrappeTestCase):
+class ACounterBranchSellsWithNothingElseSetUp(RPOSTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()

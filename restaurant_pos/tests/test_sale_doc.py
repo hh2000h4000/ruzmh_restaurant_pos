@@ -15,7 +15,8 @@ whole app, checked once, rather than a habit to remember.
 
 import ast
 import pathlib
-import unittest
+
+from frappe.tests import UnitTestCase
 
 from restaurant_pos.utils import sale_doc
 
@@ -46,7 +47,7 @@ def _spelled_out_in(path: pathlib.Path) -> list[int]:
 	)
 
 
-class TheSaleDocumentIsNamedOnce(unittest.TestCase):
+class TheSaleDocumentIsNamedOnce(UnitTestCase):
 	"""Reads the source, so it needs no site."""
 
 	def test_no_code_spells_the_sale_document_out(self):

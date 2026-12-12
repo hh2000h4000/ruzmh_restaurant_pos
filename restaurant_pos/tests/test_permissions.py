@@ -7,10 +7,10 @@ Refs: 08_Security.md §§3-5, FR-12.3, FR-12.6, FR-12.7, FR-12.8
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.setup.defaults import PERMISSION_SETS, create_default_data
 from restaurant_pos.setup.test_fixtures import BRANCH, PROFILE
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils import manager_pin as pins
 from restaurant_pos.utils import permissions as perms
 from restaurant_pos.utils.audit import log_audit, redact
@@ -59,7 +59,7 @@ def _reset_to_shipped_defaults(role: str) -> None:
 	doc.save(ignore_permissions=True)
 
 
-class TestPermissionResolution(FrappeTestCase):
+class TestPermissionResolution(RPOSTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -125,7 +125,7 @@ class TestPermissionResolution(FrappeTestCase):
 			perms.assert_within_discount_limit("max_order_discount_pct", 1, CASHIER)
 
 
-class TestPrivilegeEscalationGuard(FrappeTestCase):
+class TestPrivilegeEscalationGuard(RPOSTestCase):
 	"""FR-12.6 — the four rules."""
 
 	@classmethod
@@ -195,7 +195,7 @@ class TestPrivilegeEscalationGuard(FrappeTestCase):
 			perms.assert_may_assign_role("Restaurant Admin", CASHIER)
 
 
-class TestTheGuardOnTheDeskForm(FrappeTestCase):
+class TestTheGuardOnTheDeskForm(RPOSTestCase):
 	"""`D-201` — the same rules, on the door a manager is actually sent to.
 
 	`D-197` sends configuration to the desk form. Until now that form went
@@ -361,7 +361,7 @@ class TestTheGuardOnTheDeskForm(FrappeTestCase):
 		self.assertEqual(details["changes"]["POS Cashier"], {"before": 0, "after": 1})
 
 
-class TestManagerPin(FrappeTestCase):
+class TestManagerPin(RPOSTestCase):
 	"""The PIN identifies a person, not a role (D-016)."""
 
 	@classmethod
@@ -435,7 +435,7 @@ class TestManagerPin(FrappeTestCase):
 			frappe.set_user("Administrator")
 
 
-class TestOverrideToken(FrappeTestCase):
+class TestOverrideToken(RPOSTestCase):
 	"""07 §7 — single use, bound to one action and one user."""
 
 	def test_token_round_trip(self):
@@ -471,7 +471,7 @@ class TestOverrideToken(FrappeTestCase):
 			perms.consume_override_token("not-a-real-token", "can_void_order")
 
 
-class TestAudit(FrappeTestCase):
+class TestAudit(RPOSTestCase):
 	"""08 §5 and FR-12.7."""
 
 	def test_credentials_are_redacted_at_every_depth(self):

@@ -7,13 +7,13 @@ Refs: 09 §8, D-019, D-206
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, now_datetime
 
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils import idempotency
 
 
-class TestPruningTheReplayLedger(FrappeTestCase):
+class TestPruningTheReplayLedger(RPOSTestCase):
 	def _entry_aged(self, days: int) -> str:
 		queue_id = frappe.generate_hash(length=32)
 		idempotency.remember(queue_id, "order.add_item", {"ok": True})

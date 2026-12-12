@@ -25,7 +25,8 @@ Refs: CLAUDE.md §4.2, D-058, FR-8 (08_Security.md)
 
 import ast
 import pathlib
-import unittest
+
+from frappe.tests import UnitTestCase
 
 #: Reaching any of these means the caller has been authorised.
 #:
@@ -193,11 +194,12 @@ def _load_app() -> dict[str, Module]:
 	return modules
 
 
-class TheApiSurfaceIsAuthorised(unittest.TestCase):
+class TheApiSurfaceIsAuthorised(UnitTestCase):
 	"""Reads the source, so it needs no site and no fixtures."""
 
 	@classmethod
 	def setUpClass(cls):
+		super().setUpClass()
 		cls.modules = _load_app()
 		cls.endpoints = {
 			f"{module.dotted}.{name}": (module, node)

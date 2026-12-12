@@ -21,9 +21,9 @@ import types
 import typing
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.api import order, payment, permissions, session
+from restaurant_pos.tests.integration import RPOSTestCase
 
 MODULES = (order, payment, permissions, session)
 
@@ -47,7 +47,7 @@ def _accepts_str(annotation) -> bool:
 	return str in _members(annotation)
 
 
-class TestWhitelistedArgumentTypes(FrappeTestCase):
+class TestWhitelistedArgumentTypes(RPOSTestCase):
 	def test_every_structured_argument_also_accepts_a_json_string(self):
 		offenders = []
 

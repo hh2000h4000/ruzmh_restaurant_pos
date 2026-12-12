@@ -14,12 +14,12 @@ one thing standing between a mistyped site name and somebody's data.
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.setup import test_fixtures
+from restaurant_pos.tests.integration import RPOSTestCase
 
 
-class TestWhichSitesTheSuiteMayRuin(FrappeTestCase):
+class TestWhichSitesTheSuiteMayRuin(RPOSTestCase):
 	def test_the_site_it_is_running_on_is_allowed(self):
 		"""If this ever fails, the suite is running somewhere it should not be."""
 		test_fixtures.refuse_on_a_site_somebody_uses()

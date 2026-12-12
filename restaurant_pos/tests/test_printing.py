@@ -15,13 +15,13 @@ import io
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_to_date, now_datetime
 
 from restaurant_pos.api import order as order_api
 from restaurant_pos.api import printing as api
 from restaurant_pos.restaurant_pos.doctype.pos_print_agent import pos_print_agent
 from restaurant_pos.setup import print_templates
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import BRANCH, ITEM, OrderTestBase, _make_cashier
 from restaurant_pos.tests.test_payment import PaymentTestBase
 from restaurant_pos.tests.test_returns import REASON as RETURN_REASON
@@ -122,7 +122,7 @@ class PrintingTestBase(OrderTestBase):
 		return frappe.get_doc("Kitchen Order Ticket", result["kots_created"][0]["kot_name"])
 
 
-class TestTheBytes(FrappeTestCase):
+class TestTheBytes(RPOSTestCase):
 	"""The half that has no database in it."""
 
 	def test_a_raster_command_states_the_width_in_bytes(self):
@@ -186,7 +186,7 @@ class TestTheBytes(FrappeTestCase):
 		self.assertFalse(service.png_to_escpos(png, cut=False).payload.endswith(service.FEED_AND_CUT))
 
 
-class TestTheConnection(FrappeTestCase):
+class TestTheConnection(RPOSTestCase):
 	"""What a printer may be saved with, by connection type.
 
 	Validated without saving: the rules are the controller's, and a saved
@@ -243,7 +243,7 @@ class TestTheConnection(FrappeTestCase):
 		self.assertIsNone(printer.windows_printer_name)
 
 
-class TestTheRightToLeftMark(FrappeTestCase):
+class TestTheRightToLeftMark(RPOSTestCase):
 	"""Both halves of the condition, because both were measured (D-090)."""
 
 	def test_arabic_with_digits_is_marked(self):
@@ -269,7 +269,7 @@ class TestTheRightToLeftMark(FrappeTestCase):
 		self.assertTrue(rendered.startswith(service.RLM))
 
 
-class TestWhichTemplate(FrappeTestCase):
+class TestWhichTemplate(RPOSTestCase):
 	def test_the_shipped_default_is_found(self):
 		name = service.resolve_template("customer_receipt", paper_width="80mm", branch=BRANCH)
 		self.assertEqual(frappe.db.get_value("POS Print Template", name, "template_type"), "customer_receipt")
@@ -1693,7 +1693,7 @@ class TheBellSaysWhatDidNotPrint(PrintingTestBase):
 		self.assertEqual(after["items"][0]["key"], first.name)
 
 
-class TestTheShippedTemplates(FrappeTestCase):
+class TestTheShippedTemplates(RPOSTestCase):
 	"""They are the thing a customer is handed, and they render on the server."""
 
 	def test_every_shipped_template_is_installed(self):
@@ -2164,7 +2164,7 @@ class TestAskingForThePaperAgain(ReturnTestBase):
 			frappe.db.set_value("POS Permission Set", "POS Cashier", "can_reprint_receipt", 1)
 
 
-class TheBellIsSetPerTerminal(FrappeTestCase):
+class TheBellIsSetPerTerminal(RPOSTestCase):
 	"""`D-301` — the tone a manager picks is a tone the till can play."""
 
 	def test_every_tone_offered_is_one_the_till_has(self):

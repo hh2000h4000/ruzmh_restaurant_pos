@@ -15,11 +15,11 @@ Refs: FR-11.5, D-029, D-256
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
 from restaurant_pos.setup import gift_card_accounts
 from restaurant_pos.setup.gift_card_accounts import MODE_OF_PAYMENT
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import ITEM
 from restaurant_pos.tests.test_payment import CASH, PaymentTestBase
 from restaurant_pos.utils import gift_card as cards
@@ -545,7 +545,7 @@ class IssuingFromTheOffice(GiftCardTestBase):
 		self.assertAlmostEqual(cards.balance_of(card.name), 0, places=2)
 
 
-class AnotherAppsRequiredField(FrappeTestCase):
+class AnotherAppsRequiredField(RPOSTestCase):
 	"""`D-262` — `ksa_compliance` requires a ZATCA code on every payment mode.
 
 	The mode was refused, the refusal escaped `after_migrate`, and every step
@@ -566,7 +566,7 @@ class AnotherAppsRequiredField(FrappeTestCase):
 		self.assertIn("custom_zatca_payment_means_code", logged[0])
 
 
-class NoCardByHand(FrappeTestCase):
+class NoCardByHand(RPOSTestCase):
 	"""`D-263` — the list's «إضافة» made a card with no entry, so no money on it.
 
 	The balance is the sum of the entries, so a card typed in by hand showed

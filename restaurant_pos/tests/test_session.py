@@ -7,10 +7,10 @@ Refs: 07 §2, 09 §3, FR-1.3, FR-3.5, FR-15.4, 04 §8
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.api import session
 from restaurant_pos.setup import test_fixtures
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import ITEM, OrderTestBase
 
 #: Items these tests invent. They are sellable, so anything left behind turns up
@@ -402,7 +402,7 @@ class TestLoadPosSession(OrderTestBase):
 		)
 
 
-class TestTheSettingsPage(FrappeTestCase):
+class TestTheSettingsPage(RPOSTestCase):
 	"""`D-197` — the till's settings, a page in the desk."""
 
 	def test_a_private_picture_is_refused(self):
@@ -441,7 +441,7 @@ class TestPing(OrderTestBase):
 		self.assertIn("timestamp", result)
 
 
-class TestTheScreenLayoutMode(FrappeTestCase):
+class TestTheScreenLayoutMode(RPOSTestCase):
 	"""What a layout's coordinates mean, and when they mean nothing (`D-141`).
 
 	`flow` is the mode a restaurant should use: the buttons go down in the order

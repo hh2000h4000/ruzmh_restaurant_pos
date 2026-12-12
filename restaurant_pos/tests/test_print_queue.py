@@ -11,8 +11,8 @@ posting. The question «is there paper?» is asked before the job now.
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import BRANCH
 from restaurant_pos.tests.test_printer_branch import _other_branch
 from restaurant_pos.utils import kitchen, printing
@@ -22,7 +22,7 @@ def _ticket(production_center=None):
 	return frappe._dict(name="KOT-TEST", production_center=production_center)
 
 
-class PaperIsAskedForBeforeTheJob(FrappeTestCase):
+class PaperIsAskedForBeforeTheJob(RPOSTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		self.bare = _other_branch()

@@ -12,14 +12,14 @@ So the asking moves to the form, where the manager is already standing.
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.setup.install import REQUIRED_ERPNEXT_FIELDS, require_erpnext_fields
 from restaurant_pos.setup.test_fixtures import PROFILE
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils import quick_setup
 
 
-class TestRequiredErpnextFields(FrappeTestCase):
+class TestRequiredErpnextFields(RPOSTestCase):
 	def test_the_form_asks_for_them(self):
 		require_erpnext_fields()
 

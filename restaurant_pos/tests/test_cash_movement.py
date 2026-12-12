@@ -88,7 +88,7 @@ class TestTheDrawerAgreesAfterwards(CashMovementTestBase):
 class TestACountedDrawerIsClosedToIt(CashMovementTestBase):
 	"""Alone in its class: closing the till is not undone between tests.
 
-	`FrappeTestCase` rolls back once per class, so a drawer counted here would
+	`RPOSTestCase` rolls back once per class, so a drawer counted here would
 	still be counted for every test that ran after it — and each of them would
 	fail on "open a shift" for a reason that has nothing to do with what it
 	claims to check.

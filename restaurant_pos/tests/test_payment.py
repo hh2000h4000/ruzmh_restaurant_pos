@@ -10,10 +10,10 @@ import uuid
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_to_date, flt, getdate, now_datetime
 
 from restaurant_pos.api import payment as api
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import ITEM, OrderTestBase, _make_cashier, free_table
 from restaurant_pos.utils import kitchen, totals
 from restaurant_pos.utils import order as orders
@@ -687,7 +687,7 @@ class TheBillIsFiledUnderWhoeverTookTheMoney(PaymentTestBase):
 		)
 
 
-class TheZATCAAppsPaymentCode(FrappeTestCase):
+class TheZATCAAppsPaymentCode(RPOSTestCase):
 	"""`D-306` — the ZATCA app makes a payment-means code mandatory on every Mode of Payment.
 
 	The first install on a site that had it was refused while creating the

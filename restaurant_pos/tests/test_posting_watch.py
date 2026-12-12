@@ -11,15 +11,15 @@ scheduler that stopped, and a cashier is not shown any of it.
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, add_to_date, now_datetime, today
 
 from restaurant_pos.api import posting_watch as api
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import BRANCH, _make_cashier
 from restaurant_pos.utils import posting_watch
 
 
-class TheAccountantsCards(FrappeTestCase):
+class TheAccountantsCards(RPOSTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()

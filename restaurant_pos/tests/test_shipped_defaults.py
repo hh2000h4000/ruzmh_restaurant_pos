@@ -26,13 +26,13 @@ added without one shows up here as a plain, named difference.
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
 from restaurant_pos.setup.defaults import PERMISSION_SETS, QUICK_NOTES
+from restaurant_pos.tests.integration import RPOSTestCase
 
 
-class TheShippedDefaultsReachedThisSite(FrappeTestCase):
+class TheShippedDefaultsReachedThisSite(RPOSTestCase):
 	def test_every_shipped_permission_set_holds_what_the_code_ships(self):
 		"""A difference here means one of two things, and the message says both.
 

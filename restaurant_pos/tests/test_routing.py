@@ -7,9 +7,9 @@
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.setup.test_fixtures import PROFILE
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils import routing
 
 BRANCH = "Riyadh"
@@ -70,7 +70,7 @@ def _center(title: str) -> str:
 	)
 
 
-class TestKitchenRouting(FrappeTestCase):
+class TestKitchenRouting(RPOSTestCase):
 	"""BR-070 — seven levels, highest specificity first."""
 
 	@classmethod

@@ -6,10 +6,10 @@
 import json
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from restaurant_pos.api import desk
 from restaurant_pos.setup.desk_tiles import BLOCK
+from restaurant_pos.tests.integration import RPOSTestCase
 
 PAGE = "RPOS Tiles Trial"
 
@@ -31,7 +31,7 @@ def _clear() -> None:
 	settings.save()
 
 
-class TestADeskPageAsTiles(FrappeTestCase):
+class TestADeskPageAsTiles(RPOSTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		_clear()

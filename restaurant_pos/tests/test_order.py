@@ -10,11 +10,11 @@ import uuid
 from datetime import timedelta
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import get_datetime, now_datetime
 
 from restaurant_pos.api import order as api
 from restaurant_pos.setup.test_fixtures import PROFILE
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils import order as service
 from restaurant_pos.utils import totals
 
@@ -156,7 +156,7 @@ def free_table(table: str) -> str:
 	return table
 
 
-class OrderTestBase(FrappeTestCase):
+class OrderTestBase(RPOSTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -186,7 +186,7 @@ class OrderTestBase(FrappeTestCase):
 	def tearDownClass(cls):
 		# **Throw the class's own work away before saving anything of ours.**
 		#
-		# `FrappeTestCase` rolls back once per class — and its rollback is a
+		# `RPOSTestCase` rolls back once per class — and its rollback is a
 		# class *cleanup*, which runs after this method, not before it. So the
 		# commit below was never saving one field: it was saving every order,
 		# every invoice and every payment the class had just made, and the
@@ -661,7 +661,7 @@ class _StubOrder:
 		self.pos_profile = None
 
 
-class TestTotals(FrappeTestCase):
+class TestTotals(RPOSTestCase):
 	"""FR-10.4 and BR-024."""
 
 	def test_rounding_is_to_the_nearest_five_halalas(self):

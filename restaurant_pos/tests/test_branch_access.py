@@ -7,8 +7,8 @@ Refs: 08_Security.md §1 layer 2, 02_backend_rules.md
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils.permissions import validate_branch_access
 
 BRANCH = "Riyadh"
@@ -29,7 +29,7 @@ def _cashier() -> str:
 	return CASHIER
 
 
-class TestBranchAccess(FrappeTestCase):
+class TestBranchAccess(RPOSTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()

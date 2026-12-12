@@ -8,14 +8,14 @@ import pathlib
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils.deadlock import OrderBusy, retried
 
 API = pathlib.Path(__file__).resolve().parent.parent / "api"
 
 
-class EveryTillWriteRetries(FrappeTestCase):
+class EveryTillWriteRetries(RPOSTestCase):
 	def test_every_endpoint_that_takes_a_queue_id_is_retried(self):
 		"""The till's writes are the ones two tills make at once; a new one cannot forget."""
 		missing = []
@@ -31,7 +31,7 @@ class EveryTillWriteRetries(FrappeTestCase):
 		self.assertEqual(missing, [])
 
 
-class ALostDeadlockIsRunAgain(FrappeTestCase):
+class ALostDeadlockIsRunAgain(RPOSTestCase):
 	def test_it_runs_again_once_and_answers(self):
 		calls = []
 

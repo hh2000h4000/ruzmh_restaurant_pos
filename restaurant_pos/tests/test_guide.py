@@ -17,15 +17,15 @@ Refs: D-222, D-262
 """
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import set_request
 from frappe.website.serve import get_response_content
 
 from restaurant_pos.setup.install import GUIDE_ROUTE, add_guide_to_help_menu
+from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.www import rpos_guide as guide
 
 
-class TheChain(FrappeTestCase):
+class TheChain(RPOSTestCase):
 	def test_every_page_in_the_list_exists(self):
 		for stem, _title in guide.pages():
 			self.assertTrue((guide.GUIDE / f"{stem}.md").is_file(), stem)
@@ -49,7 +49,7 @@ class TheChain(FrappeTestCase):
 				self.assertIn("الرجوع لـ[صفحة البداية](README.md)", text)
 
 
-class ThePage(FrappeTestCase):
+class ThePage(RPOSTestCase):
 	def tearDown(self):
 		frappe.form_dict.pop("page", None)
 		frappe.local.request = None
@@ -101,7 +101,7 @@ class ThePage(FrappeTestCase):
 		self.assertTrue(frappe.local.flags.redirect_location.startswith("/login"))
 
 
-class TheHelpMenu(FrappeTestCase):
+class TheHelpMenu(RPOSTestCase):
 	def _rows(self) -> list:
 		return [row for row in frappe.get_single("Navbar Settings").help_dropdown if row.route == GUIDE_ROUTE]
 

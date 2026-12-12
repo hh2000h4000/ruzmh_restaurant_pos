@@ -18,7 +18,7 @@ from restaurant_pos.utils import stock_rules, terminal_defaults
 class StockRulesTestBase(OrderTestBase):
 	def _negative(self, allowed: int) -> None:
 		frappe.db.set_single_value("Stock Settings", "allow_negative_stock", allowed)
-		frappe.db.value_cache = {}
+		frappe.db.value_cache.clear()
 
 	def _branch(self, enforce: int):
 		frappe.db.set_value("Branch", BRANCH, stock_rules.ENFORCE, enforce)

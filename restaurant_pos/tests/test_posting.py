@@ -583,7 +583,7 @@ class WhatTheFirstTrialFound(PostingTestBase):
 
 	def _no_negative_stock(self):
 		frappe.db.set_single_value("Stock Settings", "allow_negative_stock", 0)
-		frappe.db.value_cache = {}
+		frappe.db.value_cache.clear()
 
 	def test_everything_that_is_short_is_named_at_once(self):
 		"""ERPNext names the first and stops: four ingredients took the owner three postings."""
@@ -602,7 +602,7 @@ class WhatTheFirstTrialFound(PostingTestBase):
 
 	def test_where_stock_may_go_below_zero_nothing_is_asked(self):
 		frappe.db.set_single_value("Stock Settings", "allow_negative_stock", 1)
-		frappe.db.value_cache = {}
+		frappe.db.value_cache.clear()
 		self.addCleanup(frappe.db.set_single_value, "Stock Settings", "allow_negative_stock", 0)
 
 		posting._assert_on_the_shelf({(RECIPE[0][0], self.warehouse): 10_000})

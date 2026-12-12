@@ -158,7 +158,7 @@ class TestCostAndProfit(PaymentTestBase):
 		cost = 4.0
 		frappe.db.set_value("Item", ITEM, "valuation_rate", cost)
 		frappe.db.set_value("Stock Settings", None, "allow_negative_stock", 1)
-		frappe.db.value_cache = {}
+		frappe.db.value_cache.clear()
 		frappe.clear_document_cache("Item", ITEM)
 		before = _row(show_cost=1)
 

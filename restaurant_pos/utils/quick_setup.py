@@ -139,8 +139,11 @@ def _selling_warehouse(company: str) -> str | None:
 	shelf never went down and the transit warehouse went below zero. ERPNext
 	already says which warehouse stock arrives in by default; that one, when it is
 	this company's, and otherwise any that is neither a group nor a transit one.
+
+	ERPNext 16 keeps that default on the **Company**, not in Stock Settings
+	(`docs/17` §3.1, break 2) — so each company names its own.
 	"""
-	usual = frappe.db.get_single_value("Stock Settings", "default_warehouse")
+	usual = frappe.db.get_value("Company", company, "default_warehouse")
 	if usual and frappe.db.get_value("Warehouse", usual, ["company", "is_group"]) == (company, 0):
 		return usual
 

@@ -59,6 +59,27 @@ class QuickSetupMakesATillThatCanSell(RPOSTestCase):
 		self.assertNotEqual(frappe.db.get_value("Warehouse", chosen, "warehouse_type"), "Transit")
 		self.assertEqual(frappe.db.get_value("POS Profile", values["terminal"], "warehouse"), chosen)
 
+	def test_the_branch_sells_from_the_companys_default_warehouse(self):
+		"""ERPNext 16 names the default warehouse on the Company (`docs/17` break 2).
+
+		Pointed at the newest stock warehouse, so the fallback — the oldest one
+		that is not in transit — could not pass this by accident."""
+		values = _answers()
+		transit = frappe.db.get_value("Company", values["company"], "default_in_transit_warehouse")
+		candidates = frappe.get_all(
+			"Warehouse",
+			filters={"company": values["company"], "is_group": 0, "disabled": 0, "name": ("!=", transit)},
+			pluck="name",
+			order_by="creation desc",
+		)
+		if len(candidates) < 2:
+			self.skipTest("the company has one stock warehouse, so the default cannot be told apart")
+		frappe.db.set_value("Company", values["company"], "default_warehouse", candidates[0])
+
+		service.run(values)
+
+		self.assertEqual(frappe.db.get_value("Branch", values["branch"], "default_warehouse"), candidates[0])
+
 	def test_the_till_opens_at_the_shops_own_prices(self):
 		"""`D-345` — the first selling list was a delivery app's."""
 		usual = frappe.db.get_single_value("Selling Settings", "selling_price_list")

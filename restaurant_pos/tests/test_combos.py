@@ -372,7 +372,9 @@ class AChoiceSaysHowManyToPick(ComboTestBase):
 class AChoiceOffersAWholeGroup(ComboTestBase):
 	"""`D-294` — «any drink»: Square's category option, Fitec's component groups."""
 
-	GROUP = "RPOS Test Drinks"
+	#: Its own group: `test_promotions` makes «RPOS Test Drinks» a parent, and
+	#: the items other tests file under its child then joined this choice.
+	GROUP = "RPOS Test Combo Drinks"
 
 	def setUp(self):
 		super().setUp()

@@ -53,7 +53,8 @@ ITEM_GROUP, PARENT_GROUP = "RPOS Test Burgers", "RPOS Test Food"
 #: below is destructive by design** — it grants roles to Administrator, rewrites
 #: default data and plants fixture records. Naming the sites it may ruin is the
 #: only safe direction for that list to point.
-DISPOSABLE_SITES = frozenset({"test.localhost"})
+#: The test sites of the v15 and v16 benches (`scripts/rpos-sites.sh`).
+DISPOSABLE_SITES = frozenset({"test.localhost", "test16.localhost"})
 
 
 def refuse_on_a_site_somebody_uses() -> None:

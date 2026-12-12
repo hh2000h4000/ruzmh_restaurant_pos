@@ -114,7 +114,9 @@ class TestItIsAWrite(DeviceTestBase):
 		for endpoint in (session.pair_device, session.issue_device_code, session.unpair_device):
 			with self.subTest(endpoint=endpoint.__name__):
 				self.assertEqual(
-					frappe.allowed_http_methods_for_whitelisted_func.get(endpoint),
+					list(
+						frappe.allowed_http_methods_for_whitelisted_func.get(endpoint) or ()
+					),  # a tuple on Frappe 16
 					["POST"],
 					f"{endpoint.__name__} must be POST-only: a GET would roll its writes away",
 				)

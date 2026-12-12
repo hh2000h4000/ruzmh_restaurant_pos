@@ -121,6 +121,8 @@ class TestFloorPlan(OrderTestBase):
 	def test_it_is_a_write_and_only_answers_a_post(self):
 		"""A GET's writes are rolled back: it would answer "available" and free nothing."""
 		self.assertEqual(
-			frappe.allowed_http_methods_for_whitelisted_func.get(api.update_status),
+			list(
+				frappe.allowed_http_methods_for_whitelisted_func.get(api.update_status) or ()
+			),  # a tuple on Frappe 16
 			["POST"],
 		)

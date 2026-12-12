@@ -25,7 +25,12 @@ class TestWhichSitesTheSuiteMayRuin(RPOSTestCase):
 		test_fixtures.refuse_on_a_site_somebody_uses()
 
 	def test_a_site_that_is_not_disposable_is_refused_by_name(self):
-		with patch.object(frappe.local, "site", "rpos.localhost"):
+		# Without the flag a disposable site's own config may carry: otherwise the
+		# test site's answer is read, not rpos.localhost's.
+		with (
+			patch.object(frappe.local, "site", "rpos.localhost"),
+			patch.dict(frappe.conf, {"rpos_disposable_site": 0}),
+		):
 			with self.assertRaises(frappe.ValidationError) as refusal:
 				test_fixtures.refuse_on_a_site_somebody_uses()
 

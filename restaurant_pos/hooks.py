@@ -86,6 +86,8 @@ doc_events = {
 	# D-312 — our drawers close with an empty invoice list; one that lists them
 	# would have ERPNext post every sale a second time.
 	"POS Closing Entry": {"validate": "restaurant_pos.overrides.pos_invoice.keep_sales_out_of_the_closing"},
+	# docs/17 break 6 — our tills sell POS Invoices; Sales Invoice mode refuses them.
+	"POS Settings": {"before_validate": "restaurant_pos.overrides.pos_invoice.keep_pos_invoices"},
 	"POS Profile": {
 		# D-400 — what ERPNext asks of a terminal, filled from its branch where empty
 		# (its warehouse among them, `D-337`).

@@ -1746,3 +1746,4 @@ select,قائمة اختيار,OT Additional Field
 on_open,فتح الطلب,OT Additional Field
 on_close,الدفع,OT Additional Field
 both,الفتح والدفع,OT Additional Field
+"Restaurant POS tills sell POS Invoices and post them at day close. With Sales Invoice here, every till would refuse every sale.","نقاط بيع المطعم تبيع بفواتير نقاط البيع وترحّلها عند إقفال اليوم. لو اخترت فاتورة المبيعات هنا، كل كاشير بيرفض كل بيع."

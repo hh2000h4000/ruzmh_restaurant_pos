@@ -13,6 +13,7 @@ modified - every extension is a ``Custom Field``.
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
+from restaurant_pos.overrides.pos_invoice import use_pos_invoices
 from restaurant_pos.setup import (
 	cash_accounts,
 	desk_tiles,
@@ -1234,6 +1235,7 @@ def after_install():
 	require_erpnext_fields()
 	arrange_terminal_form()
 	grant_erpnext_permissions()
+	use_pos_invoices()
 	create_default_templates()
 	add_guide_to_help_menu()
 	desk_tiles.setup()

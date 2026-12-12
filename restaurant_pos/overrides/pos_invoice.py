@@ -31,6 +31,7 @@ from erpnext.accounts.doctype.pos_invoice.pos_invoice import POSInvoice
 from frappe import _
 
 from restaurant_pos.utils.order import branch_of_profile
+from restaurant_pos.utils.sale_doc import SALE
 
 
 class RPOSInvoice(POSInvoice):
@@ -74,4 +75,30 @@ def keep_sales_out_of_the_closing(doc, method=None) -> None:
 				"them twice: Restaurant POS posts a terminal's sales itself."
 			),
 			title=_("Not From Here"),
+		)
+
+
+def use_pos_invoices() -> None:
+	"""On install: ERPNext 16 starts a new site in Sales Invoice mode, where every
+	`POS Invoice` is refused (`docs/17` break 6). A site that upgraded was set
+	by ERPNext's own patch; a new one was not. Written straight to the field,
+	because there is nothing on a new site for the form's check to protect."""
+	if frappe.db.get_single_value("POS Settings", "invoice_type") != SALE:
+		frappe.db.set_single_value("POS Settings", "invoice_type", SALE)
+
+
+def keep_pos_invoices(doc, method=None) -> None:
+	"""`POS Settings.before_validate` — switching to Sales Invoice would stop every till.
+
+	Only when a terminal of ours exists: a site with the app and no till yet
+	has nothing to break, and ERPNext's own POS stays its business there."""
+	if doc.invoice_type == SALE:
+		return
+	if frappe.db.exists("POS Profile", {"rpos_branch": ("is", "set")}):
+		frappe.throw(
+			_(
+				"Restaurant POS tills sell POS Invoices and post them at day close. "
+				"With Sales Invoice here, every till would refuse every sale."
+			),
+			title=_("Invoice Type"),
 		)

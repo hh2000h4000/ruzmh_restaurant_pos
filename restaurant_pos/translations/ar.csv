@@ -1754,3 +1754,4 @@ An order billed to an account is billed to one account only.,الطلب اللي
 "{0} is owed by two accounts, {1} and {2}; it cannot be billed to one.","{0} مسجّلة على حسابين، {1} و{2}، وما تنفوتر على واحد."
 "Give the payment method {0} a receivable account on {1}: what is settled with it is billed to the customer who owes it when the day is posted.","اربط طريقة الدفع {0} بحساب مدينين في {1}: اللي ينسجل عليها ينفوتر على العميل المدين عند ترحيل اليوم."
 Gift cards spent,بطاقات هدايا مصروفة
+Restaurant POS,نقاط بيع المطعم,POS Profile

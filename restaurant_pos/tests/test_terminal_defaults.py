@@ -10,7 +10,6 @@ import uuid
 
 import frappe
 
-from restaurant_pos.setup.install import TERMINAL_FORM_ORDER
 from restaurant_pos.setup.test_fixtures import BRANCH, PROFILE
 from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.utils import terminal_defaults
@@ -101,11 +100,20 @@ class TheFormFillsWhenTheBranchIsPicked(RPOSTestCase):
 
 
 class TheFormAsksTheEssentialsFirst(RPOSTestCase):
-	def test_the_required_fields_lead_the_form(self):
+	def test_ours_sit_in_a_tab_of_their_own_and_erpnext_keeps_its_layout(self):
+		"""`docs/17` break 16 — a full field order threw ERPNext 16's new fields to
+		the end of the form. Ours are a tab; ERPNext's are where ERPNext put them."""
 		meta = frappe.get_meta("POS Profile", cached=False)
 		names = [df.fieldname for df in meta.fields]
-		essentials = names[: names.index("rpos_accounting_section")]
+		start = names.index("rpos_tab")
+		end = next(i for i, df in enumerate(meta.fields) if i > start and df.fieldtype == "Tab Break")
 
+		for field in ("rpos_branch", "restaurant_section", "allowed_order_types", "rpos_alert_volume"):
+			self.assertTrue(start < names.index(field) < end, field)
+		self.assertLess(names.index("company"), start, "ERPNext's first tab stays first")
+		self.assertFalse(
+			frappe.db.exists("Property Setter", {"doc_type": "POS Profile", "property": "field_order"})
+		)
 		for field in (
 			"rpos_branch",
 			"company",
@@ -114,14 +122,7 @@ class TheFormAsksTheEssentialsFirst(RPOSTestCase):
 			"selling_price_list",
 			"payments",
 		):
-			self.assertIn(field, essentials)
 			self.assertTrue(meta.get_field(field).reqd, field)
-
-	def test_every_named_field_exists(self):
-		"""A field ERPNext renames would silently drop out of the order."""
-		meta = frappe.get_meta("POS Profile", cached=False)
-		missing = [name for name in TERMINAL_FORM_ORDER if not meta.has_field(name)]
-		self.assertEqual(missing, [])
 
 	def test_the_device_list_shows_and_filters_by_branch(self):
 		"""`D-401` — the column that tells tills apart."""

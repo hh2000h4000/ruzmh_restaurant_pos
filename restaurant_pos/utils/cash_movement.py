@@ -233,7 +233,7 @@ def _cash_method(pos_profile: str) -> str:
 		"POS Payment Method",
 		filters={"parent": pos_profile, "parenttype": "POS Profile"},
 		fields=["mode_of_payment", "default"],
-		order_by="`default` desc, idx asc",
+		order_by="default desc, idx asc",
 	):
 		if not frappe.db.get_value("Mode of Payment", row.mode_of_payment, "rpos_is_credit"):
 			return row.mode_of_payment

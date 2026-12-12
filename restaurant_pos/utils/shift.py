@@ -1204,7 +1204,7 @@ def _default_method(pos_profile: str) -> str:
 		"POS Payment Method",
 		filters={"parent": pos_profile, "parenttype": "POS Profile"},
 		fields=["mode_of_payment"],
-		order_by="`default` desc, idx asc",
+		order_by="default desc, idx asc",
 		limit=1,
 	)
 	if row:

@@ -1194,3 +1194,36 @@ class ClosingADrawerCommitsNothingInTheSuite(RPOSTestCase):
 		frappe.db.rollback(save_point="before_closing")
 
 		self.assertFalse(frappe.db.exists("ToDo", note.name))
+
+
+class TheDrawerOpensOnTheDefaultMethod(RPOSTestCase):
+	"""`docs/17` break 4 — the order was written `` `default` desc `` (a reserved
+	word, quoted by hand), which Frappe 16 refuses outright. Here a method sits
+	*above* the default one, so ordering by position alone would pick it."""
+
+	def test_the_marked_default_wins_over_the_first_row(self):
+		from restaurant_pos.setup.test_fixtures import PROFILE
+		from restaurant_pos.utils import cash_movement
+
+		cash = frappe.db.get_value(
+			"POS Payment Method",
+			{"parent": PROFILE, "parenttype": "POS Profile", "default": 1},
+			"mode_of_payment",
+		)
+		other = frappe.get_all("Mode of Payment", filters={"name": ("!=", cash)}, pluck="name", limit=1)
+		if not other:
+			self.skipTest("no second payment method on this site")
+		frappe.get_doc(
+			{
+				"doctype": "POS Payment Method",
+				"parent": PROFILE,
+				"parenttype": "POS Profile",
+				"parentfield": "payments",
+				"idx": 0,
+				"mode_of_payment": other[0],
+				"default": 0,
+			}
+		).db_insert()
+
+		self.assertEqual(service._default_method(PROFILE), cash)
+		self.assertEqual(cash_movement._cash_method(PROFILE), cash)

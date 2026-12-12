@@ -531,6 +531,11 @@ def _settlement_of(payments) -> str:
 	if len(kinds) > 1:
 		frappe.throw(_("An order is either settled at the till or billed to an account, not both."))
 
+	# **And billed to one account** (`docs/17` break 9b): the day's posting bills
+	# what is owed to whoever owes it, and one bill cannot be owed by two.
+	if kinds == {"credit"} and len({row["method"] for row in payments}) > 1:
+		frappe.throw(_("An order billed to an account is billed to one account only."))
+
 	# A bill of zero took nothing, so it settles itself at the till.
 	return kinds.pop() if kinds else "till"
 

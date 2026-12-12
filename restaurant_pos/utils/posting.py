@@ -274,7 +274,7 @@ def _invoices(batch) -> list[frappe._dict]:
 	return frappe.get_all(
 		SALE,
 		filters={"rpos_posting_batch": batch.name, "docstatus": 1},
-		fields=["name", "is_return", "pos_profile", "rounded_total", "grand_total"],
+		fields=["name", "is_return", "pos_profile", "customer", "rounded_total", "grand_total"],
 		order_by="posting_time asc, creation asc",
 	)
 
@@ -289,27 +289,128 @@ def _post_accounts(batch) -> dict:
 	if not rows:
 		return {"accounting_status": "Nothing To Post"}
 
+	owed_by = _owed_by([row.name for row in rows])
 	made = {"accounting_status": "Posted"}
 	# **Sales and returns are two documents, always** (`docs/14` §8): a day with
 	# only a refund is then an ordinary credit note, not a negative invoice.
 	for is_return, field in ((0, "sales_invoice"), (1, "credit_note")):
-		group = [row for row in rows if cint(row.is_return) == is_return]
-		if not group:
-			continue
+		groups: dict[tuple | None, list] = {}
+		for row in rows:
+			if cint(row.is_return) == is_return:
+				method = owed_by.get(row.name)
+				groups.setdefault((method, row.customer) if method else None, []).append(row)
 
-		entry = _aggregate(batch, group, is_return)
-		made[field] = entry
-		frappe.db.set_value(
-			SALE,
-			{"name": ("in", [row.name for row in group])},
-			{"consolidated_invoice": entry, "status": "Consolidated"},
-			update_modified=False,
-		)
+		# **And what a platform owes is billed to it** (`docs/17` break 9b): one
+		# invoice per credit method and customer — the platform's own, which its
+		# order type sets on every bill (`BR-002`) — with nothing paid, so the
+		# receivable names who owes it and the transfer is a Payment Entry.
+		for owed, group in sorted(groups.items(), key=lambda pair: pair[0] or ("", "")):
+			entry = _aggregate(batch, group, is_return, owed=owed)
+			if owed is None:
+				made[field] = entry
+			frappe.db.set_value(
+				SALE,
+				{"name": ("in", [row.name for row in group])},
+				{"consolidated_invoice": entry, "status": "Consolidated"},
+				update_modified=False,
+			)
+
+	_settle_gift_cards(batch)
 	return made
 
 
-def _aggregate(batch, rows: list, is_return: int) -> str:
-	"""One Sales Invoice for ``rows``: every amount on it is the sum of theirs."""
+def _owed_by(names: list[str]) -> dict[str, str]:
+	"""Which bills were settled on account, and with which method."""
+	from restaurant_pos.utils.payment import is_credit_method
+
+	owed: dict[str, str] = {}
+	for row in get_all_in(
+		"Sales Invoice Payment",
+		filters={"parent": ("in", names), "parenttype": SALE},
+		fields=["parent", "mode_of_payment"],
+	):
+		if not is_credit_method(row.mode_of_payment):
+			continue
+		if owed.setdefault(row.parent, row.mode_of_payment) != row.mode_of_payment:
+			frappe.throw(
+				_("{0} is owed by two accounts, {1} and {2}; it cannot be billed to one.").format(
+					row.parent, owed[row.parent], row.mode_of_payment
+				)
+			)
+	return owed
+
+
+def _settle_gift_cards(batch) -> str | None:
+	"""Take what cards paid off the liability, through the clearing account (`docs/17` 9a).
+
+	The day's invoice debited the gift card method's account — a clearing
+	account, because ERPNext 16 allows a payment method nothing else. This
+	entry, in the same transaction, debits the liability and credits the
+	clearing account back, so the end state is `D-256`'s: liability down,
+	revenue and VAT up, and the clearing account at zero. A day's card refunds
+	net against its card spending: one entry, either way round.
+	"""
+	from restaurant_pos.utils import gift_card
+
+	method = gift_card.gift_card_method()
+	if not method:
+		return None
+
+	payment = frappe.qb.DocType("Sales Invoice Payment")
+	spent = flt(
+		(
+			frappe.qb.from_(payment)
+			.select(Sum(payment.amount))
+			.where(
+				payment.parent.isin(_invoices_in(batch))
+				& (payment.parenttype == SALE)
+				& (payment.mode_of_payment == method)
+			)
+		).run()[0][0],
+		2,
+	)
+	if not spent:
+		return None
+
+	liability = gift_card._liability(batch.company)
+	clearing = gift_card.clearing_account(batch.company)
+	if not liability or not clearing:
+		frappe.throw(
+			_(
+				"Name the gift card liability and clearing account of {0} on the payment method {1}: "
+				"{2} was paid with gift cards."
+			).format(batch.company, method, frappe.format_value(spent, {"fieldtype": "Currency"}))
+		)
+
+	amount = abs(spent)
+	debit, credit = (liability, clearing) if spent > 0 else (clearing, liability)
+	entry = frappe.get_doc(
+		{
+			"doctype": "Journal Entry",
+			"voucher_type": "Journal Entry",
+			"company": batch.company,
+			"posting_date": getdate(batch.posting_date),
+			"rpos_posting_batch": batch.name,
+			"user_remark": _("Gift cards spent") + " — " + _remark(batch),
+			"accounts": [
+				{"account": debit, "debit_in_account_currency": amount},
+				{"account": credit, "credit_in_account_currency": amount},
+			],
+		}
+	)
+	entry.flags.ignore_permissions = True
+	entry.insert()
+	entry.submit()
+	return entry.name
+
+
+def _aggregate(batch, rows: list, is_return: int, owed: tuple | None = None) -> str:
+	"""One Sales Invoice for ``rows``: every amount on it is the sum of theirs.
+
+	``owed`` — the credit method the rows were settled with, and their customer.
+	The invoice is then billed to that customer, on the method's receivable,
+	with nothing paid (`docs/17` break 9b).
+	"""
 	names = [row.name for row in rows]
 	profile = frappe.get_cached_doc("POS Profile", rows[0].pos_profile)
 
@@ -368,15 +469,21 @@ def _aggregate(batch, rows: list, is_return: int) -> str:
 	)
 
 	date = getdate(batch.posting_date)
+	settled = {
+		"customer": profile.customer,
+		"pos_profile": profile.name,
+		"is_pos": 1,
+		"payments": [{"mode_of_payment": method, "amount": amount} for method, amount in paid.items()],
+	}
+	if owed:
+		settled = {"is_pos": 0, "payments": [], **_owed_terms(*owed, batch.company)}
 	entry = frappe.get_doc(
 		{
 			"doctype": POSTED_ENTRY,
 			"company": batch.company,
-			"customer": profile.customer,
-			"pos_profile": profile.name,
+			**settled,
 			"currency": profile.currency,
 			"selling_price_list": profile.selling_price_list,
-			"is_pos": 1,
 			"is_return": is_return,
 			# ERPNext takes a consolidated invoice at its word — no line is
 			# recomputed — and its ZATCA integration does not report it: the
@@ -431,13 +538,27 @@ def _aggregate(batch, rows: list, is_return: int) -> str:
 				}
 				for row in taxes.values()
 			],
-			"payments": [{"mode_of_payment": method, "amount": amount} for method, amount in paid.items()],
 		}
 	)
 	entry.flags.ignore_permissions = True
 	entry.insert()
 	entry.submit()
 	return entry.name
+
+
+def _owed_terms(method: str, customer: str, company: str) -> dict:
+	"""The receivable a credit method's sales are billed on."""
+	account = frappe.db.get_value(
+		"Mode of Payment Account", {"parent": method, "company": company}, "default_account"
+	)
+	if not account or frappe.db.get_value("Account", account, "account_type") != "Receivable":
+		frappe.throw(
+			_(
+				"Give the payment method {0} a receivable account on {1}: what is settled with it is "
+				"billed to the customer who owes it when the day is posted."
+			).format(method, company)
+		)
+	return {"customer": customer, "debit_to": account}
 
 
 # --------------------------------------------------------------------------- #

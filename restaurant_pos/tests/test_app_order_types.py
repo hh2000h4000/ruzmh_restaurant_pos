@@ -170,25 +170,52 @@ class TestAppOrderTypes(PaymentTestBase):
 		# This class commits after every test, so platform sales of earlier runs
 		# may still wait to be posted; posted first, so the batch below is this one's.
 		posting.post_branch(frappe.db.get_value("POS Profile", self.profile, "rpos_branch"))
-		order, _customer = self._activated_app_order()
+		order, customer = self._activated_app_order()
 		total = flt(order.total_amount)
 		payment_service.process_payment(order, payments=[{"method": "HungerStation", "amount": total}])
 		account = frappe.db.get_value(
 			"Mode of Payment Account", {"parent": "HungerStation", "company": self.company}, "default_account"
 		)
-		# An asset, and not a Receivable: that type wants a customer on every line.
+		# A receivable since ERPNext 16 (`docs/17` break 9b), billed to the platform.
 		root, kind = frappe.db.get_value("Account", account, ["root_type", "account_type"])
-		self.assertEqual((root, kind or ""), ("Asset", ""))
+		self.assertEqual((root, kind), ("Asset", "Receivable"))
 
 		batch = frappe.get_doc(posting.BATCH, posting.post_branch(order.branch)[-1])
 
 		self.assertEqual(batch.status, "Posted", batch.error)
+		# Its own invoice, to the platform, with nothing paid: the receivable names
+		# who owes it, and the transfer is a Payment Entry against it.
+		(billed,) = frappe.get_all(
+			"Sales Invoice",
+			filters={"rpos_posting_batch": batch.name, "customer": customer, "docstatus": 1},
+			fields=["name", "is_pos", "debit_to", "outstanding_amount"],
+		)
+		self.assertNotEqual(billed.name, batch.sales_invoice)
+		self.assertEqual((billed.is_pos, billed.debit_to), (0, account))
+		self.assertAlmostEqual(flt(billed.outstanding_amount), total, places=2)
 		owed = frappe.get_all(
 			"GL Entry",
-			filters={"voucher_no": batch.sales_invoice, "account": account, "is_cancelled": 0},
-			fields=["sum(debit) as debit", "sum(credit) as credit"],
-		)[0]
-		self.assertAlmostEqual(flt(owed.debit) - flt(owed.credit), total, places=2)
+			filters={"voucher_no": billed.name, "account": account, "is_cancelled": 0},
+			fields=["party", "debit", "credit"],
+		)
+		self.assertEqual({row.party for row in owed}, {customer})
+		self.assertAlmostEqual(sum(flt(row.debit) - flt(row.credit) for row in owed), total, places=2)
+
+	def test_a_bill_is_owed_by_one_account_only(self):
+		"""Asked of the settlement rule itself: an order type lets one platform in,
+		and would refuse the second before this rule was reached."""
+		from restaurant_pos.utils.payment import _settlement_of
+
+		other = frappe.db.get_value(
+			"Mode of Payment", {"rpos_is_credit": 1, "name": ("!=", "HungerStation")}, "name"
+		)
+		if not other:
+			self.skipTest("one credit method on this site")
+
+		with self.assertRaises(frappe.ValidationError) as refused:
+			_settlement_of([{"method": "HungerStation", "amount": 10}, {"method": other, "amount": 10}])
+		self.assertIn("one account only", str(refused.exception))
+		self.assertEqual(_settlement_of([{"method": "HungerStation", "amount": 20}]), "credit")
 
 	def test_a_platform_the_restaurant_added_says_it_needs_an_account(self):
 		order, _customer = self._activated_app_order()

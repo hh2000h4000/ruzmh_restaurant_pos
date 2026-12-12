@@ -14,12 +14,15 @@ card sale never becomes a `Sales Invoice` here — it is a journal entry, cash i
 against the liability. (Europe's single-purpose voucher rule taxes at issue,
 which is why copying an English-language guide would have been wrong.)
 
-**The clever half is the payment mode.** The mode a cashier picks to spend a
-card points at **the same liability account**, so redeeming settles an ordinary
-invoice: ERPNext debits the liability and credits revenue, VAT and all, with no
-arithmetic of ours in the ledger. The account's balance is then the outstanding
-gift-card liability, and it reconciles against the sum of the card balances
-without anybody keeping a second set of books.
+**Spending one goes through a clearing account** (`docs/17` break 9a). The
+mode pointed straight at the liability until ERPNext 16 allowed a payment mode
+only a bank, cash or receivable account. So the mode points at «تسوية بطاقات
+الهدايا», an asset that is zero at the end of every posting: the day's
+invoice debits it, and the posting, in the same transaction, debits the
+liability and credits it back. The end state is the one `D-256` designed —
+liability down, revenue and VAT up — and the liability's balance still
+reconciles against the sum of the cards. The liability is named on the mode's
+company row, in `rpos_liability_account`.
 
 **Never overwritten**, like the drawer's accounts (`D-246`): an account that
 exists is left alone, and a mode already pointing somewhere keeps its account.
@@ -41,6 +44,16 @@ ACCOUNT = {
 	"account_type": "",
 }
 
+#: Where a spent card's money passes through on the day it is posted: debited by
+#: the invoice, credited by the posting's entry, zero after every batch. `Bank`
+#: because ERPNext 16 accepts nothing else that is not cash or a receivable.
+CLEARING = {
+	"account_name": "تسوية بطاقات الهدايا",
+	"parent": "Current Assets",
+	"root_type": "Asset",
+	"account_type": "Bank",
+}
+
 #: What the cashier taps to spend a card. Not a till method: the money came in
 #: when the card was sold, so counting it again at the close would show a drawer
 #: holding cash that nobody ever put there (`D-029`).
@@ -54,8 +67,9 @@ def setup(company: str | None = None) -> dict[str, str | None]:
 		return {}
 
 	account = _ensure_account(company)
+	clearing = _ensure_account(company, CLEARING)
 	try:
-		mode = _ensure_mode(company, account)
+		mode = _ensure_mode(company, account, clearing)
 	except frappe.MandatoryError as error:
 		# **Another app's required field, whose value is not ours to invent.**
 		# `ksa_compliance` makes a ZATCA payment-means code mandatory on every
@@ -77,14 +91,14 @@ def setup(company: str | None = None) -> dict[str, str | None]:
 	return {"account": account, "mode_of_payment": mode}
 
 
-def _ensure_account(company: str) -> str | None:
+def _ensure_account(company: str, spec: dict = ACCOUNT) -> str | None:
 	abbr = frappe.db.get_value("Company", company, "abbr")
-	name = f"{ACCOUNT['account_name']} - {abbr}"
+	name = f"{spec['account_name']} - {abbr}"
 	if frappe.db.exists("Account", name):
 		return name
 
 	parent = frappe.db.get_value(
-		"Account", {"company": company, "account_name": ACCOUNT["parent"], "is_group": 1}, "name"
+		"Account", {"company": company, "account_name": spec["parent"], "is_group": 1}, "name"
 	)
 	if not parent:
 		# A chart without ERPNext's standard groups was built by somebody on
@@ -95,10 +109,11 @@ def _ensure_account(company: str) -> str | None:
 		frappe.get_doc(
 			{
 				"doctype": "Account",
-				"account_name": ACCOUNT["account_name"],
+				"account_name": spec["account_name"],
 				"parent_account": parent,
 				"company": company,
-				"root_type": ACCOUNT["root_type"],
+				"root_type": spec["root_type"],
+				"account_type": spec["account_type"],
 				"is_group": 0,
 			}
 		)
@@ -107,7 +122,7 @@ def _ensure_account(company: str) -> str | None:
 	)
 
 
-def _ensure_mode(company: str, account: str | None) -> str | None:
+def _ensure_mode(company: str, account: str | None, clearing: str | None = None) -> str | None:
 	"""The gift card payment mode, pointed at the liability account for this company.
 
 	**Found by its tick, not by its name** (`D-264`). A site whose manager made
@@ -143,16 +158,38 @@ def _ensure_mode(company: str, account: str | None) -> str | None:
 	if frappe.db.get_value("Mode of Payment", name, "rpos_is_credit"):
 		frappe.db.set_value("Mode of Payment", name, "rpos_is_credit", 0)
 
-	if not account:
+	if not account or not clearing:
 		return name
 
 	mode = frappe.get_doc("Mode of Payment", name)
-	if any(row.company == company for row in mode.accounts):
+	row = next((row for row in mode.accounts if row.company == company), None)
+	if row:
+		# **A site from before ERPNext 16** points the mode at the liability
+		# itself. Moved to the clearing account, with the liability kept beside
+		# it — written to the row, because saving the mode would re-validate
+		# fields of other apps that are not ours to fill.
+		if not row.rpos_liability_account and _root_type(row.default_account) == "Liability":
+			frappe.db.set_value(
+				row.doctype,
+				row.name,
+				{"rpos_liability_account": row.default_account, "default_account": clearing},
+				update_modified=False,
+			)
+		elif not row.rpos_liability_account:
+			frappe.db.set_value(
+				row.doctype, row.name, "rpos_liability_account", account, update_modified=False
+			)
 		return name
 
-	mode.append("accounts", {"company": company, "default_account": account})
+	mode.append(
+		"accounts", {"company": company, "default_account": clearing, "rpos_liability_account": account}
+	)
 	# A method made before the ZATCA app was installed has no code, and saving it
 	# would be refused for the field that app made mandatory (`D-306`).
 	fill_zatca_means(mode, ZATCA_MEANS_UNDEFINED)
 	mode.save(ignore_permissions=True)
 	return name
+
+
+def _root_type(account: str | None) -> str | None:
+	return frappe.db.get_value("Account", account, "root_type") if account else None

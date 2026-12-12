@@ -18,11 +18,13 @@ becomes a `Sales Invoice` here, only a journal entry. (Europe taxes a
 single-purpose voucher at issue, which is why following an English-language
 guide would have been wrong here.)
 
-**Spending one needs no arithmetic in the ledger.** The payment mode points at
-the same liability account (`setup/gift_card_accounts`), so an ordinary invoice
-settled with it debits the liability and credits revenue and VAT by itself. The
-account's balance is then the outstanding gift-card liability, and it reconciles
-against the sum of the cards without a second set of books.
+**Spending one is settled at posting.** The payment mode points at a clearing
+account — ERPNext 16 takes nothing else (`docs/17` break 9a) — so the day's
+invoice debits the clearing account, and the posting, in the same transaction,
+debits the liability and credits the clearing account back
+(`setup/gift_card_accounts`). The liability's balance is still the outstanding
+gift-card liability, and it reconciles against the sum of the cards without a
+second set of books.
 
 **The entries are the record.** `POS Gift Card.balance` is kept in step with
 them so a till need not add up at the counter, but every figure an accountant is
@@ -76,8 +78,8 @@ def gift_card_method() -> str | None:
 def validate_mode_of_payment(doc, method=None) -> None:
 	"""Keep the gift card tick meaning one thing (`D-264`, `D-257`).
 
-	**Not credit as well.** Credit makes the invoice `is_pos = 0` with no payment
-	rows, so a card-paid bill would never reach the liability account.
+	**Not credit as well.** A credit method's sales are billed to whoever owes
+	them at posting, so a card-paid bill would never reach the liability.
 
 	**Not on two methods.** Every card is owed from the one method's account;
 	a second tick could point half the cards at a different account.
@@ -92,24 +94,42 @@ def validate_mode_of_payment(doc, method=None) -> None:
 	if other:
 		frappe.throw(_("{0} is already the gift card method. Only one can be.").format(other))
 
-	# **Its account is what the restaurant owes** (`D-265`). ERPNext's form
-	# offered only cash, bank and receivable accounts, so the first manager to
-	# set this up made a new one under Cash In Hand — and every card spent from
-	# it read as cash in the box while the debt to the guests never appeared.
+	# **The liability is named, and it is a liability** (`D-265`, `docs/17`
+	# break 9a). The method's own account is a clearing account, because
+	# ERPNext 16 offers nothing else; what the restaurant owes the holders is
+	# the row's `rpos_liability_account`, and the posting takes spent cards off
+	# it. A cash account in either place was the first manager's mistake: every
+	# card spent read as cash in the box, and the debt never appeared.
 	for row in doc.get("accounts") or []:
-		if (
-			row.default_account
-			and frappe.db.get_value("Account", row.default_account, "root_type") != "Liability"
-		):
+		if not row.default_account:
+			continue
+		if frappe.db.get_value("Account", row.default_account, "account_type") == "Cash":
 			frappe.throw(
 				_(
-					"{0} is not a liability. A gift card method's account is what the restaurant owes the card's holder."
+					"{0} is a cash account. A gift card is never cash in the drawer: choose the gift card clearing account."
 				).format(row.default_account)
+			)
+		liability = row.get("rpos_liability_account")
+		if not liability or frappe.db.get_value("Account", liability, "root_type") != "Liability":
+			frappe.throw(
+				_(
+					"Name the gift card liability for {0}: what the restaurant owes the card's holder, a liability account."
+				).format(row.company)
 			)
 
 
 def _liability(company: str) -> str | None:
 	"""The account every card on this company is owed from."""
+	method = gift_card_method()
+	if not method:
+		return None
+	return frappe.db.get_value(
+		"Mode of Payment Account", {"parent": method, "company": company}, "rpos_liability_account"
+	)
+
+
+def clearing_account(company: str) -> str | None:
+	"""Where a spent card's money waits for the posting: the method's own account."""
 	method = gift_card_method()
 	if not method:
 		return None

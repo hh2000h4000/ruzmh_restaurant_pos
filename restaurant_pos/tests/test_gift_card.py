@@ -287,7 +287,9 @@ class TheLedgerActuallyMoves(GiftCardTestBase):
 	"""
 
 	def _liability(self) -> str:
-		return frappe.db.get_value("Mode of Payment Account", {"parent": MODE_OF_PAYMENT}, "default_account")
+		return frappe.db.get_value(
+			"Mode of Payment Account", {"parent": MODE_OF_PAYMENT}, "rpos_liability_account"
+		)
 
 	def test_spending_a_card_debits_the_liability_account(self):
 		self._sell(amount=200)
@@ -307,17 +309,30 @@ class TheLedgerActuallyMoves(GiftCardTestBase):
 		# day's sales add up to.
 		posting.post_branch(order.branch)
 		batch = frappe.db.get_value(SALE, order.sales_invoice, "rpos_posting_batch")
+		# Through the clearing account since ERPNext 16 (`docs/17` break 9a): the
+		# invoice debits it, the batch's own entry moves it onto the liability.
+		vouchers = [
+			frappe.db.get_value("POS Posting Batch", batch, "sales_invoice"),
+			*frappe.get_all(
+				"Journal Entry", filters={"rpos_posting_batch": batch, "docstatus": 1}, pluck="name"
+			),
+		]
 		posted = frappe.get_all(
 			"GL Entry",
-			filters={
-				"voucher_no": frappe.db.get_value("POS Posting Batch", batch, "sales_invoice"),
-				"account": self._liability(),
-			},
+			filters={"voucher_no": ("in", vouchers), "account": self._liability(), "is_cancelled": 0},
 			fields=["debit", "credit"],
 		)
 
-		self.assertTrue(posted, "the liability account is not in the posted entry's ledger at all")
-		self.assertAlmostEqual(sum(flt(row.debit) for row in posted), due, places=2)
+		self.assertTrue(posted, "the liability account is not in the posted entries' ledger at all")
+		self.assertAlmostEqual(sum(flt(row.debit) - flt(row.credit) for row in posted), due, places=2)
+		clearing = cards.clearing_account(frappe.db.get_value("POS Posting Batch", batch, "company"))
+		left = frappe.get_all(
+			"GL Entry",
+			filters={"voucher_no": ("in", vouchers), "account": clearing, "is_cancelled": 0},
+			fields=["debit", "credit"],
+		)
+		self.assertTrue(left, "the invoice did not go through the clearing account")
+		self.assertAlmostEqual(sum(flt(row.debit) - flt(row.credit) for row in left), 0, places=2)
 
 	def test_a_card_paid_bill_leaves_nothing_outstanding(self):
 		"""It was paid. A receivable here is a debt against a guest who owes nothing."""
@@ -598,7 +613,14 @@ class TheTickNotTheName(GiftCardTestBase):
 			)
 		mode = frappe.get_doc("Mode of Payment", name)
 		if not any(row.company == company for row in mode.accounts):
-			mode.append("accounts", {"company": company, "default_account": liability})
+			mode.append(
+				"accounts",
+				{
+					"company": company,
+					"default_account": cards.clearing_account(company),
+					"rpos_liability_account": liability,
+				},
+			)
 			mode.save(ignore_permissions=True)
 
 		frappe.db.set_value("Mode of Payment", was, "rpos_is_gift_card", 0)

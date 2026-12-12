@@ -1747,3 +1747,10 @@ on_open,فتح الطلب,OT Additional Field
 on_close,الدفع,OT Additional Field
 both,الفتح والدفع,OT Additional Field
 "Restaurant POS tills sell POS Invoices and post them at day close. With Sales Invoice here, every till would refuse every sale.","نقاط بيع المطعم تبيع بفواتير نقاط البيع وترحّلها عند إقفال اليوم. لو اخترت فاتورة المبيعات هنا، كل كاشير بيرفض كل بيع."
+An order billed to an account is billed to one account only.,الطلب اللي ينسجل على حساب ينسجل على حساب واحد بس.
+"{0} is a cash account. A gift card is never cash in the drawer: choose the gift card clearing account.","{0} حساب نقدية. بطاقة الهدايا ما هي نقد في الدرج: اختر حساب تسوية بطاقات الهدايا."
+"Name the gift card liability for {0}: what the restaurant owes the card's holder, a liability account.","حدّد حساب التزام بطاقات الهدايا لـ{0}: اللي على المطعم لحامل البطاقة، ولازم يكون حساب التزامات."
+"Name the gift card liability and clearing account of {0} on the payment method {1}: {2} was paid with gift cards.","حدّد حساب التزام بطاقات الهدايا وحساب التسوية لـ{0} في طريقة الدفع {1}: انْدفع {2} ببطاقات هدايا."
+"{0} is owed by two accounts, {1} and {2}; it cannot be billed to one.","{0} مسجّلة على حسابين، {1} و{2}، وما تنفوتر على واحد."
+"Give the payment method {0} a receivable account on {1}: what is settled with it is billed to the customer who owes it when the day is posted.","اربط طريقة الدفع {0} بحساب مدينين في {1}: اللي ينسجل عليها ينفوتر على العميل المدين عند ترحيل اليوم."
+Gift cards spent,بطاقات هدايا مصروفة

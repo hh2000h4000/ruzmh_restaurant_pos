@@ -644,9 +644,24 @@ CUSTOM_FIELDS = {
 			"label": "Gift Card",
 			"description": (
 				"The cashier is asked for the card's number and its balance pays. "
-				"One method only; its account is the gift card liability."
+				"One method only; its account is a clearing account, and the liability is named beside it."
 			),
 			"insert_after": "rpos_is_credit",
+		},
+	],
+	"Mode of Payment Account": [
+		{
+			# `docs/17` break 9a — ERPNext 16 lets a payment method point only at
+			# a bank, cash or receivable account, so the gift card method points
+			# at a clearing account and the liability is named here. The day's
+			# posting moves what was spent from one to the other.
+			"fieldname": "rpos_liability_account",
+			"fieldtype": "Link",
+			"options": "Account",
+			"label": "Gift Card Liability",
+			"depends_on": "eval:parent.rpos_is_gift_card",
+			"description": "What the restaurant owes card holders. Spent cards are taken off it at posting.",
+			"insert_after": "default_account",
 		},
 	],
 	"Item Group": [

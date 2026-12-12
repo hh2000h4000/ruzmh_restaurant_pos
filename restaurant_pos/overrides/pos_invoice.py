@@ -39,6 +39,17 @@ class RPOSInvoice(POSInvoice):
 		"""One of our terminals — a profile with a restaurant section, hence a branch."""
 		return bool(branch_of_profile(self.pos_profile))
 
+	def validate(self):
+		# **The recipe stays on the bill** (`docs/17` breaks 13 and 14). ERPNext
+		# 16 unpacks a dish into `packed_items` only when `update_stock` is set,
+		# and wipes them otherwise — and a POS Invoice starts at 0, copying the
+		# terminal's 1 only outside validation. Without them the posting found
+		# nothing to take from the shelf. Nothing moves here either way: a POS
+		# Invoice writes no stock ledger (`D-308`); the posting does, once a day.
+		if self.is_a_till_sale():
+			self.update_stock = 1
+		super().validate()
+
 	def validate_pos_opening_entry(self):
 		if not self.is_a_till_sale():
 			return super().validate_pos_opening_entry()

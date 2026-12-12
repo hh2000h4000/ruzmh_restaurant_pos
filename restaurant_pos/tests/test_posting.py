@@ -81,6 +81,21 @@ class ASaleReachesTheBooksWhenItIsPosted(PostingTestBase):
 		self.assertAlmostEqual(-ledger.get("Tax", 0), invoice.total_taxes_and_charges, places=2)
 		self.assertAlmostEqual(ledger.get("Receivable", 0), 0, places=2, msg="paid in full: nothing is owed")
 
+	def test_the_sale_keeps_its_recipe_and_moves_nothing_until_posted(self):
+		"""`docs/17` breaks 13 and 14 — ERPNext 16 wiped the recipe off a bill
+		whose `update_stock` was 0, so the posting found nothing to take."""
+		order = self._sold(qty=2)
+		invoice = frappe.get_doc(SALE, order.sales_invoice)
+
+		self.assertEqual(invoice.update_stock, 1)
+		self.assertEqual({row.item_code for row in invoice.packed_items}, {code for code, *_ in RECIPE})
+		for ledger in ("Stock Ledger Entry", "GL Entry"):
+			self.assertEqual(frappe.db.count(ledger, {"voucher_no": invoice.name}), 0, ledger)
+
+		(batch,) = self._post()
+
+		self.assertEqual(frappe.db.count("Stock Entry", {"rpos_posting_batch": batch.name}), 1)
+
 	def test_the_kitchen_s_ingredients_leave_the_warehouse_once(self):
 		self._sold(qty=2)
 

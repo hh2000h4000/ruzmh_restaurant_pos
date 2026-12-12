@@ -1260,13 +1260,39 @@ def after_install():
 	# must never be re-applied on migrate.
 	create_default_data()
 
-	# `D-246` — the reasons exist now, so give them somewhere in the books to
-	# land. Never overwrites an account or a mapping somebody already chose.
+	company_setup()
+
+
+def company_setup() -> None:
+	"""What needs the company to exist: its accounts, and the methods pointed at them.
+
+	**Run three times, because the company arrives at different moments**
+	(`docs/17` break 15). Installed into a site that has one, `after_install`
+	makes them; installed into a fresh site, the company only exists once the
+	setup wizard has run — and nothing ran after it, so a new site had no gift
+	card, waste or over/short account until somebody ran `migrate`. Hence the
+	`setup_wizard_complete` hook, and `after_migrate` for every site in between.
+	Each step makes only what is missing and overwrites nothing (`D-246`).
+	"""
+	# `D-246` — somewhere in the books for the cash movements' reasons to land.
 	cash_accounts.setup()
 
-	# `D-319` — and the delivery platforms' payment methods, made just above,
-	# somewhere to keep what each platform owes.
+	# `D-256` — the gift cards' liability and clearing account, and their method.
+	gift_card_accounts.setup()
+
+	# `D-315` — the account a thrown-away return is charged to.
+	waste_account.setup()
+
+	# `D-357` — where the accountant writes off a drawer's difference.
+	over_short_account.setup()
+
+	# `D-319` — what each delivery platform owes, on the account its method names.
 	platform_accounts.setup()
+
+
+def after_setup_wizard(args=None) -> None:
+	"""`setup_wizard_complete` — the company exists now (`docs/17` break 15)."""
+	company_setup()
 
 
 def after_migrate():
@@ -1289,26 +1315,12 @@ def after_migrate():
 	if not frappe.db.count("POS Permission Set"):
 		create_default_data()
 
-	# `D-256` — and on migrate rather than install alone, for the same reason:
-	# every site that had this app before gift cards existed needs the liability
-	# account and the payment mode, or the feature is simply absent there. It
-	# creates nothing that is already present and overwrites nothing at all.
-	gift_card_accounts.setup()
-
-	# `D-315` — the account a thrown-away return is charged to. Created once and
-	# never overwritten, like the gift cards' and the drawer's.
-	waste_account.setup()
-
-	# `D-357` — where the accountant writes off a drawer's difference. Same rule:
-	# made once, never overwritten.
-	over_short_account.setup()
+	# On migrate rather than install alone: every site that had this app before
+	# an account existed needs it, or the feature is simply absent there.
+	company_setup()
 
 	# `D-347` — the block the office pages draw their tiles with.
 	desk_tiles.setup()
-
-	# `D-319` — what a delivery platform owes sits on an account its payment
-	# method names. A site from before this has the methods and no accounts.
-	platform_accounts.setup()
 
 	# Every site that had the app before the guide was served needs the menu row.
 	add_guide_to_help_menu()

@@ -134,3 +134,30 @@ class QuickSetupMakesATillThatCanSell(RPOSTestCase):
 				api.run(_answers())
 		finally:
 			frappe.set_user("Administrator")
+
+
+class TheCompanysAccountsFollowTheWizard(RPOSTestCase):
+	"""`docs/17` break 15 — installed into a fresh site, the app runs before the
+	company exists, and nothing ran after the setup wizard made it."""
+
+	def test_the_wizard_hook_is_ours_and_makes_what_the_company_needs(self):
+		from restaurant_pos.setup import install
+		from restaurant_pos.utils import gift_card
+		from restaurant_pos.utils.company import site_company
+
+		self.assertIn(
+			"restaurant_pos.setup.install.after_setup_wizard", frappe.get_hooks("setup_wizard_complete")
+		)
+		company = site_company()
+		# As a fresh site has them: named nowhere, so the hook has to make them.
+		for field in ("waste_account", "over_short_account"):
+			was = frappe.db.get_single_value("Restaurant POS Settings", field)
+			self.addCleanup(frappe.db.set_single_value, "Restaurant POS Settings", field, was)
+			frappe.db.set_single_value("Restaurant POS Settings", field, None)
+
+		install.after_setup_wizard({})
+
+		self.assertTrue(gift_card._liability(company))
+		self.assertTrue(gift_card.clearing_account(company))
+		for field in ("waste_account", "over_short_account"):
+			self.assertTrue(frappe.db.get_single_value("Restaurant POS Settings", field), field)

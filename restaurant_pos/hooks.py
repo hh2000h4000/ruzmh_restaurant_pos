@@ -26,6 +26,8 @@ after_install = "restaurant_pos.setup.install.after_install"
 # data, so it can run on a throwaway site and leave the demo alone (D-041).
 before_tests = "restaurant_pos.setup.test_fixtures.before_tests"
 after_migrate = "restaurant_pos.setup.install.after_migrate"
+# docs/17 break 15 — a fresh site's company exists only once the wizard has run.
+setup_wizard_complete = "restaurant_pos.setup.install.after_setup_wizard"
 
 # ---------------------------------------------------------------------------
 # Document events

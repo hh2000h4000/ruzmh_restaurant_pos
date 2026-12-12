@@ -72,3 +72,55 @@ class TestBranchAccess(RPOSTestCase):
 
 	def test_the_administrator_is_never_restricted(self):
 		validate_branch_access("_RPOS Somewhere Else")
+
+
+class TheCashierReadsTheirTerminal(RPOSTestCase):
+	"""`docs/17` break 5 — ERPNext 16 asks `has_permission("POS Profile",
+	"read")` itself while a sale is invoiced, and a cashier had no such right.
+	Read is granted to the till roles; a branch User Permission still keeps
+	another branch's terminal out of reach."""
+
+	OTHER = "_RPOS Other Branch"
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		from restaurant_pos.setup.install import grant_erpnext_permissions
+
+		cls.cashier = _cashier()
+		grant_erpnext_permissions()
+		if not frappe.db.exists("Branch", cls.OTHER):
+			like = frappe.db.get_value(
+				"Branch", BRANCH, ["company", "default_warehouse", "default_cost_center"], as_dict=True
+			)
+			frappe.get_doc({"doctype": "Branch", "branch": cls.OTHER, **like}).insert(ignore_permissions=True)
+		frappe.db.commit()
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		for name in frappe.get_all(
+			"User Permission", filters={"user": CASHIER, "allow": "Branch"}, pluck="name"
+		):
+			frappe.delete_doc("User Permission", name, force=True, ignore_permissions=True)
+		frappe.db.commit()
+		super().tearDown()
+
+	def _terminal(self) -> str:
+		from restaurant_pos.setup.test_fixtures import PROFILE
+
+		self.assertEqual(frappe.db.get_value("POS Profile", PROFILE, "rpos_branch"), BRANCH)
+		return PROFILE
+
+	def test_a_cashier_may_read_the_terminal_they_sit_at(self):
+		profile = self._terminal()
+		self.assertTrue(frappe.has_permission("POS Profile", "read", doc=profile, user=self.cashier))
+		self.assertFalse(frappe.has_permission("POS Profile", "write", doc=profile, user=self.cashier))
+
+	def test_a_cashier_held_to_another_branch_cannot_read_this_terminal(self):
+		profile = self._terminal()
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": CASHIER, "allow": "Branch", "for_value": self.OTHER}
+		).insert(ignore_permissions=True)
+		frappe.clear_cache(user=CASHIER)
+
+		self.assertFalse(frappe.has_permission("POS Profile", "read", doc=profile, user=self.cashier))

@@ -1002,6 +1002,12 @@ ERPNEXT_PERMISSIONS = {
 	"Item": {"read": 1},
 	"Customer": {"read": 1},
 	"Account": {"select": 1},
+	# ERPNext 16's `get_pos_profile` asks `has_permission("POS Profile", "read")`
+	# itself while a sale is invoiced, so a cashier with no right to read the
+	# terminal they sit at was refused payment (`docs/17` break 5). Read only:
+	# the terminal is still set up in the desk by a manager, and a branch
+	# User Permission narrows which profiles the role can see.
+	"POS Profile": {"read": 1},
 }
 
 

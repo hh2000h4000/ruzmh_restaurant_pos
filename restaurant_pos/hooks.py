@@ -3,7 +3,7 @@ from restaurant_pos.utils.sale_doc import SALE
 app_name = "restaurant_pos"
 app_title = "Restaurant POS"
 app_publisher = "RPOS"
-app_description = "Restaurant POS (RPOS) built natively on Frappe / ERPNext v15"
+app_description = "Restaurant POS (RPOS) built natively on Frappe / ERPNext v16"
 app_email = "hh2000h4000@gmail.com"
 app_license = "MIT"
 app_home = "/desk/restaurant-pos"

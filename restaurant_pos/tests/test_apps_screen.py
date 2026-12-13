@@ -40,3 +40,39 @@ class TheAppIsOnTheAppsScreen(RPOSTestCase):
 		):
 			with self.subTest(roles=roles), patch.object(frappe, "get_roles", return_value=roles):
 				self.assertEqual(permissions.can_open_desk_app("someone@example.com"), shown)
+
+
+SHELLS = ("Restaurant POS", "POS Menu", "POS Offers", "POS Reports", "POS Printing", "POS Setup")
+
+
+def _arabic() -> set[str]:
+	import csv
+
+	with open(frappe.get_app_path("restaurant_pos", "translations", "ar.csv"), encoding="utf-8") as f:
+		return {row[0] for row in csv.reader(f) if row}
+
+
+class TheRailAndItsSidebars(RPOSTestCase):
+	"""docs/17 break 22 — a rail of six areas, each with its own sidebar, as ERPNext ships."""
+
+	def test_the_rail_names_every_sidebar_in_order(self):
+		dock = frappe.get_doc("Dock", "restaurant_pos")
+		self.assertEqual([row.link_to for row in dock.items], list(SHELLS))
+
+	def test_every_link_leads_somewhere(self):
+		for shell in SHELLS:
+			for item in frappe.get_doc("Sidebar", shell).items:
+				if item.type != "Link" or item.link_type == "URL":
+					continue
+				with self.subTest(shell=shell, label=item.label):
+					self.assertTrue(frappe.db.exists(item.link_type, item.link_to))
+
+	def test_every_label_reads_in_arabic(self):
+		"""A label ERPNext already translates is left to it; ours are in our file."""
+		ours, missing = _arabic(), []
+		for shell in SHELLS:
+			labels = {shell, *(row.label for row in frappe.get_doc("Sidebar", shell).items)}
+			missing += [
+				label for label in labels if label not in ours and frappe._(label, lang="ar") == label
+			]
+		self.assertEqual(missing, [])

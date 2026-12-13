@@ -1168,7 +1168,9 @@ class TheTillDrawsItsOwnPaper(PrintingTestBase):
 		from types import SimpleNamespace
 		from urllib.parse import quote
 
-		frappe.local.request = SimpleNamespace(headers={"X-RPOS-Till": quote(profile or self.profile)})
+		# `path` too: Frappe 16 reads it while rendering a template.
+		headers = {"X-RPOS-Till": quote(profile or self.profile)}
+		frappe.local.request = SimpleNamespace(headers=headers, path="/api/method/rpos")
 
 	def _papers(self):
 		return frappe.local.response.get("rpos_papers") or []
@@ -1429,7 +1431,9 @@ class TheServerRingsTheAgent(PrintingTestBase):
 		from types import SimpleNamespace
 		from urllib.parse import quote
 
-		frappe.local.request = SimpleNamespace(headers={"X-RPOS-Till": quote(self.profile)})
+		frappe.local.request = SimpleNamespace(
+			headers={"X-RPOS-Till": quote(self.profile)}, path="/api/method/rpos"
+		)
 
 		self.assertEqual(self._rings(self._sent_kot), [])
 		self.assertTrue(frappe.local.response.get("rpos_papers"), "it went to the till")

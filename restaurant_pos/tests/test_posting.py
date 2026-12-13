@@ -282,6 +282,33 @@ class ReturnsArePostedAsReturns(PostingTestBase):
 		self.assertAlmostEqual(note.grand_total, credit.grand_total, places=2)
 		self.assertLess(note.grand_total, 0)
 
+	def test_a_sale_a_return_and_a_cancelled_order_leave_the_books_and_the_vat_right(self):
+		"""`docs/17` §3.4 (5) — what the day sold less what came back, and nothing
+		at all for an order cancelled before it was paid."""
+		from restaurant_pos.utils import order as orders
+
+		self._post()
+		order = self._sold(qty=2)
+		sold = frappe.get_doc(SALE, order.sales_invoice)
+		credit = frappe.get_doc(SALE, self._returned(order, qty=1)["credit_note"])
+		cancelled = self._payable_order(qty=1)
+		orders.cancel_order(cancelled, reason="Customer left")
+
+		(batch,) = self._post()
+
+		self.assertEqual(batch.status, "Posted", batch.error)
+		self.assertEqual(batch.invoices, 2)
+		self.assertFalse(frappe.db.get_value("Restaurant Order", cancelled.name, "sales_invoice"))
+		posted = [frappe.get_doc(POSTED_ENTRY, name) for name in (batch.sales_invoice, batch.credit_note)]
+		self.assertAlmostEqual(
+			sum(entry.net_total for entry in posted), sold.net_total + credit.net_total, places=2
+		)
+		vat = sum(-_ledger(entry.name).get("Tax", 0) for entry in posted)
+		self.assertAlmostEqual(vat, sold.total_taxes_and_charges + credit.total_taxes_and_charges, places=2)
+		cash = sum(_ledger(entry.name).get("Cash", 0) for entry in posted)
+		paid = flt(sold.rounded_total or sold.grand_total) + flt(credit.rounded_total or credit.grand_total)
+		self.assertAlmostEqual(cash, paid, places=2)
+
 	def test_a_day_with_only_a_refund_posts_as_a_credit_note(self):
 		"""The prototype put sales and returns on one invoice, and a day of only a refund
 		failed on a negative total (`docs/14` §8)."""
@@ -656,6 +683,31 @@ class ADrawerCloseLeavesTheSalesToThePosting(PostingTestBase):
 		self.assertEqual(frappe.db.get_value("POS Closing Entry", closing, "docstatus"), 1)
 		self.assertEqual(frappe.db.count("POS Invoice Merge Log"), logs)
 		self.assertFalse(frappe.db.get_value(SALE, order.sales_invoice, "consolidated_invoice"))
+
+	def test_outside_the_test_runner_too_the_sale_is_posted_once(self):
+		"""`docs/17` §3.4 (3) and (4) — ERPNext's own merge takes a different path
+		while tests run, so the close is asked as production would ask it: nothing
+		merged, one batch, and the three ingredients leave the warehouse once."""
+		from restaurant_pos.tests.test_order import _ensure_shift
+		from restaurant_pos.utils import shift
+
+		# The test before closed this drawer, and a close is committed.
+		_ensure_shift(self.profile)
+		self._post()
+		order = self._sold(qty=1)
+		logs = frappe.db.count("POS Invoice Merge Log")
+
+		with patch.object(frappe, "in_test", False):
+			shift.close_till(opening_entry=order.pos_opening_entry)
+
+		self.assertEqual(frappe.db.count("POS Invoice Merge Log"), logs)
+		self.assertFalse(frappe.db.get_value(SALE, order.sales_invoice, "consolidated_invoice"))
+		(batch,) = self._post()
+		self.assertEqual(self._post(), [])
+		self.assertEqual(frappe.db.get_value(SALE, order.sales_invoice, "rpos_posting_batch"), batch.name)
+		self.assertEqual(
+			self._stock_moved(batch.stock_issue), {code: flt(-qty, 3) for code, _uom, qty, _rate in RECIPE}
+		)
 
 	def test_an_invoice_erpnext_merged_is_not_posted_again(self):
 		self._sold(qty=1)

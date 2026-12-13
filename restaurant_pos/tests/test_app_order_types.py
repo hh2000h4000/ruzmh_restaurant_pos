@@ -201,6 +201,62 @@ class TestAppOrderTypes(PaymentTestBase):
 		self.assertEqual({row.party for row in owed}, {customer})
 		self.assertAlmostEqual(sum(flt(row.debit) - flt(row.credit) for row in owed), total, places=2)
 
+	def test_the_platform_s_transfer_clears_what_it_owed_and_the_guest_s_bill_stands(self):
+		"""`docs/17` §3.4 (2) — sold, posted, then paid by bank transfer less the
+		platform's commission: nothing is owed after, the entries the posting made are
+		never printed and are not new tax invoices, and the guest's bill is as it was."""
+		from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+		from frappe.utils import nowdate
+
+		posting.post_branch(frappe.db.get_value("POS Profile", self.profile, "rpos_branch"))
+		order, customer = self._activated_app_order()
+		total = flt(order.total_amount)
+		payment_service.process_payment(order, payments=[{"method": "HungerStation", "amount": total}])
+		order.reload()
+		fields = ("customer", "customer_name", "tax_id", "grand_total", "total_taxes_and_charges")
+		guest = frappe.db.get_value(SALE, order.sales_invoice, fields, as_dict=True)
+		account = frappe.db.get_value(
+			"Mode of Payment Account", {"parent": "HungerStation", "company": self.company}, "default_account"
+		)
+
+		batch = frappe.get_doc(posting.BATCH, posting.post_branch(order.branch)[-1])
+		self.assertEqual(batch.status, "Posted", batch.error)
+		(billed,) = frappe.get_all(
+			"Sales Invoice",
+			filters={"rpos_posting_batch": batch.name, "customer": customer, "docstatus": 1},
+			pluck="name",
+		)
+
+		commission = flt(total * 0.2, 2)
+		transfer = get_payment_entry("Sales Invoice", billed)
+		transfer.paid_to = _a_bank_account(self.company)
+		transfer.reference_no, transfer.reference_date = "HS-TRANSFER", nowdate()
+		transfer.paid_amount = transfer.received_amount = flt(total - commission, 2)
+		transfer.append(
+			"deductions",
+			{
+				"account": _an_expense_account(self.company),
+				"cost_center": frappe.db.get_value("Company", self.company, "cost_center"),
+				"amount": commission,
+			},
+		)
+		transfer.insert(ignore_permissions=True)
+		transfer.submit()
+
+		self.assertAlmostEqual(flt(frappe.db.get_value("Sales Invoice", billed, "outstanding_amount")), 0, 2)
+		owed = frappe.get_all(
+			"GL Entry",
+			filters={"voucher_no": ("in", [billed, transfer.name]), "account": account, "is_cancelled": 0},
+			fields=["debit", "credit"],
+		)
+		self.assertAlmostEqual(sum(flt(row.debit) - flt(row.credit) for row in owed), 0, places=2)
+
+		made = [name for name in (batch.sales_invoice, billed) if name]
+		for name in made:
+			self.assertEqual(frappe.db.get_value("Sales Invoice", name, "is_consolidated"), 1, name)
+		self.assertEqual(frappe.db.count("POS Print Job", {"reference_name": ("in", made)}), 0)
+		self.assertEqual(frappe.db.get_value(SALE, order.sales_invoice, fields, as_dict=True), guest)
+
 	def test_a_bill_is_owed_by_one_account_only(self):
 		"""Asked of the settlement rule itself: an order type lets one platform in,
 		and would refuse the second before this rule was reached."""
@@ -349,3 +405,20 @@ class TestAppOrderTypes(PaymentTestBase):
 		from restaurant_pos.setup.defaults import APP_ORDER_TYPES, ORDER_TYPES
 
 		self.assertNotIn("Corporate", [values["title"] for values in ORDER_TYPES + APP_ORDER_TYPES])
+
+
+def _a_bank_account(company: str) -> str:
+	"""Where the transfer lands. The test site has no bank of its own beside the
+	gift cards' clearing account, so the company's cash stands in for it."""
+	return frappe.db.get_value("Company", company, "default_bank_account") or frappe.db.get_value(
+		"Company", company, "default_cash_account"
+	)
+
+
+def _an_expense_account(company: str) -> str:
+	return (
+		frappe.db.get_value("Company", company, "default_expense_account")
+		or frappe.get_all(
+			"Account", filters={"company": company, "root_type": "Expense", "is_group": 0}, pluck="name"
+		)[0]
+	)

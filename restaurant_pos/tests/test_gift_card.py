@@ -865,3 +865,60 @@ class OnlyMoneyPaysForACard(GiftCardTestBase):
 			self._sell(mode_of_payment=credit)
 
 		self.assertFalse(frappe.db.exists("POS Gift Card", f"{PREFIX}1"))
+
+
+def _balance(account: str) -> float:
+	rows = frappe.get_all(
+		"GL Entry", filters={"account": account, "is_cancelled": 0}, fields=["debit", "credit"]
+	)
+	return flt(sum(flt(row.debit) - flt(row.credit) for row in rows), 2)
+
+
+class FromSaleToTheLastRiyal(GiftCardTestBase):
+	"""`docs/17` §3.4 (1) — sold, part spent, spent out: after every posting the
+	liability is what the card still holds, and the clearing account is back where
+	it started."""
+
+	def test_the_liability_follows_the_card_through_every_posting(self):
+		card = f"{PREFIX}1"
+		branch = frappe.db.get_value("POS Profile", self.profile, "rpos_branch")
+		company = frappe.db.get_value("POS Profile", self.profile, "company")
+		liability = frappe.db.get_value(
+			"Mode of Payment Account",
+			{"parent": MODE_OF_PAYMENT, "company": company},
+			"rpos_liability_account",
+		)
+		clearing = cards.clearing_account(company)
+		posting.post_branch(branch)
+		owed_before, clearing_before = _balance(liability), _balance(clearing)
+
+		def check(step: str):
+			posting.post_branch(branch)
+			with self.subTest(step=step):
+				self.assertAlmostEqual(owed_before - _balance(liability), cards.balance_of(card), places=2)
+				self.assertAlmostEqual(_balance(clearing), clearing_before, places=2)
+
+		self._sell(card, amount=200)
+		check("sold")
+		self.assertAlmostEqual(cards.balance_of(card), 200, places=2)
+
+		first = self._bill()
+		payment.process_payment(
+			first,
+			payments=[{"method": MODE_OF_PAYMENT, "amount": flt(first.total_amount), "gift_card": card}],
+		)
+		check("part spent")
+		left = cards.balance_of(card)
+		self.assertTrue(0 < left < 200)
+
+		last = self._bill(qty=int(left // flt(first.total_amount)) + 1)
+		due = flt(last.total_amount)
+		payment.process_payment(
+			last,
+			payments=[
+				{"method": MODE_OF_PAYMENT, "amount": left, "gift_card": card},
+				{"method": CASH, "amount": flt(due - left, 2)},
+			],
+		)
+		check("spent out")
+		self.assertAlmostEqual(cards.balance_of(card), 0, places=2)

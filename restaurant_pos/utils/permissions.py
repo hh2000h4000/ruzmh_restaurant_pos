@@ -152,6 +152,16 @@ def is_pos_user(user: str | None = None) -> bool:
 	return user == "Administrator" or bool(get_pos_permission_set(user).roles)
 
 
+def can_open_desk_app(user: str | None = None) -> bool:
+	"""Whether the apps screen shows RPOS to ``user`` (docs/17 break 21).
+
+	The office side, not the till: the accountant is a System Manager without a
+	till role, and the workspace is where they read the reports.
+	"""
+	user = user or frappe.session.user
+	return is_superuser(user) or bool(user_rpos_roles(user))
+
+
 def assert_pos_user(user: str | None = None) -> None:
 	"""Raise unless ``user`` may use the till — `CLAUDE.md` §4: login, branch, permission set.
 

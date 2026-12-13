@@ -6,6 +6,20 @@ app_publisher = "RPOS"
 app_description = "Restaurant POS (RPOS) built natively on Frappe / ERPNext v15"
 app_email = "hh2000h4000@gmail.com"
 app_license = "MIT"
+app_home = "/desk/restaurant-pos"
+
+# docs/17 break 21 — ERPNext 16 lists an app on its apps screen only when the app
+# declares itself here; without it the workspace is there and nothing leads to it.
+add_to_apps_screen = [
+	{
+		"name": app_name,
+		"logo": "/assets/restaurant_pos/images/rpos-logo.svg",
+		"title": app_title,
+		"route": app_home,
+		"has_permission": "restaurant_pos.utils.permissions.can_open_desk_app",
+		"sequence_id": 3,
+	}
+]
 
 # The app extends ERPNext masters (Item, Item Group, POS Profile, Branch, POS Profile).
 #

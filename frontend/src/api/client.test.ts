@@ -9,7 +9,9 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { onPapers, query, readError, setTillName } from "@/api/client";
+import { onPapers, ping, query, readError, setTillName } from "@/api/client";
+import { processPayment } from "@/api/payment";
+import { t } from "@/i18n";
 
 function messages(...rows: Record<string, unknown>[]): { _server_messages: string } {
   return { _server_messages: JSON.stringify(rows.map((row) => JSON.stringify(row))) };
@@ -88,5 +90,89 @@ describe("paper beside an answer", () => {
 
     await expect(query("anything")).rejects.toThrow();
     expect(taken).not.toHaveBeenCalled();
+  });
+});
+
+/** `D-440` — a slow line answers for itself instead of freezing the till. */
+describe("a line that never answers", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function hanging() {
+    return vi.fn(
+      (_url: string, options: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          options.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        }),
+    );
+  }
+
+  it.each([
+    ["the connection probe", 8_000, () => ping()],
+    ["any other call", 30_000, () => query("order.get_order")],
+    ["closing the day", 120_000, () => query("shift.close_day")],
+  ])("gives up on %s after %i ms", async (_name, limit, call) => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", hanging());
+    let failure: { isOffline?: boolean; message?: string } | null = null;
+    void call().catch((cause) => (failure = cause));
+
+    await vi.advanceTimersByTimeAsync(limit - 1);
+    expect(failure).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failure).toMatchObject({ isOffline: true, message: t("err.slow") });
+  });
+
+  it("counts an answer cut half way as no answer", async () => {
+    const json = () => Promise.reject(new TypeError("network error"));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, json }));
+
+    await expect(query("anything")).rejects.toMatchObject({ isOffline: true });
+  });
+});
+
+/** `D-440` — the money may have been taken: the second press must not be a second sale. */
+describe("a payment that got no answer", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (window as unknown as { csrf_token?: string }).csrf_token;
+  });
+
+  const cash = { order_name: "RO-1", payments: [{ method: "Cash", amount: 10 }] };
+  const mada = { order_name: "RO-1", payments: [{ method: "mada", amount: 10 }] };
+
+  function ids(fetched: ReturnType<typeof vi.fn>): string[] {
+    return fetched.mock.calls.map((call) => JSON.parse(call[1].body).queue_id);
+  }
+
+  it("goes again under the same id, and under a new one once it changes", async () => {
+    (window as unknown as { csrf_token?: string }).csrf_token = "tok";
+    const fetched = vi.fn().mockRejectedValue(new TypeError("failed to fetch"));
+    vi.stubGlobal("fetch", fetched);
+
+    await expect(processPayment(cash)).rejects.toThrow();
+    await expect(processPayment(cash)).rejects.toThrow();
+    await expect(processPayment(mada)).rejects.toThrow();
+
+    const [first, second, third] = ids(fetched);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
+  });
+
+  it("takes a new id after the server refused it", async () => {
+    (window as unknown as { csrf_token?: string }).csrf_token = "tok";
+    const fetched = vi
+      .fn()
+      .mockResolvedValue({ ok: false, status: 417, json: async () => ({ message: "refused" }) });
+    vi.stubGlobal("fetch", fetched);
+
+    await expect(processPayment(cash)).rejects.toThrow();
+    await expect(processPayment(cash)).rejects.toThrow();
+
+    const [first, second] = ids(fetched);
+    expect(second).not.toBe(first);
   });
 });

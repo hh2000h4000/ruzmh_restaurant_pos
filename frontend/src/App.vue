@@ -5,6 +5,7 @@ import { useRouter } from "vue-router";
 import OrderTypeFieldsDialog from "@/components/order/OrderTypeFieldsDialog.vue";
 import { pairedDevice } from "@/device";
 import { t, tn } from "@/i18n";
+import { offlineAllowed } from "@/offline/allowed";
 import { agentOfAnotherTill, blockedByBrowser } from "@/printing/direct";
 import { useAuthStore } from "@/stores/auth";
 import { useConnectionStore } from "@/stores/connection";
@@ -67,7 +68,7 @@ onUnmounted(connection.stop);
       class="flex flex-wrap items-center justify-center gap-2 bg-status-reserved px-4 py-2 text-sm font-medium text-white"
     >
       <span aria-hidden="true">●</span>
-      <span>{{ t("conn.offline") }}</span>
+      <span>{{ offlineAllowed ? t("conn.offline") : t("offline.stopped") }}</span>
       <span v-if="connection.pending">— {{ tn("count.queued", connection.pending) }}</span>
     </div>
 

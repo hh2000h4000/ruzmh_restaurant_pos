@@ -56,6 +56,7 @@ export const messages = {
   "agent.stepClock": "A green icon by the clock: it is paired and prints from this till.",
   "agent.understood": "Done",
   // Selling offline (09 §5)
+  "offline.stopped": "No connection — selling stops until it returns.",
   "offline.itemUnknown": "That item is not in this device's menu.",
   "offline.bill": "Offline — this bill is on the device until the connection returns.",
   "offline.paid": "Taken on this device. It reaches the server when the connection does.",
@@ -119,6 +120,7 @@ export const messages = {
   // Errors raised by the API client
   "err.noCsrf": "The page loaded without a security token — sign out and reload.",
   "err.offline": "No connection to the server",
+  "err.slow": "The connection is slow and no answer came. It may have gone through — check before you repeat it.",
   "err.failed": "The request could not be completed ({status})",
 
   // Device setup

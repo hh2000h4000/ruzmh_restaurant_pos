@@ -19,6 +19,7 @@
 
 import { ApiError, newQueueId, sendQueued } from "@/api/client";
 
+import { offlineAllowed } from "./allowed";
 import { database, type QueueEntry } from "./db";
 
 /** 09 §3. After this many failed attempts a human has to look at it. */
@@ -40,6 +41,8 @@ export function isQueued(value: unknown): value is Queued {
  * there is not. The caller has to handle both, which is deliberate: a screen
  * that cannot honestly say "saved here, not yet on the server" should use
  * `mutate` and fail instead of pretending.
+ *
+ * On a till that does not sell offline (`D-440`) nothing is held: it fails.
  */
 export async function mutateOrQueue<T>(
   path: string,
@@ -53,7 +56,12 @@ export async function mutateOrQueue<T>(
     // A page with no CSRF token reports itself as offline so the cashier gets a
     // readable message, but the network is fine and the request is malformed —
     // queueing it would replay something that can never succeed.
-    if (cause instanceof ApiError && cause.isOffline && cause.exception !== "CSRFTokenMissing") {
+    if (
+      offlineAllowed.value &&
+      cause instanceof ApiError &&
+      cause.isOffline &&
+      cause.exception !== "CSRFTokenMissing"
+    ) {
       return enqueue(path, payload, queueId);
     }
     throw cause;

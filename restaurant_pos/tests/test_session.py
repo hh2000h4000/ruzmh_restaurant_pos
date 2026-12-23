@@ -60,6 +60,14 @@ class TestLoadPosSession(OrderTestBase):
 		):
 			self.assertIn(key, payload)
 
+	def test_a_terminal_does_not_sell_offline_until_it_is_ticked(self):
+		"""`D-440` — off by itself, and the till is told either way."""
+		self.assertFalse(self._load()["pos_profile"].rpos_allow_offline)
+
+		frappe.db.set_value("POS Profile", self.profile, "rpos_allow_offline", 1)
+		self.addCleanup(frappe.db.set_value, "POS Profile", self.profile, "rpos_allow_offline", 0)
+		self.assertTrue(self._load()["pos_profile"].rpos_allow_offline)
+
 	def test_permissions_never_include_a_credential(self):
 		payload = self._load()
 		self.assertNotIn("manager_pin", payload["permissions"])

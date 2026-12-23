@@ -199,10 +199,31 @@ export function onPapers(handler: PapersHandler | null): void {
   papersHandler = handler;
 }
 
+/**
+ * How long a call may hang before it counts as no answer (`D-440`).
+ *
+ * `fetch` has no limit of its own, so a line that was slow rather than cut froze
+ * the screen and the connection probe with it. Counting a day out writes its
+ * documents while the till waits, so the shift's calls get the server's own limit.
+ */
+const TIMEOUT_MS = 30_000;
+const SHIFT_TIMEOUT_MS = 120_000;
+const PING_TIMEOUT_MS = 8_000;
+
+function timeoutFor(path: string): number {
+  if (path.startsWith("session.ping")) return PING_TIMEOUT_MS;
+  return path.startsWith("shift.") ? SHIFT_TIMEOUT_MS : TIMEOUT_MS;
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   if (method !== "GET") await ensureCsrfToken();
 
+  // Not `AbortSignal.timeout`: iPads older than Safari 16 do not have it.
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), timeoutFor(path));
+
   let response: Response;
+  let payload: unknown;
 
   try {
     response = await fetch(`${BASE}.${path}`, {
@@ -215,14 +236,20 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
         ...(tillName ? { "X-RPOS-Till": encodeURIComponent(tillName) } : {}),
       },
       body: method === "GET" ? undefined : JSON.stringify(withLanguage(body)),
+      signal: abort.signal,
+    });
+    payload = await response.json().catch((cause) => {
+      // An answer that is not JSON is still an answer; one cut half way is not.
+      if (cause instanceof SyntaxError) return null;
+      throw cause;
     });
   } catch (cause) {
     // Network failure, not an application error. The caller decides whether to
     // queue it (09 §5).
-    throw new ApiError(t("err.offline"), 0, String(cause));
+    throw new ApiError(t(abort.signal.aborted ? "err.slow" : "err.offline"), 0, String(cause));
+  } finally {
+    clearTimeout(timer);
   }
-
-  const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
     // A refused request was rolled back with any paper it made: none is taken.

@@ -6,7 +6,7 @@
  * figures come back before anyone is charged.
  */
 import type { LoyaltyOnBill, PromotionOnBill } from "./order";
-import { command, mutate, query } from "./client";
+import { ApiError, command, mutate, newQueueId, query } from "./client";
 
 export interface PaymentMethodOption {
   payment_method: string;
@@ -137,7 +137,16 @@ export function promotionOffers(
   return query("payment.promotion_offers", { order_name: orderName });
 }
 
-export function processPayment(payload: {
+/**
+ * The last payment that got no answer, and the id it went under (`D-440`).
+ *
+ * It may have landed. Sent again unchanged it keeps its id, so the server hands
+ * back the first invoice; changed in any way it is a new request, and the
+ * server says the order was already paid.
+ */
+let unanswered: { sent: string; queueId: string } | null = null;
+
+export async function processPayment(payload: {
   order_name: string;
   payments: PaymentLine[];
   discount_type?: string | null;
@@ -150,7 +159,17 @@ export function processPayment(payload: {
   /** The order type's questions answered at the close (`D-433`). */
   order_type_data?: Record<string, string>;
 }): Promise<PaymentResult> {
-  return mutate<PaymentResult>("payment.process_payment", payload);
+  const sent = JSON.stringify(payload);
+  const queueId = unanswered?.sent === sent ? unanswered.queueId : newQueueId();
+
+  try {
+    const result = await mutate<PaymentResult>("payment.process_payment", payload, queueId);
+    unanswered = null;
+    return result;
+  } catch (cause) {
+    unanswered = cause instanceof ApiError && cause.isOffline ? { sent, queueId } : null;
+    throw cause;
+  }
 }
 
 export function validateDiscountOverride(payload: {

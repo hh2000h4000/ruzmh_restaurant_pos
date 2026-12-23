@@ -19,7 +19,9 @@ import * as kitchenApi from "@/api/kitchen";
 import type { OrderDetail } from "@/api/order";
 import * as orderApi from "@/api/order";
 import { t } from "@/i18n";
+import { setOfflineAllowed } from "@/offline/allowed";
 import { useAlertsStore } from "@/stores/alerts";
+import { useConnectionStore } from "@/stores/connection";
 import { useOrderStore } from "@/stores/order";
 import { useSessionStore } from "@/stores/session";
 import type { PosSession } from "@/types/session";
@@ -201,5 +203,37 @@ describe("one action at a time", () => {
 
     expect(accepted).toBe(true);
     expect(orderApi.setCallName).toHaveBeenCalledOnce();
+  });
+});
+
+/** `D-440` — a till that does not sell offline opens no bill of its own. */
+describe("starting a bill with no connection", () => {
+  const payload = { order_type: "OT-TAKEAWAY", pos_profile: "T1" };
+
+  function cut() {
+    useConnectionStore().state = "offline";
+    useSessionStore().data = {
+      pricing: { tax_rate: 15, rounding_step: 0.05, rounding_method: "Commercial Rounding", tax_inclusive: true },
+      order_types: [{ name: "OT-TAKEAWAY" }],
+    } as unknown as PosSession;
+    return useOrderStore();
+  }
+
+  it("refuses, and says selling has stopped", async () => {
+    setOfflineAllowed(false);
+    const orders = cut();
+
+    expect(await orders.create(payload)).toBeNull();
+    expect(orders.error).toBe(t("offline.stopped"));
+    expect(orders.offline).toBeNull();
+  });
+
+  it("composes it on the device when the terminal allows it", async () => {
+    setOfflineAllowed(true);
+    const orders = cut();
+
+    expect(await orders.create(payload)).not.toBeNull();
+    expect(orders.offline).not.toBeNull();
+    setOfflineAllowed(false);
   });
 });

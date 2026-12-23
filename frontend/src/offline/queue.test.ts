@@ -16,6 +16,7 @@ vi.mock("@/api/client", async (importOriginal) => ({
   sendQueued,
 }));
 
+const { setOfflineAllowed } = await import("./allowed");
 const { clearAll, database } = await import("./db");
 const { enqueue, failedCount, flush, mutateOrQueue, pendingCount } = await import("./queue");
 
@@ -24,6 +25,7 @@ const refused = (status: number) => new ApiError("refused", status, "PermissionE
 
 beforeEach(async () => {
   sendQueued.mockReset();
+  setOfflineAllowed(true);
   await clearAll();
 });
 
@@ -48,6 +50,22 @@ describe("mutateOrQueue", () => {
 
     expect(result).toMatchObject({ queued: true });
     expect(await pendingCount()).toBe(1);
+  });
+
+  it("keeps nothing on a till that does not sell offline (D-440)", async () => {
+    setOfflineAllowed(false);
+    sendQueued.mockRejectedValue(offline());
+
+    await expect(mutateOrQueue("order.cancel_order", {})).rejects.toThrow("no connection");
+    expect(await pendingCount()).toBe(0);
+  });
+
+  it("still sends what was held before the setting was turned off (D-440)", async () => {
+    await enqueue("offline.submit_order", { a: 1 });
+    setOfflineAllowed(false);
+    sendQueued.mockResolvedValue({});
+
+    expect((await flush()).sent).toBe(1);
   });
 
   it("does not keep a refusal — the answer will be the same next week (D-027)", async () => {

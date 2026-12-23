@@ -6,6 +6,7 @@ import * as kitchenApi from "@/api/kitchen";
 import * as orderApi from "@/api/order";
 import type { ModifierChoice, OrderDetail, OrderSummary } from "@/api/order";
 import { t } from "@/i18n";
+import { offlineAllowed } from "@/offline/allowed";
 import * as local from "@/offline/localOrder";
 import { isQueued } from "@/offline/queue";
 import { useAlertsStore } from "@/stores/alerts";
@@ -193,10 +194,14 @@ export const useOrderStore = defineStore("order", () => {
    * The offline branch is not a fallback after a failed request: a till that
    * tries the network first makes every tap wait out a timeout during an
    * outage. The connection state is already known and polled (`09` §2).
+   *
+   * A till that does not sell offline (`D-440`) opens nothing, and says why.
    */
   async function create(payload: Parameters<typeof orderApi.createOrder>[0]): Promise<string | null> {
     if (!useConnectionStore().isOnline) {
       return run(async () => {
+        if (!offlineAllowed.value) throw new Error(t("offline.stopped"));
+
         offline.value = local.newLocalOrder(payload.order_type, newQueueId());
         offline.value.table = payload.table ?? null;
         offline.value.customer = payload.customer ?? null;

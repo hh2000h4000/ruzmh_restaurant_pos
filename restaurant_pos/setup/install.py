@@ -754,10 +754,20 @@ CUSTOM_FIELDS = {
 			"label": "Screen Layout",
 			"insert_after": "rpos_device_number",
 		},
+		# `D-440` — off until a manager ticks it: selling without a connection has
+		# known defects (`docs/16` §2.2), and a till must not slip into it by itself.
+		{
+			"fieldname": "rpos_allow_offline",
+			"fieldtype": "Check",
+			"default": "0",
+			"label": "Allow Selling Offline",
+			"description": "Off: when the connection drops this device stops selling and says so. On: it keeps selling and sends the bills when the connection returns. Not ready for daily use yet — leave it off.",
+			"insert_after": "screen_layout",
+		},
 		{
 			"fieldname": "rpos_section_cb",
 			"fieldtype": "Column Break",
-			"insert_after": "screen_layout",
+			"insert_after": "rpos_allow_offline",
 		},
 		{
 			"fieldname": "default_printer",

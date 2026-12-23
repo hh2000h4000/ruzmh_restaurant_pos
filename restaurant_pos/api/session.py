@@ -328,6 +328,8 @@ def _profile(pos_profile: str) -> frappe._dict:
 			"rpos_alert_sound",
 			"rpos_alert_tone",
 			"rpos_alert_volume",
+			# Whether this terminal may sell without a connection (`D-440`).
+			"rpos_allow_offline",
 		],
 		as_dict=True,
 	)

@@ -48,6 +48,7 @@ const messages: Catalogue["messages"] = {
   "agent.stepClock": "تطلع أيقونة خضراء جنب الساعة: انربط ويطبع من هذا الكاشير.",
   "agent.understood": "تم",
   // البيع بلا اتصال (09 §5)
+  "offline.stopped": "لا يوجد اتصال — البيع متوقف حتى يعود الإنترنت.",
   "offline.itemUnknown": "هذا الصنف ليس في قائمة هذا الجهاز.",
   "offline.bill": "بلا اتصال — هذه الفاتورة على الجهاز حتى يعود الاتصال.",
   "offline.paid": "حُصِّلت على هذا الجهاز. تصل الخادم حين يعود الاتصال.",
@@ -106,6 +107,7 @@ const messages: Catalogue["messages"] = {
   // Errors raised by the API client
   "err.noCsrf": "الصفحة حُمّلت بدون رمز الحماية — سجّل الخروج وأعد تحميل الصفحة.",
   "err.offline": "لا يوجد اتصال بالخادم",
+  "err.slow": "الإنترنت بطيء ولم يصل رد. ربما تمّت العملية — تأكد قبل أن تعيدها.",
   "err.failed": "تعذّر تنفيذ الطلب ({status})",
 
   // Device setup

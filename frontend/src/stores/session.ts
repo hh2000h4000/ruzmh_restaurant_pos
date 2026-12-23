@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import { ApiError, query } from "@/api/client";
 import { pairedDevice } from "@/device";
 import { initLocale } from "@/i18n";
+import { setOfflineAllowed } from "@/offline/allowed";
 import { loadSession, saveSession } from "@/offline/cache";
 import { checkReach, configure as configurePrinting } from "@/printing/direct";
 import type { CatalogItem, OrderType, PosSession } from "@/types/session";
@@ -97,6 +98,7 @@ export const useSessionStore = defineStore("session", () => {
 
   function adopt(payload: PosSession): void {
     data.value = payload;
+    setOfflineAllowed(Boolean(payload.pos_profile.rpos_allow_offline));
     // Brand the app before the first screen paints.
     useThemeStore().apply(payload.theme);
     // Only used when this terminal has no stored choice of its own; a shared

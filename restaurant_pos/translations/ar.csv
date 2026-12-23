@@ -1775,3 +1775,5 @@ Routing and Templates,التوجيه والقوالب
 POS Offers,العروض والولاء
 POS Printing,الطباعة
 POS Setup,الإعداد
+Allow Selling Offline,السماح بالبيع بدون نت,POS Profile
+"Off: when the connection drops this device stops selling and says so. On: it keeps selling and sends the bills when the connection returns. Not ready for daily use yet — leave it off.","مقفول: لو انقطع النت يوقف البيع على هالجهاز وتطلع رسالة. مفتوح: يكمل يبيع ويرسل الفواتير لما يرجع النت. غير جاهز للشغل اليومي حالياً — خله مقفول.",POS Profile

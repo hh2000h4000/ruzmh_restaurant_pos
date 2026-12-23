@@ -42,6 +42,8 @@ export interface PosProfile {
   rpos_alert_sound?: 0 | 1;
   rpos_alert_tone?: string | null;
   rpos_alert_volume?: number | null;
+  /** May sell without a connection (`D-440`). */
+  rpos_allow_offline?: 0 | 1;
 }
 
 export interface RestaurantSection {

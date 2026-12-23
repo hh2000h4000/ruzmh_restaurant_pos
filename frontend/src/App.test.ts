@@ -16,6 +16,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "@/App.vue";
+import { t } from "@/i18n";
+import { setOfflineAllowed } from "@/offline/allowed";
 import { useConnectionStore } from "@/stores/connection";
 
 const push = vi.fn();
@@ -72,5 +74,26 @@ describe("a session the server will not accept", () => {
     await flushPromises();
 
     expect(push).toHaveBeenCalledWith({ name: "sign-in" });
+  });
+});
+
+/** `D-440` — the bar must not promise that work is saved on a till that stopped. */
+describe("the bar when the connection drops", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it.each([
+    [false, "offline.stopped"],
+    [true, "conn.offline"],
+  ] as const)("with offline selling %s reads %s", async (allowed, key) => {
+    setOfflineAllowed(allowed);
+    const connection = useConnectionStore();
+    vi.spyOn(connection, "start").mockResolvedValue(undefined);
+    const wrapper = app();
+
+    connection.state = "offline";
+    await flushPromises();
+
+    expect(wrapper.text()).toContain(t(key));
+    setOfflineAllowed(false);
   });
 });

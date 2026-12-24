@@ -51,6 +51,7 @@ class RestaurantOrder(Document):
 
 	def validate(self):
 		self.validate_order_type_change()
+		self.validate_customer()
 		self.validate_cover_count()
 		self.validate_discount()
 		self.validate_items()
@@ -105,6 +106,17 @@ class RestaurantOrder(Document):
 				"replaced": before,
 			},
 		)
+
+	def validate_customer(self):
+		"""Told when the customer is chosen, whichever way (`D-448`)."""
+		if not self.has_value_changed("customer"):
+			return
+
+		from restaurant_pos.utils import zatca
+
+		reason = zatca.company_customer(self.customer, self.pos_profile)
+		if reason:
+			frappe.throw(reason)
 
 	def validate_order_type_change(self):
 		"""The type may change, but only through the one path that handles it.

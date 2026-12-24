@@ -33,6 +33,7 @@ from restaurant_pos.utils import (
 	printing,
 	promotions,
 	totals,
+	zatca,
 )
 from restaurant_pos.utils import gift_card as gift_cards
 from restaurant_pos.utils.audit import log_audit
@@ -352,6 +353,11 @@ def invoice_blocker(order) -> str | None:
 
 	if not (order.customer or profile.customer):
 		return _("Set a default customer on POS Profile {0} before taking payment.").format(order.pos_profile)
+
+	# Asked again here: a VAT number may have been added while the bill was open.
+	reason = zatca.company_customer(order.customer or profile.customer, order.pos_profile)
+	if reason:
+		return reason
 
 	return _stock_that_is_not_there(order, profile)
 

@@ -12,8 +12,6 @@ export interface CustomerSummary {
   name: string;
   customer_name: string;
   mobile_no: string | null;
-  tax_id: string | null;
-  customer_type: string;
 }
 
 export interface CustomerAddress {
@@ -56,8 +54,6 @@ export function getCustomer(customer: string): Promise<CustomerDetail> {
 export function createCustomer(payload: {
   phone: string;
   customer_name: string;
-  tax_id?: string | null;
-  is_company?: 0 | 1;
   address?: Partial<CustomerAddress> | null;
 }): Promise<CustomerDetail> {
   return mutate<CustomerDetail>("customer.create", payload);

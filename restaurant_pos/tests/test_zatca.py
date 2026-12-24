@@ -288,3 +288,24 @@ class TestTheCodesAPaymentMethodGets(RPOSTestCase):
 		with patch.object(frappe.db, "set_value") as written:
 			zatca_setup.fill(frappe.db.get_value("POS Profile", PROFILE, "company"))
 		written.assert_not_called()
+
+
+class TestACompanyIsNotSoldToAtTheTill(RPOSTestCase):
+	"""`D-448` — a till makes simplified invoices only."""
+
+	reason = "شركة: فاتورتها من المكتب"
+
+	def test_told_when_chosen_and_again_at_payment(self):
+		from restaurant_pos.utils.payment import invoice_blocker
+
+		order = frappe.new_doc("Restaurant Order")
+		order.update({"pos_profile": PROFILE, "customer": "Some Company"})
+		with patch.object(zatca, "company_customer", return_value=self.reason) as asked:
+			with self.assertRaisesRegex(frappe.ValidationError, self.reason):
+				order.validate_customer()
+			self.assertEqual(invoice_blocker(order), self.reason)
+		asked.assert_called_with("Some Company", PROFILE)
+
+	def test_a_company_not_linked_sells_to_anybody(self):
+		customer = frappe.db.get_value("Customer", {}, "name")
+		self.assertIsNone(zatca.company_customer(customer, PROFILE))

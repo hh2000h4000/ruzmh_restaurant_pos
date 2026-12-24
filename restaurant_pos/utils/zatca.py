@@ -26,6 +26,7 @@ import base64
 from datetime import datetime
 
 import frappe
+from frappe import _
 from frappe.utils import flt, get_datetime, get_system_timezone
 
 from restaurant_pos.utils.barcodes import qr_data_uri
@@ -165,6 +166,28 @@ def is_linked(company: str) -> bool:
 			),
 		)
 	)
+
+
+def company_customer(customer: str | None, till: str | None) -> str | None:
+	"""Why this customer is not sold to at the till, or None (`D-448`).
+
+	A till makes simplified invoices only. A customer with a VAT number is owed a
+	full one, which the office makes in ERPNext — and `ksa_compliance` treats any
+	sale to them as that kind, refusing it at the moment of payment, in English.
+	"""
+	if not customer or not is_linked(frappe.get_cached_value("POS Profile", till, "company")):
+		return None
+
+	from ksa_compliance.ksa_compliance.doctype.sales_invoice_additional_fields.sales_invoice_additional_fields import (
+		is_b2b_customer,
+	)
+
+	doc = frappe.get_doc("Customer", customer)
+	if not is_b2b_customer(doc):
+		return None
+	return _(
+		"{0} is a company with a VAT number. Its invoice is made in the office. Remove the customer, or choose another."
+	).format(doc.customer_name)
 
 
 def is_unsigned(invoice) -> bool:

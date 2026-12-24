@@ -41,8 +41,6 @@ def get(customer: str) -> dict:
 def create(
 	phone: str,
 	customer_name: str,
-	tax_id: str | None = None,
-	is_company: int | bool = 0,
 	address: dict | str | None = None,
 	queue_id: str | None = None,
 ) -> dict:
@@ -55,8 +53,6 @@ def create(
 	result = service.create(
 		phone=phone,
 		customer_name=customer_name,
-		tax_id=tax_id,
-		is_company=bool(int(is_company or 0)),
 		address=frappe.parse_json(address) if isinstance(address, str) else address,
 	)
 

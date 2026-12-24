@@ -82,7 +82,7 @@ def _fetch(filters: dict, limit: int) -> list[dict]:
 	return frappe.get_all(
 		"Customer",
 		filters={**filters, "disabled": 0},
-		fields=["name", "customer_name", "mobile_no", "tax_id", "customer_type"],
+		fields=["name", "customer_name", "mobile_no"],
 		limit=limit,
 	)
 
@@ -110,7 +110,7 @@ def details(customer: str) -> dict:
 	row = frappe.db.get_value(
 		"Customer",
 		customer,
-		["name", "customer_name", "mobile_no", "tax_id", "customer_type"],
+		["name", "customer_name", "mobile_no"],
 		as_dict=True,
 	)
 	if not row:
@@ -163,8 +163,6 @@ def create(
 	*,
 	phone: str,
 	customer_name: str,
-	tax_id: str | None = None,
-	is_company: bool = False,
 	address: dict | None = None,
 ) -> dict:
 	"""Make a customer, with the number attached where ERPNext keeps it.
@@ -190,12 +188,9 @@ def create(
 		{
 			"doctype": "Customer",
 			"customer_name": customer_name.strip(),
-			"customer_type": "Company" if is_company else "Individual",
+			"customer_type": "Individual",
 			"customer_group": _default("Customer Group"),
 			"territory": _default("Territory"),
-			# ZATCA wants the buyer's VAT number on a standard invoice, which is
-			# what a company gets. Asked once, here, rather than chased later.
-			"tax_id": (tax_id or "").strip() or None,
 		}
 	)
 	customer.insert(ignore_permissions=True)

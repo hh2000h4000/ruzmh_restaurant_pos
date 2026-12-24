@@ -1791,3 +1791,4 @@ ZATCA accepted {0} invoices,الهيئة قبلت {0} فاتورة
 ZATCA refused invoice {0},الهيئة رفضت الفاتورة {0}
 Invoice {0} was never prepared for ZATCA.,الفاتورة {0} ما تجهّزت للهيئة من الأساس.
 Status,الحالة,RPOS report
+"{0} is a company with a VAT number. Its invoice is made in the office. Remove the customer, or choose another.",{0} شركة عليها رقم ضريبي، وفاتورتها تطلع من المكتب. أزل العميل أو اختر غيره.

@@ -1797,6 +1797,7 @@ async function send(): Promise<void> {
               :lines="orders.lines"
               :busy="locked"
               :can-pay="!locked && !orders.isEmpty"
+              :paying="pane === 'pay'"
               @void="askVoid"
               @inspect="inspect"
               @pay="goToPayment"

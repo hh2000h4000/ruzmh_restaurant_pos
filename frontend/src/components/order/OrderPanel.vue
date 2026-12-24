@@ -39,6 +39,8 @@ const props = defineProps<{
   busy?: boolean;
   /** `false` while the order is empty, locked, or already closed. */
   canPay?: boolean;
+  /** Being paid: `PaymentPane` draws the foot of the bill (`D-456`). */
+  paying?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -277,7 +279,7 @@ function money(value: number | undefined): string {
     -->
     <div>
       <dl
-        v-if="reductions.promotion || reductions.loyalty || reductions.discount || couponWaiting"
+        v-if="couponWaiting || (!paying && (reductions.promotion || reductions.loyalty || reductions.discount))"
         class="space-y-2 border-t border-line px-[22px] py-3 text-sm"
       >
         <!-- Accepted, and giving nothing yet: said, or the cashier cannot tell
@@ -290,7 +292,7 @@ function money(value: number | undefined): string {
           <dt>{{ couponWaiting }}</dt>
         </div>
         <div
-          v-if="reductions.promotion"
+          v-if="!paying && reductions.promotion"
           class="flex justify-between gap-3 text-status-available"
         >
           <dt class="truncate">
@@ -302,7 +304,7 @@ function money(value: number | undefined): string {
         </div>
         <!-- The guest's own points, apart from any discount (`D-189`). -->
         <div
-          v-if="reductions.loyalty"
+          v-if="!paying && reductions.loyalty"
           class="flex justify-between gap-3 text-status-available"
         >
           <dt>{{ t("totals.loyalty") }}</dt>
@@ -311,7 +313,7 @@ function money(value: number | undefined): string {
           </dd>
         </div>
         <div
-          v-if="reductions.discount"
+          v-if="!paying && reductions.discount"
           class="flex justify-between text-status-available"
         >
           <dt>{{ t("totals.discount") }}</dt>
@@ -321,7 +323,13 @@ function money(value: number | undefined): string {
         </div>
       </dl>
 
+      <!-- One button ends a sale, and it is always here. -->
+      <div
+        v-if="paying"
+        data-pay-foot
+      />
       <button
+        v-else
         type="button"
         data-pay
         class="flex min-h-[4.5rem] w-full items-center justify-between gap-3 bg-primary px-[22px] text-primary-contrast transition duration-200 ease-rpos hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"

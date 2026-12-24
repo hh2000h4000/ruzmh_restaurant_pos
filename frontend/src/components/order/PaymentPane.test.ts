@@ -115,9 +115,7 @@ function isDisabled(wrapper: Wrapper, name: string): boolean {
 }
 
 /**
- * The button that ends the sale, found by its own label — the summary card's.
- * Narrower than three columns the bar at the foot carries the same one
- * (`D-278`); CSS shows one or the other, and jsdom draws both.
+ * The button that ends the sale, found by its own label.
  */
 function confirmButton(wrapper: Wrapper) {
   const found = wrapper
@@ -217,21 +215,22 @@ describe("what the payment screen lets a cashier reach", () => {
     expect(confirmButton(wrapper).disabled).toBe(false);
   });
 
-  it("keeps the total and the button at the foot of a narrow screen", async () => {
-    // `D-278` — on a phone the button was below the screen, on a tablet cut in
-    // half. The bar answers exactly as the card's button does.
+  it("ends the sale from one button, carrying the total", async () => {
+    // `D-456` — two stood on the screen, one under the bill and one under the page.
     const wrapper = await open(summary());
-    const bar = wrapper.find("[data-pay-bar]");
-    const barButton = () =>
-      bar.findAll("button").find((b) => b.text().includes("تأكيد الدفع"))!.element as HTMLButtonElement;
+    const confirms = wrapper.findAll("button").filter((b) => b.text().includes("تأكيد الدفع"));
 
-    expect(bar.text()).toContain("تأكيد الدفع");
-    expect(barButton().disabled).toBe(true);
+    expect(confirms).toHaveLength(1);
+    expect(confirms[0].text()).toContain("115.00");
+  });
 
-    await tender(wrapper, "نقد");
+  it("says the change to hand back", async () => {
+    const wrapper = await open(summary());
+    await methodButton(wrapper, "نقد").trigger("click");
+    await flushPromises();
+    await tap(sheetButtons(wrapper, "نقد"), "200.00 ريال").trigger("click");
 
-    expect(barButton().disabled).toBe(confirmButton(wrapper).disabled);
-    expect(barButton().disabled).toBe(false);
+    expect(wrapper.find("[data-pay-change]").text()).toContain("85.00");
   });
 
   /**
@@ -377,6 +376,11 @@ function offer(extra: Partial<paymentApi.PromotionOffer> = {}): paymentApi.Promo
   };
 }
 
+/** Open one of the bill's tools: the discount, or the split (`D-456`). */
+async function openTool(wrapper: Wrapper, key: "discount" | "split") {
+  await wrapper.find(`[data-tool="${key}"]`).trigger("click");
+}
+
 /** The offer button by the title a cashier reads. */
 function offerButton(wrapper: Wrapper, title: string) {
   const found = wrapper.findAll("button").find((button) => button.text().includes(title));
@@ -387,6 +391,7 @@ function offerButton(wrapper: Wrapper, title: string) {
 describe("choosing an offer the shop configured", () => {
   it("shows what is on offer, with what it takes off", async () => {
     const wrapper = await open(summary(), { offers: [offer()], may_choose: true });
+    await openTool(wrapper, "discount");
 
     expect(offerButton(wrapper, "عرض الإفطار").text()).toContain("10");
   });
@@ -405,6 +410,7 @@ describe("choosing an offer the shop configured", () => {
       requires_override: false,
     });
     const wrapper = await open(summary(), { offers: [offer()], may_choose: true });
+    await openTool(wrapper, "discount");
 
     await offerButton(wrapper, "عرض الإفطار").trigger("click");
     await flushPromises();
@@ -420,10 +426,17 @@ describe("choosing an offer the shop configured", () => {
    */
   it("is not tappable by a cashier without the right", async () => {
     const wrapper = await open(summary(), { offers: [offer()], may_choose: false });
+    await openTool(wrapper, "discount");
 
     const button = offerButton(wrapper, "عرض الإفطار").element as HTMLButtonElement;
 
     expect(button.disabled).toBe(true);
+  });
+
+  it("counts the offers on the button that hides them", async () => {
+    const wrapper = await open(summary(), { offers: [offer()], may_choose: true });
+
+    expect(wrapper.find('[data-tool="discount"]').text()).toContain("1");
   });
 
   it("carries the choice into the payment", async () => {
@@ -445,6 +458,7 @@ describe("choosing an offer the shop configured", () => {
       change: 0,
     } as never);
     const wrapper = await open(summary(), { offers: [offer()], may_choose: true });
+    await openTool(wrapper, "discount");
 
     await offerButton(wrapper, "عرض الإفطار").trigger("click");
     await flushPromises();
@@ -608,11 +622,10 @@ describe("loyalty points on the bill", () => {
       }),
     );
 
-    const [far, waiting] = wrapper.findAll("[data-reward]");
+    const [far, waiting] = wrapper.findAll("[data-reward-later]");
     expect(far.text()).toContain("باقي له 90 نقطة");
-    expect(far.attributes("disabled")).toBeDefined();
     expect(waiting.text()).toContain("أضف الصنف أولاً");
-    expect(waiting.attributes("disabled")).toBeDefined();
+    expect(wrapper.find("[data-reward]").exists()).toBe(false);
     // Points that only buy rewards are never priced in money.
     expect(wrapper.text()).not.toContain("قيمتها");
     expect(wrapper.text()).not.toContain("تُستخدم النقاط من");
@@ -727,6 +740,7 @@ describe("when the bill changes under what was already taken", () => {
   }
 
   async function quickDiscount(wrapper: Wrapper, percentage: number) {
+    await openTool(wrapper, "discount");
     const chip = wrapper
       .findAll("button")
       .find((button) => button.text().trim() === `${percentage}%`);
@@ -850,6 +864,7 @@ describe("when the bill changes under what was already taken", () => {
     await quickDiscount(wrapper, 10);
     await flushPromises();
 
+    await openTool(wrapper, "split");
     const two = wrapper.findAll("button").find((button) => button.text().trim() === "2");
     await two!.trigger("click");
     await flushPromises();

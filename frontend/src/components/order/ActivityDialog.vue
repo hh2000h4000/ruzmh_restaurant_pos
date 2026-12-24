@@ -102,7 +102,12 @@ const count = computed(() => entries.value.length);
             <span class="block text-sm font-medium text-content">
               {{ describe(entry) }}
             </span>
-            <span class="block text-xs text-muted">{{ entry.user_name }}</span>
+            <span class="block text-xs text-muted">
+              {{ entry.user_name }}
+              <template v-if="entry.approved_by_name">
+                · {{ t("log.approved_by", { name: entry.approved_by_name }) }}
+              </template>
+            </span>
           </span>
 
           <!-- Marked, not filtered: a void belongs in the story *and* in the

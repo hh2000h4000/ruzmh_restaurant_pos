@@ -9,8 +9,11 @@ Refs: FR-12.7, D-106
 import frappe
 
 from restaurant_pos.api import activity as api
+from restaurant_pos.tests.test_gift_card import _a_customer
 from restaurant_pos.tests.test_order import ITEM, OrderTestBase
+from restaurant_pos.tests.test_payment import CASH, PaymentTestBase
 from restaurant_pos.utils import activity as service
+from restaurant_pos.utils import kitchen
 from restaurant_pos.utils import order as orders
 
 
@@ -144,6 +147,91 @@ class TestSensitiveActionsAppearInBoth(ActivityTestBase):
 		self.assertEqual(len(voided), 1)
 		self.assertTrue(voided[0].audit_log, "the timeline entry must point at the audit entry")
 		self.assertTrue(frappe.db.exists("POS Audit Log", voided[0].audit_log))
+
+
+class TestEveryChangeIsRecorded(PaymentTestBase):
+	"""`D-453` — the customer, the notes, the coupon and the first table changed without a trace."""
+
+	def _last(self, order) -> dict:
+		return service.timeline(order.name)[-1]
+
+	def _done(self, order, action: str, *said: str):
+		entry = self._last(order)
+		self.assertEqual(entry.action, action)
+		for words in said:
+			self.assertIn(words, entry.subject or "")
+		self.assertEqual(entry.user, frappe.session.user)
+		order.reload()
+		return entry
+
+	def test_who_the_bill_belongs_to(self):
+		"""Whose points it earns: the change a cashier could make for themselves."""
+		guest = _a_customer()
+		order = self._payable_order()
+		orders.set_customer(order, customer=guest)
+		self.assertEqual(self._done(order, "customer_set", guest).details["to"], guest)
+
+		orders.set_customer(order, customer=None)
+		self.assertEqual(self._done(order, "customer_removed", guest).details["from"], guest)
+
+	def test_what_is_written_on_it(self):
+		order = self._payable_order()
+		orders.set_order_notes(order, notes="RPOS be quick")
+		self._done(order, "note_changed", "RPOS be quick")
+
+		orders.set_item_notes(order, item_idx=1, notes="RPOS no onion")
+		self._done(order, "note_changed", order.items[0].item_name, "RPOS no onion")
+
+		orders.set_call_name(order, call_name="Hamza")
+		self._done(order, "call_name_changed", "Hamza")
+
+	def test_its_first_table_and_the_next(self):
+		tables = frappe.get_all(
+			"Restaurant Table", {"section": self.section, "is_active": 1}, pluck="name", limit=2
+		)
+		for table in tables:
+			frappe.db.set_value("Restaurant Table", table, {"status": "available", "current_order": None})
+		order = self._payable_order()
+		orders.seat_order(order, table=tables[0], cover_count=2)
+		self._done(order, "table_changed", tables[0])
+
+		if len(tables) > 1:
+			orders.seat_order(order, table=tables[1], cover_count=2)
+			self._done(order, "table_changed", f"{tables[0]} → {tables[1]}")
+
+	def test_a_void_names_the_dish_and_the_reason(self):
+		order = self._payable_order(qty=2)
+		kitchen.send_to_kitchen(order)
+		order.reload()
+		name = order.items[0].item_name
+		orders.void_item(order, item_idx=1, reason="RPOS dropped")
+		self._done(order, "item_voided", f"2 x {name}", "RPOS dropped")
+
+	def test_a_price_change_is_not_a_quantity_change(self):
+		order = self._order()
+		orders.add_item(order, item=ITEM, qty=1, rate=1)
+		said = next(row for row in service.timeline(order.name) if row.action == "price_changed")
+		self.assertIn("→ 1.00", said.subject)
+
+	def test_the_payment_says_how(self):
+		order = self._payable_order()
+		self._pay(order)
+		paid = next(row for row in service.timeline(order.name) if row.action == "paid")
+		self.assertIn(CASH, paid.subject)
+
+	def test_the_manager_who_allowed_it_is_named(self):
+		order = self._payable_order()
+		orders.cancel_order(order, reason="RPOS left")
+		entry = self._last(order)
+		frappe.db.set_value("POS Audit Log", entry.audit_log, "approved_by", "Administrator")
+		self.assertTrue(api.timeline(order.name)[-1]["approved_by_name"])
+
+	def test_the_history_is_neither_edited_nor_deleted(self):
+		entry = self._last(self._order())
+		doc = frappe.get_doc("POS Order Activity", entry.name)
+		doc.subject = "RPOS nothing happened"
+		self.assertRaises(frappe.PermissionError, doc.save)
+		self.assertRaises(frappe.PermissionError, frappe.delete_doc, "POS Order Activity", entry.name)
 
 
 class TestPruning(ActivityTestBase):

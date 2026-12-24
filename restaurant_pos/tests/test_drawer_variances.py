@@ -97,6 +97,12 @@ class TestTheDrawers(ShiftTestBase):
 		self.assertIn("+24.00", row["methods"])
 		self.assertIn("-24.00", row["methods"])
 
+		# `D-452` — and on the cashier's own line it is both, not neither.
+		mine = next(one for one in self._rows(by_cashier=1) if one["cashier"] == row["cashier"])
+		self.assertLessEqual(mine["short"], -24)
+		self.assertGreaterEqual(mine["over"], 24)
+		self.assertGreater(mine["short_drawers"], 0)
+
 	def test_a_count_is_not_cancelled_from_the_desk(self):
 		"""`D-449` — cancelled, the drawer left this report and the day's Z kept it."""
 		closing = self._closed(-3, reason="RPOS counted")

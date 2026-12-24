@@ -8,6 +8,8 @@ export interface ActivityEntry {
   at: string;
   user: string;
   user_name: string;
+  /** The manager whose PIN allowed it, when one was needed. */
+  approved_by_name: string | null;
   /** Set when the action was also a sensitive one, worth marking. */
   audit_log: string | null;
   details: Record<string, unknown>;

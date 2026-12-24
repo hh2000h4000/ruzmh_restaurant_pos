@@ -86,6 +86,8 @@ doc_events = {
 		]
 	},
 	"Stock Entry": {"before_cancel": "restaurant_pos.utils.till_vouchers.refuse_cancel"},
+	# D-452 — a count over sales not posted yet would have them taken twice.
+	"Stock Reconciliation": {"before_submit": "restaurant_pos.utils.stock_count.refuse_over_unposted_sales"},
 	# D-285 — a combo the till can sell, or a refusal the manager can read.
 	"Item": {"validate": "restaurant_pos.utils.combos.validate_item"},
 	# D-201 — and an RPOS role is granted on this form, so the escalation guard

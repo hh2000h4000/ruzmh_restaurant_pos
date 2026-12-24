@@ -209,7 +209,7 @@ def process_payment(
 	activity.log(
 		order,
 		"paid",
-		subject=f"{flt(invoice.rounded_total or invoice.grand_total):.2f}",
+		subject=_paid_how(flt(invoice.rounded_total or invoice.grand_total), payments),
 		details={
 			"sales_invoice": invoice.name,
 			"settlement": settlement,
@@ -743,6 +743,15 @@ def _apply_promotion(order, promotion: str | None) -> None:
 		reason=promotion,
 		details={"promotion": promotion},
 	)
+
+
+def _paid_how(total: float, payments: list[dict]) -> str:
+	"""«76.00 · Cash», or each method with its share (`D-453`)."""
+	shares = " + ".join(
+		row["method"] if len(payments) == 1 else f"{row['method']} {flt(row['amount']):.2f}"
+		for row in payments
+	)
+	return " · ".join(part for part in (f"{total:.2f}", shares) if part)
 
 
 def _create_sales_invoice(order, payments):

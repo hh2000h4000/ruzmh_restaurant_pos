@@ -59,6 +59,20 @@ class VoidsAndComps(RecipeTestBase):
 
 		self.assertEqual(after["qty"], before["qty"])
 
+	def test_a_bill_cancelled_after_the_kitchen_is_food_thrown_away_too(self):
+		"""`D-452` — the dishes of a bill cancelled whole were on no report of waste."""
+		before = self._row(report.VOIDED, ITEM, REASON)
+		for sent in (True, False):
+			order = self._payable_order(qty=2)
+			if sent:
+				kitchen.send_to_kitchen(order)
+				order.reload()
+			orders.cancel_order(order, reason=REASON)
+		after = self._row(report.VOIDED, ITEM, REASON)
+
+		self.assertEqual(after["qty"] - before["qty"], 2, "only what the kitchen was given")
+		self.assertAlmostEqual(after["cost"] - before["cost"], 2 * COST_OF_ONE, places=2)
+
 	def test_an_item_given_free_costs_what_the_books_recorded(self):
 		test_addons._group(price_effect="none", price_amount=0, item_effect="sell")
 		before = self._row(report.FREE, test_addons.CHEESE)

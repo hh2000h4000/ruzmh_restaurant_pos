@@ -16,6 +16,9 @@ Toast reads voided items and waste the same way. So the cost that matters is:
   leave stock with its sale, so it is inside theoretical usage already; its cost
   is the one the books recorded.
 
+**A whole bill cancelled after the kitchen is the same food thrown away**
+(`D-452`), and its dishes are listed with it: cancelling does not mark each line.
+
 A void before the kitchen cost nothing — nothing was made — and is left out;
 `Sales Exceptions` lists it with the rest of the money.
 
@@ -32,6 +35,8 @@ from restaurant_pos.utils.bulk import get_all_in
 
 VOIDED = "voided_after_kitchen"
 FREE = "free"
+
+LINE = ["parent", "item", "qty", "modifiers", "void_reason"]
 
 
 def execute(filters=None):
@@ -78,8 +83,9 @@ def _voids(filters, from_date: str, to_date: str) -> list[tuple]:
 			"sent_at": ("is", "set"),
 			"voided_at": ("between", [from_date, to_date]),
 		},
-		fields=["parent", "item", "qty", "modifiers", "void_reason"],
+		fields=LINE,
 	)
+	lines += _on_cancelled_bills(from_date, to_date)
 	if not lines:
 		return []
 
@@ -98,6 +104,34 @@ def _voids(filters, from_date: str, to_date: str) -> list[tuple]:
 		warehouse = frappe.db.get_value("POS Profile", orders[line.parent], "warehouse")
 		found.append((VOIDED, line.item, line.void_reason or "", line.qty, _line_cost(line, warehouse)))
 	return found
+
+
+def _on_cancelled_bills(from_date: str, to_date: str) -> list:
+	"""What the kitchen had been given on bills cancelled whole."""
+	cancelled = dict(
+		frappe.get_all(
+			"Restaurant Order",
+			filters={"status": "cancelled", "closed_at": ("between", [from_date, to_date])},
+			fields=["name", "cancel_reason"],
+			as_list=True,
+		)
+	)
+	if not cancelled:
+		return []
+
+	lines = get_all_in(
+		"Restaurant Order Item",
+		filters={
+			"parenttype": "Restaurant Order",
+			"parent": ("in", list(cancelled)),
+			"status": ("!=", "void"),
+			"sent_at": ("is", "set"),
+		},
+		fields=LINE,
+	)
+	for line in lines:
+		line.void_reason = cancelled[line.parent]
+	return lines
 
 
 def _line_cost(line, warehouse: str | None) -> float:

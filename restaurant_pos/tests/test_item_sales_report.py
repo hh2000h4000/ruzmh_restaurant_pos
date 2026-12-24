@@ -77,7 +77,21 @@ class TestWhatSold(PaymentTestBase):
 
 		_columns, rows, _message = report.execute({"from_date": today(), "to_date": today()})
 
-		self.assertAlmostEqual(sum(row["share"] for row in rows), 100.0, places=1)
+		self.assertAlmostEqual(sum(row["share"] for row in rows[:-1]), 100.0, places=1)
+
+	def test_the_last_line_s_ratios_are_the_totals_ratios_wherever_it_is_read(self):
+		"""`D-451` — through Frappe's own runner, which is what the Excel file is made of."""
+		from frappe.desk.query_report import run
+
+		self._pay(self._payable_order(qty=2))
+		window = {"from_date": today(), "to_date": today(), "show_cost": 1}
+
+		*rows, total = run("Item Sales", window)["result"]
+
+		self.assertIsInstance(total, dict, "Frappe added a row of its own")
+		self.assertEqual(total["amount"], flt(sum(row["amount"] for row in rows), 2))
+		self.assertEqual(total["margin"], flt(total["profit"] / total["amount"] * 100, 2))
+		self.assertAlmostEqual(total["margin"] + total["cost_ratio"], 100, places=1)
 
 	def test_a_refund_comes_off_the_dish_it_was_refunded_on(self):
 		order = self._payable_order(qty=4)
@@ -176,7 +190,7 @@ class TestCostAndProfit(PaymentTestBase):
 		self._pay(order)
 
 		_columns, rows, message = _run(show_cost=1)
-		blind = [row for row in rows if row["uncosted_qty"]]
+		blind = [row for row in rows[:-1] if row["uncosted_qty"]]
 
 		if blind:
 			self.assertIn(str(len(blind)), message)

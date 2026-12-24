@@ -30,10 +30,17 @@ def timeline(order_name: str) -> list[dict]:
 	validate_branch_access(order.branch)
 
 	rows = service.timeline(order_name)
-	names = {row.user for row in rows}
+	names = {row.user for row in rows} | {row.approved_by for row in rows if row.approved_by}
 	full_names = {user: frappe.db.get_value("User", user, "full_name") or user for user in names}
 
-	return [row | {"user_name": full_names.get(row.user, row.user)} for row in rows]
+	return [
+		row
+		| {
+			"user_name": full_names.get(row.user, row.user),
+			"approved_by_name": full_names.get(row.approved_by),
+		}
+		for row in rows
+	]
 
 
 @frappe.whitelist()

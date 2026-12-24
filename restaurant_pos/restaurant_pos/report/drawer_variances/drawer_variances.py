@@ -104,6 +104,10 @@ def closings(filters, from_date: str, to_date: str) -> list[dict]:
 				"expected": flt(sum(flt(line.expected_amount) for line in lines), 2),
 				"counted": flt(sum(flt(line.closing_amount) for line in lines), 2),
 				"difference": flt(sum(flt(line.difference) for line in lines), 2),
+				# Apart, for the cashier's own line: 24 over in cash and 24 short on the
+				# card is a mistake made twice, not no mistake (`D-452`).
+				"short": flt(sum(min(flt(line.difference), 0.0) for line in lines), 2),
+				"over": flt(sum(max(flt(line.difference), 0.0) for line in lines), 2),
 				"methods": "، ".join(
 					f"{_(line.mode_of_payment)} {flt(line.difference):+.2f}"
 					for line in lines
@@ -146,11 +150,9 @@ def _by_cashier(rows: list[dict]) -> list[dict]:
 			},
 		)
 		line["drawers"] += 1
-		if row["difference"] < 0:
-			line["short_drawers"] += 1
-			line["short"] += row["difference"]
-		else:
-			line["over"] += row["difference"]
+		line["short_drawers"] += row["short"] < 0
+		line["short"] += row["short"]
+		line["over"] += row["over"]
 
 	lines = sorted(people.values(), key=lambda line: line["short"])
 	for line in lines:

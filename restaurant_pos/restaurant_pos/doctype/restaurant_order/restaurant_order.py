@@ -58,7 +58,63 @@ class RestaurantOrder(Document):
 		self.validate_lifecycle()
 
 	def on_update(self):
+		self.record_what_changed()
 		self.record_the_promotion()
+
+	def record_what_changed(self):
+		"""The changes that move no line and no total, on the bill's story (`D-453`).
+
+		Who the customer is decides whose points the bill earns, and it was changed
+		without a trace; so were the notes, the name called out, the coupon and the
+		first table. **Written here, where every path saves**, not at each of them.
+		"""
+		before = self._doc_before_save
+		if not before:
+			return
+
+		from restaurant_pos.utils import activity
+
+		def changed(field):
+			return (before.get(field) or None) != (self.get(field) or None)
+
+		if changed("customer"):
+			self.record_the_customer(before.customer)
+		elif changed("delivery_address"):
+			activity.log(self, "address_changed", subject=self.delivery_address)
+		if changed("coupon"):
+			activity.log(
+				self,
+				"coupon_applied" if self.coupon else "coupon_removed",
+				subject=frappe.db.get_value("POS Coupon", self.coupon or before.coupon, "coupon_code"),
+			)
+		if changed("call_name"):
+			activity.log(self, "call_name_changed", subject=self.call_name)
+		if changed("notes"):
+			activity.log(self, "note_changed", subject=self.notes)
+		# Moving to another one is audited, and reaches the story from there.
+		if self.table and not before.table:
+			activity.log(self, "table_changed", subject=self.table)
+
+		noted = {row.name: row.notes or None for row in before.items}
+		for row in self.items:
+			if row.name in noted and (row.notes or None) != noted[row.name]:
+				activity.log(
+					self,
+					"note_changed",
+					subject=f"{row.item_name}: {row.notes or '-'}",
+					details={"item": row.item, "from": noted[row.name], "to": row.notes},
+				)
+
+	def record_the_customer(self, before: str | None = None):
+		from restaurant_pos.utils import activity
+
+		name = frappe.db.get_value("Customer", self.customer or before, "customer_name")
+		activity.log(
+			self,
+			"customer_set" if self.customer else "customer_removed",
+			subject=name,
+			details={"from": before, "to": self.customer},
+		)
 
 	def record_the_promotion(self):
 		"""Put the offer on the bill's story (`FR-12.7`, `D-172`).

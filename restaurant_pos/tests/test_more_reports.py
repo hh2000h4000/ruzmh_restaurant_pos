@@ -28,7 +28,7 @@ from restaurant_pos.tests.test_auth import _employee_for
 from restaurant_pos.tests.test_gift_card import _a_customer
 from restaurant_pos.tests.test_payment import CASH, PaymentTestBase
 from restaurant_pos.tests.test_permissions import _make_user
-from restaurant_pos.utils import returns
+from restaurant_pos.utils import reporting, returns
 from restaurant_pos.utils.sale_doc import SALE
 
 PERIOD = {"from_date": today(), "to_date": today()}
@@ -137,6 +137,40 @@ class TestTheRestOfTheList(PaymentTestBase):
 		row = _row(promotion_sales, "promotion", offer.name)
 		self.assertEqual(row["bills"], 1)
 		self.assertAlmostEqual(row["given"], 5, places=2)
+
+	def test_a_bill_paid_in_the_day_s_last_second_is_on_that_day(self):
+		"""`D-452` — the period ended at 23:59:59 sharp, and the next began at midnight."""
+		order = self._sold()
+		closed = get_datetime(f"{today()} 23:59:59.500000")
+		frappe.db.set_value("Restaurant Order", order.name, "closed_at", closed)
+
+		window = reporting.window(frappe._dict(PERIOD))
+		listed = reporting.settled_orders(frappe._dict(), *window, ["name"])
+
+		self.assertIn(order.name, [row.name for row in listed])
+
+	def test_an_evening_past_midnight_keeps_the_hours_after_it(self):
+		"""`D-452` — in at ten, out at one: two hours on the first day, one on the second."""
+		employee = _employee_for(_make_user("rpos_hours_night@example.com", "POS Cashier"))
+		if not employee:
+			self.skipTest("this site cannot make an Employee")
+		midnight = get_datetime(f"{today()} 00:00:00")
+		yesterday = str(add_to_date(midnight, days=-1).date())
+		for log_type, at in (
+			("IN", add_to_date(midnight, hours=-2)),
+			("OUT", add_to_date(midnight, hours=1)),
+		):
+			frappe.get_doc(
+				{"doctype": "Employee Checkin", "employee": employee, "log_type": log_type, "time": at}
+			).insert(ignore_permissions=True)
+
+		for from_date, to_date, hours in (
+			(yesterday, yesterday, 2),
+			(today(), today(), 1),
+			(yesterday, today(), 3),
+		):
+			row = _row(hours_worked, "employee", employee, from_date=from_date, to_date=to_date)
+			self.assertAlmostEqual(row["hours"], hours, places=2)
 
 	def test_hours_come_from_the_punches(self):
 		user = _make_user("rpos_hours_report@example.com", "POS Cashier")

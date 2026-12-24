@@ -233,6 +233,20 @@ class AFixedPriceCombo(ComboTestBase):
 		self.assertEqual(back[JUICE], 1)
 		self.assertEqual(back["RPOS-TEST-PATTY"], 0.15)
 
+	def test_a_meal_thrown_away_is_thrown_away_whole(self):
+		"""`D-452` — asked once, on its first line: the burger was waste and the juice went back on the shelf."""
+		order = self._paid(JUICE)
+		row = returns.returnable(order)["items"][0]["row"]
+		result = returns.create_return(
+			order, items=[{"row": row, "qty": 1, "wasted": 1}], reason_code="goods_returned"
+		)
+		lines = frappe.get_all(
+			SALE_ITEM, filters={"parent": result["credit_note"]}, fields=["item_code", "rpos_wasted"]
+		)
+
+		self.assertGreater(len(lines), 1)
+		self.assertEqual({line.rpos_wasted for line in lines}, {1}, lines)
+
 	def test_the_till_is_sent_the_choices_as_a_popup(self):
 		items, _groups = session._catalog(frappe.get_doc("POS Profile", self.profile), [])
 		meal = next(item for item in items if item.item_code == MEAL)

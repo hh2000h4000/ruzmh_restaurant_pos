@@ -100,6 +100,8 @@ def timeline(order_name: str) -> list[dict]:
 	# get a character.
 	for row in rows:
 		row.details = frappe.parse_json(row.details) if row.details else {}
+		# Who allowed it, where a manager's PIN did (`D-453`).
+		row.approved_by = row.audit_log and frappe.db.get_value("POS Audit Log", row.audit_log, "approved_by")
 
 	return rows
 

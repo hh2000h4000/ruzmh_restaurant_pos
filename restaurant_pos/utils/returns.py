@@ -397,23 +397,21 @@ def _mark_wasted(credit, choices: dict[str, bool]) -> None:
 	a guest who cancels before the kitchen starts has wasted nothing, and most
 	returns are that or a sealed drink.
 
-	**An add-on goes where its dish goes.** It comes back with the dish, never
-	on its own (`D-284`), and the extra cheese on a burger that was binned was
-	binned with it.
+	**Everything sold as one thing goes where it goes**: a dish's add-ons, and a
+	meal's items (`D-452`). The cashier is asked once, on the first line of it,
+	and never sees the rest (`D-284`). A meal thrown away marked its burger only,
+	and the books put its juice back on the shelf.
 	"""
 	of_dish: dict[str, int] = {}
 	for row in credit.items:
-		if cint(row.get("rpos_is_addon")):
-			continue
 		chosen = choices.get(row.get(RETURNED_LINE))
 		row.set(WASTED, cint(chosen))
-		if row.get("rpos_order_item"):
-			of_dish[row.rpos_order_item] = row.get(WASTED)
+		if chosen is not None and row.get("rpos_order_item"):
+			of_dish[row.rpos_order_item] = cint(chosen)
 
 	for row in credit.items:
-		if cint(row.get("rpos_is_addon")):
-			dish = of_dish.get(row.get("rpos_order_item"))
-			row.set(WASTED, cint(dish))
+		if row.get("rpos_order_item") in of_dish:
+			row.set(WASTED, of_dish[row.rpos_order_item])
 
 
 def _compose(invoice: str, wanted: dict[str, float], wasted: dict[str, bool] | None = None):
@@ -449,6 +447,9 @@ def _compose(invoice: str, wanted: dict[str, float], wasted: dict[str, bool] | N
 	credit.set("items", kept)
 	_mark_wasted(credit, wasted or {})
 	_share_the_discount(credit, invoice, wanted)
+	# Before ERPNext fills it, as the sale does: it reads the guest's address, and
+	# a cashier who did not write that guest down was refused the return (`D-452`).
+	credit.flags.ignore_permissions = True
 	credit.set_missing_values()
 	credit.calculate_taxes_and_totals()
 	return credit

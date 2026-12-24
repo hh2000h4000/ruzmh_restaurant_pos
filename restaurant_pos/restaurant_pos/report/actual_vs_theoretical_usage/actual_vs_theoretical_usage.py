@@ -51,7 +51,21 @@ def execute(filters=None):
 			"Count the stock and choose that count as the closing one."
 		)
 	)
-	return _columns(), rows, message
+	return _columns(), ([*rows, _total(rows)] if rows else rows), message
+
+
+def _total(rows: list[dict]) -> dict:
+	"""Money only (`D-451`): kilos do not add to pieces, nor unit costs to each other."""
+	total = {
+		field: flt(sum(row[field] for row in rows), 2)
+		for field in ("theoretical_value", "actual_value", "variance_value")
+	}
+	theoretical = total["theoretical_value"]
+	return total | {
+		# Quoted, which is how Frappe is told that a link column holds plain words.
+		"item_code": f"'{_('Period Total')}'",
+		"variance_pct": flt(total["variance_value"] / theoretical * 100, 2) if theoretical else 0.0,
+	}
 
 
 def _moment(count: str):
@@ -241,7 +255,6 @@ def _columns() -> list[dict]:
 		qty("closing", _("Closing Count", context="RPOS report")),
 		qty("actual", _("Actual Usage", context="RPOS report")),
 		qty("variance", _("Variance", context="RPOS report")),
-		# Float, not Percent: Frappe's total row averages a percent column.
 		qty("variance_pct", _("Variance % of Theoretical", context="RPOS report"), 150),
 		{
 			"fieldname": "rate",

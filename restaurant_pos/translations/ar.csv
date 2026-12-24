@@ -1798,3 +1798,7 @@ Difference by Method,الفرق حسب طريقة الدفع
 "{0} is a gift card's entry. Cancel the card itself, from gift card {1}.",{0} قيد بطاقة هدايا. ألغِ البطاقة نفسها من بطاقة الهدايا {1}.
 "{0} is cash moved in a drawer ({1}), so it is not cancelled. Correct it with a new entry on the same date.",{0} حركة نقد في الدرج ({1})، فما يُلغى. صحّحه بقيد جديد بنفس التاريخ.
 Written by the till,كتبه الكاشير
+"{0} bills sold before this count reach the stock ledger after it, so what they used would be taken twice: {1}. Close the day, or choose «Post a branch now» in the POS Posting Batch list, then set the count's time to now and submit.","فيه {0} فاتورة انباعت قبل هذا الجرد وما نزلت من المخزون إلا بعده، فاللي استهلكته بينخصم مرتين: {1}. أقفل اليوم، أو اضغط «رحّل فرع الآن» في قائمة دفعة ترحيل نقاط البيع، وبعدها خلّ وقت الجرد الحين واعتمده."
+Sales not posted yet,فيه مبيعات ما ترحّلت
+A bill's history cannot be modified.,سجل الفاتورة ما ينعدّل.
+A bill's history cannot be deleted.,سجل الفاتورة ما ينحذف.

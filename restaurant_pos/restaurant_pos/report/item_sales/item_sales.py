@@ -62,9 +62,25 @@ def execute(filters=None):
 
 	return (
 		_columns(by_group=by_group, costed=costed, meals=meals),
-		rows,
+		[*rows, _total(rows, "item_group" if by_group else "item_code", costed=costed)] if rows else rows,
 		(_message(rows) if costed else None),
 	)
+
+
+def _total(rows: list[dict], heading: str, *, costed: bool) -> dict:
+	"""The last line, its ratios worked out from the totals (`D-332`, `D-451`).
+
+	Here rather than in Frappe's total row, which adds percentages up. The screen
+	was put right in the browser, and the Excel file still read 2242% margin.
+	"""
+	figures = ("qty", "returned_qty", "net_qty", "combo_qty", "amount", *(("cost",) if costed else ()))
+	# Quoted, which is how Frappe is told that a link column holds plain words.
+	total = {heading: f"'{_('Period Total')}'", "share": 100.0} | {
+		figure: flt(sum(row[figure] for row in rows), 2) for figure in figures
+	}
+	if costed:
+		_cost_columns(total)
+	return total
 
 
 # --------------------------------------------------------------------------- #
@@ -418,8 +434,6 @@ def _columns(*, by_group: bool, costed: bool, meals: bool = False) -> list[dict]
 		},
 		{"fieldname": "cost_ratio", "label": _("Food Cost %"), "fieldtype": "Float", "width": 110},
 		{"fieldname": "profit", "label": _("Profit"), "fieldtype": "Currency", "width": 130},
-		# **Float, not Percent**, for the same reason the share is: Frappe's total
-		# row averages a percent column, and an average of margins is not a margin.
 		{"fieldname": "margin", "label": _("Margin %"), "fieldtype": "Float", "width": 100},
 	]
 	share = {"fieldname": "share", "label": _("Share of Sales %"), "fieldtype": "Float", "width": 130}

@@ -27,7 +27,11 @@ SETTLED = "closed"
 
 
 def window(filters) -> tuple[str, str]:
-	"""The reported period as two datetimes, so a whole last day is included."""
+	"""The reported period as two datetimes, so a whole last day is included.
+
+	To its last microsecond: a bill paid within the day's last second was on no
+	report at all, neither that day's nor the next (`D-452`).
+	"""
 	if not filters.from_date or not filters.to_date:
 		frappe.throw(_("Choose the days to report on."))
 
@@ -35,7 +39,7 @@ def window(filters) -> tuple[str, str]:
 	if from_date > to_date:
 		frappe.throw(_("From Date cannot be after To Date."))
 
-	return f"{from_date} 00:00:00", f"{to_date} 23:59:59"
+	return f"{from_date} 00:00:00", f"{to_date} 23:59:59.999999"
 
 
 def scope(filters) -> dict:

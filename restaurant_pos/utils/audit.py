@@ -15,7 +15,7 @@ Refs: 08_Security.md §5, FR-12.7, BR-013
 
 import frappe
 from frappe import _
-from frappe.utils import now_datetime
+from frappe.utils import flt, now_datetime
 
 # Keys whose values must never reach the audit log, matched case-insensitively
 # as substrings. A PIN or token in `details` would defeat the whole point of
@@ -71,13 +71,40 @@ def log_audit(
 		activity.log(
 			restaurant_order,
 			_ORDER_STORY[action_type],
-			subject=reason,
+			subject=_subject(action_type, reason, details or {}),
 			details=redact(details) if details else None,
 			audit_log=entry.name,
 			user=cashier or frappe.session.user,
 		)
 
 	return entry.name
+
+
+def _subject(action_type: str, reason: str | None, details: dict) -> str | None:
+	"""What the bill's story says of it: the dish, the amount, from where to where (`D-453`).
+
+	It said the reason alone. A void read «voided: wrong dish» without the dish, and
+	a discount, a table change and a type change read as nothing at all.
+	"""
+
+	def title(order_type):
+		return frappe.db.get_value("Restaurant Order Type", order_type, "title_ar") or order_type
+
+	what = None
+	if action_type == "void_item":
+		what = f"{flt(details.get('qty')):g} x {details.get('item_name')}"
+	elif action_type == "price_change":
+		name = frappe.db.get_value("Item", details.get("item"), "item_name")
+		what = f"{name}: {flt(details.get('listed_rate')):.2f} → {flt(details.get('charged_rate')):.2f}"
+	elif action_type == "discount_applied":
+		what = f"{flt(details.get('discount_amount')):.2f}"
+	elif action_type == "return_created":
+		what = f"{abs(flt(details.get('refund_amount'))):.2f}"
+	elif action_type == "table_changed":
+		what = f"{details.get('from')} → {details.get('to')}"
+	elif action_type == "order_type_changed":
+		what = " → ".join(title(details[side].get("order_type")) for side in ("from", "to"))
+	return " · ".join(part for part in (what, reason) if part) or None
 
 
 def log_refusal(action_type: str, **kwargs) -> str:
@@ -114,7 +141,7 @@ _ORDER_STORY = {
 	"cancel_order": "cancelled",
 	"discount_applied": "discount_applied",
 	"discount_override": "discount_applied",
-	"price_change": "item_qty_changed",
+	"price_change": "price_changed",
 	"payment_method_override": "paid",
 	"return_created": "returned",
 	"order_reopened": "opened",

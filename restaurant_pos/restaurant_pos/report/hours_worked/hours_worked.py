@@ -17,6 +17,8 @@ through the employee's user.
 Refs: FR-8.4, FR-11.2, D-247, D-274
 """
 
+from datetime import timedelta
+
 import frappe
 from frappe import _
 from frappe.utils import flt, get_datetime, now_datetime
@@ -46,10 +48,12 @@ def execute(filters=None):
 		order_by="employee asc, time asc",
 		limit_page_length=0,
 	)
-	until = min(get_datetime(to_date), now_datetime())
+	# The period's last moment is a microsecond short of midnight; a shift that runs
+	# past it is counted to midnight, not to the minute before (`D-452`).
+	until = min(get_datetime(to_date) + timedelta(microseconds=1), now_datetime())
 	by_employee = {row.name: row for row in employees}
 	worked = {
-		name: attendance._worked(by_employee[name], rows, until=until)["minutes"]
+		name: attendance._worked(by_employee[name], _from_the_start(rows, from_date), until=until)["minutes"]
 		for name, rows in attendance._by_employee(punches).items()
 	}
 
@@ -90,6 +94,27 @@ def execute(filters=None):
 		"per_hour": flt(total_sales / total_hours, 2) if total_hours else 0.0,
 	}
 	return _columns(), ([*rows, total] if rows else rows)
+
+
+def _from_the_start(punches: list, from_date: str) -> list:
+	"""A shift that began before the period counts from the period's first minute (`D-452`).
+
+	Its «out» stood alone here and was skipped, so an evening that ran past
+	midnight lost the hours after it: in neither day's report.
+	"""
+	first = punches[0]
+	if first.log_type != attendance.OUT:
+		return punches
+	before = frappe.get_all(
+		attendance.CHECKIN,
+		filters={"employee": first.employee, "time": ("<", from_date)},
+		fields=["log_type"],
+		order_by="time desc",
+		limit=1,
+	)
+	if not before or before[0].log_type != attendance.IN:
+		return punches
+	return [frappe._dict(log_type=attendance.IN, time=get_datetime(from_date)), *punches]
 
 
 def _columns() -> list[dict]:

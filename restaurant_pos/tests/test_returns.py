@@ -16,6 +16,7 @@ import frappe
 from frappe.utils import add_to_date, flt, get_datetime
 
 from restaurant_pos.api import returns as api_returns
+from restaurant_pos.tests.test_gift_card import _a_customer
 from restaurant_pos.tests.test_order import ITEM, OrderTestBase
 from restaurant_pos.tests.test_payment import CASH, _ensure_fiscal_year
 from restaurant_pos.utils import order as orders
@@ -551,6 +552,29 @@ class TestARealCashierCanRefund(ReturnTestBase):
 		quoted = service.preview(self.order, items=[{"row": self.row, "qty": 1}])
 
 		self.assertGreater(quoted["refund_amount"], 0)
+
+	def test_a_guest_somebody_else_wrote_down_can_be_refunded(self):
+		"""`D-452` — ERPNext read the guest's address as the cashier, who may read only their own."""
+		frappe.set_user("Administrator")
+		guest = _a_customer()
+		frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": guest,
+				"address_type": "Billing",
+				"address_line1": "Test Street",
+				"city": "Riyadh",
+				"country": "Saudi Arabia",
+				"is_primary_address": 1,
+				"links": [{"link_doctype": "Customer", "link_name": guest}],
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.set_value(SALE, self.order.sales_invoice, "customer", guest)
+		frappe.set_user(self.senior)
+
+		items = [{"row": self.row, "qty": 1}]
+		self.assertGreater(service.preview(self.order, items=items)["refund_amount"], 0)
+		self.assertTrue(service.create_return(self.order, items=items, reason_code=REASON)["credit_note"])
 
 	def test_a_cashier_can_actually_refund(self):
 		result = service.create_return(self.order, items=[{"row": self.row, "qty": 1}], reason_code=REASON)

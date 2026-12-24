@@ -199,6 +199,8 @@ def create_order(
 		subject=config.title_ar or config.title,
 		details={"order_type": order_type, "table": order.table, "daily_number": order.daily_number},
 	)
+	if order.customer:
+		order.record_the_customer()
 
 	return order
 

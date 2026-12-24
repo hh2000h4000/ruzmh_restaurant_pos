@@ -85,6 +85,21 @@ class CouponTestBase(PaymentTestBase):
 		return order
 
 
+class TheCodeIsOnTheBillsStory(CouponTestBase):
+	def test_entered_and_taken_off(self):
+		"""`D-453` — the offer it unlocked was written; the code and who typed it were not."""
+		from restaurant_pos.utils import activity
+
+		self._coupon()
+		order = self._bill()
+		coupons.attach(order, "RPOSTEST1")
+		order.reload()
+		coupons.detach(order)
+		said = [row.action for row in activity.timeline(order.name)]
+		self.assertIn("coupon_applied", said)
+		self.assertIn("coupon_removed", said)
+
+
 class TheOfferIsOffWithoutACode(CouponTestBase):
 	def test_a_bill_with_no_coupon_gets_nothing(self):
 		self._coupon()

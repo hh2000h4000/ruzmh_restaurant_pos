@@ -16,12 +16,12 @@ Refs: D-281, D-287
 import datetime
 
 import frappe
-from frappe.utils import add_to_date, get_datetime, now_datetime
+from frappe.utils import add_to_date, flt, get_datetime, now_datetime
 
 from restaurant_pos.restaurant_pos.report.actual_vs_theoretical_usage import (
 	actual_vs_theoretical_usage as report,
 )
-from restaurant_pos.tests.test_order import TEST_PRICE_LIST
+from restaurant_pos.tests.test_order import BRANCH, TEST_PRICE_LIST
 from restaurant_pos.tests.test_payment import PaymentTestBase
 from restaurant_pos.utils import order as orders
 from restaurant_pos.utils import posting
@@ -137,6 +137,59 @@ class ActualAgainstTheoretical(PaymentTestBase):
 		)
 		self.assertEqual(row["variance_pct"], 50)
 		self.assertAlmostEqual(row["variance_value"], COST, places=2)
+
+	def test_the_last_line_adds_money_and_nothing_else(self):
+		"""`D-451` — it added kilos to pieces and one unit cost to the next."""
+		opening = self._opening(100)
+		sold_at = self._sell(2)
+		closing = self._count(96, add_to_date(sold_at, seconds=1))
+
+		_columns, (*rows, total), *_rest = report.execute(
+			frappe._dict(warehouse=self.warehouse, opening_count=opening, closing_count=closing)
+		)
+
+		self.assertEqual(total["variance_value"], flt(sum(row["variance_value"] for row in rows), 2))
+		self.assertNotIn("rate", total)
+		self.assertNotIn("closing", total)
+		self.assertFalse(frappe.db.get_value("Report", "Actual vs Theoretical Usage", "add_total_row"))
+
+	def _unposted_sale(self) -> datetime.datetime:
+		order = self._order()
+		orders.add_item(order, item=self.item, qty=2)
+		order.reload()
+		self._pay(order)
+		order.reload()
+		sold = frappe.db.get_value("POS Invoice", order.sales_invoice, ["posting_date", "posting_time"])
+		return get_datetime(f"{sold[0]} {sold[1]}")
+
+	def test_a_count_over_sales_not_posted_yet_is_refused(self):
+		"""`D-452` — counted at night and posted after: the evening's sales were taken twice."""
+		self._opening(100)
+		sold_at = self._unposted_sale()
+
+		with self.assertRaisesRegex(frappe.ValidationError, self.item):
+			self._count(98, add_to_date(sold_at, seconds=1))
+
+		# A count of what the shelf held before that sale is nobody's business.
+		self._count(99, add_to_date(sold_at, minutes=-5))
+
+	def test_a_count_dated_before_the_posting_of_an_earlier_sale_is_refused(self):
+		"""Entered afterwards, with the hour it was really counted at."""
+		self._opening(100)
+		sold_at = self._unposted_sale()
+		posting.post_branch(BRANCH)
+		issue = frappe.db.get_value(
+			"Stock Ledger Entry",
+			{"item_code": self.item, "voucher_type": "Stock Entry", "actual_qty": -2},
+			"voucher_no",
+		)
+		at = add_to_date(sold_at, minutes=10)
+		frappe.db.set_value("Stock Entry", issue, "posting_date", at.date())
+		frappe.db.set_value("Stock Entry", issue, "posting_time", at.strftime("%H:%M:%S"))
+
+		with self.assertRaisesRegex(frappe.ValidationError, self.item):
+			self._count(97, add_to_date(sold_at, minutes=5))
+		self._count(97, add_to_date(sold_at, minutes=15))
 
 	def test_without_a_closing_count_the_books_close_and_nothing_is_unexplained(self):
 		opening = self._opening(100)

@@ -11,14 +11,16 @@ Refs: FR-7.5, D-092
 """
 
 import base64
+import io
 from unittest.mock import patch
 
 import frappe
 from frappe.utils import get_datetime
+from PIL import Image
 
 from restaurant_pos.setup.test_fixtures import PROFILE
 from restaurant_pos.tests.integration import RPOSTestCase
-from restaurant_pos.utils import zatca
+from restaurant_pos.utils import zatca, zatca_setup
 
 
 def _walk(payload: str) -> dict:
@@ -215,20 +217,16 @@ class TestTheStampedQrIsReadOffTheDocument(RPOSTestCase):
 	invoice = frappe._dict(name="ACC-SINV-TEST-0002")
 
 	def test_an_invoice_the_app_never_processed_has_no_stamped_qr(self):
-		with (
-			patch.object(frappe.db, "get_value", return_value=None),
-			patch.object(frappe, "get_doc") as get_doc,
-		):
+		with patch.object(frappe.db, "get_value", return_value=None):
 			self.assertIsNone(zatca._stamped_qr(self.invoice))
-		get_doc.assert_not_called()
 
-	def test_the_qr_comes_from_the_document_s_own_property(self):
-		record = frappe._dict(qr_image_src="data:image/png;base64,STAMPED")
-		with (
-			patch.object(frappe.db, "get_value", return_value="SIAF-0001"),
-			patch.object(frappe, "get_doc", return_value=record),
-		):
-			self.assertEqual(zatca._stamped_qr(self.invoice), "data:image/png;base64,STAMPED")
+	def test_the_stamped_code_fits_the_narrowest_roll(self):
+		"""58mm paper is 384 dots, and a code cut at its edge is not read (`D-446`)."""
+		with patch.object(frappe.db, "get_value", return_value="A" * 700):
+			drawn = zatca._stamped_qr(self.invoice)
+
+		image = Image.open(io.BytesIO(base64.b64decode(drawn.split(",")[1])))
+		self.assertLessEqual(image.width, 384)
 
 	def test_a_failure_is_logged_with_its_traceback(self):
 		def broken():
@@ -238,3 +236,55 @@ class TestTheStampedQrIsReadOffTheDocument(RPOSTestCase):
 			self.assertIsNone(zatca._tried("phase two", broken))
 
 		logged.assert_called_once_with(title="ZATCA integration failed at phase two")
+
+
+class TestALinkedCompanyNeverPrintsTheOldCode(RPOSTestCase):
+	"""`D-446` — once linked, an invoice carries ZATCA's stamp or no code at all."""
+
+	invoice = frappe._dict(name="INV-1", company="Any", creation="2026-12-24 10:00:00")
+
+	def _is_unsigned(self, *, linked=True, stamp=None, record=False, signed_before=False) -> bool:
+		def exists(doctype, filters):
+			return record if "sales_invoice" in filters else signed_before
+
+		with (
+			patch.object(zatca, "is_linked", return_value=linked),
+			patch.object(zatca, "_stamped_qr", return_value=stamp),
+			patch.object(frappe.db, "exists", side_effect=exists),
+		):
+			return zatca.is_unsigned(self.invoice)
+
+	def test_a_stamped_invoice_and_an_unlinked_company_are_fine(self):
+		self.assertFalse(self._is_unsigned(stamp="STAMP"))
+		self.assertFalse(self._is_unsigned(linked=False, signed_before=True))
+
+	def test_an_invoice_from_before_the_link_keeps_its_phase_one_code(self):
+		self.assertFalse(self._is_unsigned())
+
+	def test_one_that_should_have_been_stamped_is_said_to_be_unsigned(self):
+		self.assertTrue(self._is_unsigned(record=True))
+		self.assertTrue(self._is_unsigned(signed_before=True))
+
+	def test_and_it_prints_no_code(self):
+		with (
+			patch.object(zatca, "is_unsigned", return_value=True),
+			patch.object(zatca, "integration_qr", return_value="PHASE ONE"),
+		):
+			self.assertIsNone(zatca.invoice_qr(self.invoice))
+
+
+class TestTheCodesAPaymentMethodGets(RPOSTestCase):
+	def test_each_kind_has_its_own(self):
+		for method, code in (
+			({"type": "Cash"}, "10"),
+			({"type": "Bank"}, "48"),
+			({"type": "General"}, "1"),
+			({"type": "General", "rpos_is_credit": 1}, "30"),
+			({"type": "Bank", "rpos_is_gift_card": 1}, "1"),
+		):
+			self.assertEqual(zatca_setup.means_code(frappe._dict(method)), code, method)
+
+	def test_a_site_without_the_app_is_untouched(self):
+		with patch.object(frappe.db, "set_value") as written:
+			zatca_setup.fill(frappe.db.get_value("POS Profile", PROFILE, "company"))
+		written.assert_not_called()

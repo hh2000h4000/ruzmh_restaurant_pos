@@ -74,6 +74,8 @@ extend_doctype_class = {
 
 doc_events = {
 	# D-442 — submitted when ZATCA has answered: a refusal rings in the office.
+	# D-446 — and linking a company fills in what ZATCA's app asks of its tills.
+	"ZATCA Business Settings": {"on_update": "restaurant_pos.utils.zatca_setup.on_link"},
 	"Sales Invoice Additional Fields": {"on_submit": "restaurant_pos.utils.zatca_watch.on_answer"},
 	# D-357 — cancelling a drawer difference's entry hands the difference back.
 	"Journal Entry": {"before_cancel": "restaurant_pos.utils.drawer_difference.release"},
@@ -129,7 +131,10 @@ doc_events = {
 			# D-402 — and, joined by cable, one on its own computer's agent.
 			"restaurant_pos.utils.terminal_printing.check_receipt_printer",
 		],
-		"on_update": "restaurant_pos.utils.invoice_number.make_counter",
+		"on_update": [
+			"restaurant_pos.utils.invoice_number.make_counter",
+			"restaurant_pos.utils.zatca_setup.on_till",
+		],
 	},
 	SALE: {
 		"before_cancel": "restaurant_pos.utils.payment.block_invoice_cancel",

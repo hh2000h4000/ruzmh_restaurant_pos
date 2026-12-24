@@ -914,6 +914,7 @@ def receipt_context(invoice, order=None) -> dict:
 	from restaurant_pos.utils import zatca
 
 	company = frappe.get_cached_doc("Company", invoice.company)
+	qr = zatca.invoice_qr(invoice)
 
 	return {
 		"doc": invoice,
@@ -925,8 +926,10 @@ def receipt_context(invoice, order=None) -> dict:
 		# Read from the invoice rather than from a setting, so the notice on the
 		# paper can never disagree with the arithmetic above it (`D-091`).
 		"tax_inclusive": any(tax.included_in_print_rate for tax in invoice.taxes),
-		# FR-7.5 — ZATCA Phase 1. Local arithmetic, no integration (`D-092`).
-		"zatca_qr": zatca.invoice_qr(invoice),
+		# FR-7.5 — ZATCA's stamped code when the company is linked, ours when not
+		# (`D-092`, `D-154`). A linked one without its stamp says so on the paper.
+		"zatca_qr": qr,
+		"zatca_unsigned": not qr and zatca.is_unsigned(invoice),
 		"loyalty": _receipt_loyalty(invoice, order),
 	}
 

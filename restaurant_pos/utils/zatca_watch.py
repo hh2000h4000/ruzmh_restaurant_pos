@@ -21,9 +21,8 @@ from frappe.utils import add_to_date, flt, get_datetime, now_datetime, today
 
 from restaurant_pos.utils import bell
 from restaurant_pos.utils.permissions import server_rights
-from restaurant_pos.utils.zatca import INTEGRATION
+from restaurant_pos.utils.zatca import INTEGRATION, RECORD
 
-RECORD = "Sales Invoice Additional Fields"
 REPORT = "Invoices ZATCA Refused"
 REJECTED = "Rejected"
 WAITING = ("Ready For Batch", "Resend", "Corrected")

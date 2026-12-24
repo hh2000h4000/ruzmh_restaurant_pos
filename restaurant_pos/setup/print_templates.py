@@ -332,10 +332,16 @@ CUSTOMER_RECEIPT = """
 	{{% endif %}}
 	{{% if zatca_qr %}}
 	<hr>
-	{{# ZATCA Phase 1. Drawn at whole dots per module by `utils/barcodes`, so it must
+	{{# ZATCA's code. Drawn at whole dots per module by `utils/barcodes`, so it must
 	    not be resized here — a scaled QR prints with grey edges on thermal paper
 	    and scanners misread it. #}}
 	<div class="c"><img src="{{{{ zatca_qr }}}}" alt=""></div>
+	{{% elif zatca_unsigned %}}
+	<hr>
+	{{# D-446 — a linked company's bill without ZATCA's stamp. Said, not covered
+	    with a code that is no longer the right one. #}}
+	<div class="c b">رمز الفاتورة الإلكترونية غير جاهز</div>
+	<div class="c b">E-INVOICE CODE NOT READY</div>
 	{{% endif %}}
 	<hr>
 	{{# One line each. "THANK YOU · شكراً لزيارتكم" printed as overlapping

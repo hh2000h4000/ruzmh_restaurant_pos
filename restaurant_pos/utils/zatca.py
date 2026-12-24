@@ -100,6 +100,14 @@ def _iso_utc(moment: datetime) -> str:
 #: The ZATCA integration, when the restaurant has one installed.
 INTEGRATION = "ksa_compliance"
 
+#: Its record of one signed invoice.
+RECORD = "Sales Invoice Additional Fields"
+
+#: Dots per module for the stamped code. It holds a signature and a key — 97
+#: modules across with its margin, against phase one's 40 — so at four dots it is
+#: 388 wide and runs off a 58mm roll's 384. Three is 291: 36 mm, and still whole dots.
+STAMPED_SCALE = 3
+
 
 def invoice_qr(invoice) -> str | None:
 	"""The QR for one Sales Invoice, ready to drop into an `<img src>`.
@@ -115,10 +123,16 @@ def invoice_qr(invoice) -> str | None:
 	that has not installed one, and for a phase-1 setting that is switched off —
 	a simplified tax invoice needs its code either way.
 
+	**Never ours on an invoice phase two should have stamped** (`D-446`). It scans,
+	it looks right, and it is not the code the law asks of that invoice.
+
 	Returns None when the company has no VAT number: a QR missing tag 2 is not
 	a lenient QR, it is an invalid one, and printing it would look like
 	compliance while being the opposite.
 	"""
+	if is_unsigned(invoice):
+		return None
+
 	delegated = integration_qr(invoice)
 	if delegated:
 		return delegated
@@ -138,6 +152,35 @@ def invoice_qr(invoice) -> str | None:
 	)
 
 	return qr_data_uri(payload)
+
+
+def is_linked(company: str) -> bool:
+	"""Is this company linked to phase two? False on a site without the app."""
+	return INTEGRATION in frappe.get_installed_apps() and bool(
+		_tried(
+			"phase two settings",
+			lambda: frappe.db.exists(
+				"ZATCA Business Settings",
+				{"company": company, "status": "Active", "enable_zatca_integration": 1},
+			),
+		)
+	)
+
+
+def is_unsigned(invoice) -> bool:
+	"""Should this invoice carry ZATCA's stamp, and does it not?
+
+	**An invoice from before the link never had one**, and its phase-one code is
+	the right code for it. The link's own date does not say when signing began —
+	the settings may sit unused for weeks — so the first signed invoice does.
+	"""
+	if not is_linked(invoice.company) or _tried("phase two", lambda: _stamped_qr(invoice)):
+		return False
+	if frappe.db.exists(RECORD, {"sales_invoice": invoice.name}):
+		return True
+	return bool(
+		invoice.get("creation") and frappe.db.exists(RECORD, {"creation": ("<", invoice.get("creation"))})
+	)
 
 
 def integration_qr(invoice) -> str | None:
@@ -188,21 +231,15 @@ def _tried(what: str, work):
 def _stamped_qr(invoice) -> str | None:
 	"""The cleared invoice's own QR, stamped by ZATCA (phase two).
 
-	**Read off the document, not the table** (`D-271`). `qr_image_src` is a
-	Python property that draws `qr_code` as a PNG when asked; it has no column,
-	and selecting it failed on every print of every invoice on a site with the
-	app installed. An invoice the app has not processed has no record at all,
-	and that is simply no stamped QR — not a failure.
+	**Its text, drawn by us** (`D-446`). Their own drawing of it is 500 dots
+	across, and a code cut off by the edge of the paper cannot be read. An
+	invoice the app has not processed has no record at all, and that is simply
+	no stamped QR — not a failure.
 	"""
-	name = frappe.db.get_value(
-		"Sales Invoice Additional Fields",
-		{"sales_invoice": invoice.name},
-		"name",
-		order_by="creation desc",
+	stamped = frappe.db.get_value(
+		RECORD, {"sales_invoice": invoice.name}, "qr_code", order_by="creation desc"
 	)
-	if not name:
-		return None
-	return frappe.get_doc("Sales Invoice Additional Fields", name).qr_image_src
+	return qr_data_uri(stamped, scale=STAMPED_SCALE) if stamped else None
 
 
 def _phase_one_qr(invoice) -> str | None:

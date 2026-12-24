@@ -169,6 +169,8 @@ scheduler_events = {
 		# D-206 — a row per write, online or not. Kept thirty days: well past any
 		# replay that can still land (`idempotency.KEEP_DAYS` says why).
 		"restaurant_pos.utils.idempotency.prune",
+		# D-447 — ZATCA's signing tool started in half the time.
+		"restaurant_pos.utils.zatca_java.build_archives",
 	],
 	"hourly": [
 		# D-317 — a posting that failed is run again; fixed in the office, it

@@ -30,12 +30,18 @@ from ksa_compliance.ksa_compliance.doctype.sales_invoice_additional_fields.sales
 	Einvoice,
 )
 
+from restaurant_pos.utils import zatca_java
+
 _their_discount = Einvoice.compute_invoice_discount_amount
 _their_lines = Einvoice.append_to_item_lines
 
 
 class RPOSZatcaFields:
 	"""Marks a `Sales Invoice Additional Fields` of a site that has this app."""
+
+	def _prepare_for_zatca(self, settings, invoice_type):
+		zatca_java.hurry(settings)
+		return super()._prepare_for_zatca(settings, invoice_type)
 
 
 def _is_ours(einvoice) -> bool:

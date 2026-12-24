@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const command = vi.fn();
-vi.mock("@/api/client", () => ({ command, resetCsrfToken: vi.fn() }));
+vi.mock("@/api/client", () => ({ command, moneySender: vi.fn(), resetCsrfToken: vi.fn() }));
 
 const { signIn } = await import("./auth");
 const { validateDiscountOverride, validateManagerOverride } = await import("./payment");

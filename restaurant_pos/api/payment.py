@@ -100,6 +100,29 @@ def promotion_offers(order_name: str) -> dict:
 	}
 
 
+def _reduced(order_name, discount_type, discount_value, promotion, loyalty_points):
+	"""The order priced with what the cashier has chosen and not yet confirmed.
+
+	In memory only. One road for the preview and the split, so the shares are of
+	the figure on the screen.
+	"""
+	order = frappe.get_doc("Restaurant Order", order_name)
+	validate_branch_access(order.branch)
+
+	order.discount_type = discount_type
+	order.discount_value = flt(discount_value)
+	# The promotion travels the same road as the discount, because it is the same
+	# question — *reduce this bill* — and a second mechanism for it is how the
+	# two come to disagree (`D-165`, §5.5). Set in memory and discarded, like the
+	# discount beside it: nothing here is saved.
+	order.chosen_promotion = promotion or None
+	# And the points, for the same reason (`D-189`): a third way to reduce the
+	# bill, previewed on the one road, never a second mechanism beside it.
+	order.loyalty_points = max(0, cint(loyalty_points))
+	totals.calculate(order)
+	return order
+
+
 @frappe.whitelist()
 def preview_totals(
 	order_name: str,
@@ -117,20 +140,7 @@ def preview_totals(
 	Also reports whether the cashier may apply it, so the UI can ask for a
 	manager before the customer is told a price nobody can honour.
 	"""
-	order = frappe.get_doc("Restaurant Order", order_name)
-	validate_branch_access(order.branch)
-
-	order.discount_type = discount_type
-	order.discount_value = flt(discount_value)
-	# The promotion travels the same road as the discount, because it is the same
-	# question — *reduce this bill* — and a second mechanism for it is how the
-	# two come to disagree (`D-165`, §5.5). Set in memory and discarded, like the
-	# discount beside it: nothing here is saved.
-	order.chosen_promotion = promotion or None
-	# And the points, for the same reason (`D-189`): a third way to reduce the
-	# bill, previewed on the one road, never a second mechanism beside it.
-	order.loyalty_points = max(0, cint(loyalty_points))
-	totals.calculate(order)
+	order = _reduced(order_name, discount_type, discount_value, promotion, loyalty_points)
 
 	percentage = service.discount_percentage(order, discount_type, discount_value)
 	ceiling = flt(get_pos_permission_set().get(service.CEILING))
@@ -154,7 +164,14 @@ def preview_totals(
 
 
 @frappe.whitelist()
-def split_evenly(order_name: str, ways: int) -> dict:
+def split_evenly(
+	order_name: str,
+	ways: int,
+	discount_type: str | None = None,
+	discount_value: float = 0,
+	promotion: str | None = None,
+	loyalty_points: int = 0,
+) -> dict:
 	"""What each person owes when a table pays "قسّمها علينا" (FR-10.1).
 
 	**This makes no second bill.** Guests asking to split are asking to hand
@@ -171,8 +188,7 @@ def split_evenly(order_name: str, ways: int) -> dict:
 	(`CLAUDE.md` §5.1), and because getting the last five halalas right is the
 	entire difficulty — see :func:`totals.split_evenly`.
 	"""
-	order = frappe.get_doc("Restaurant Order", order_name)
-	validate_branch_access(order.branch)
+	order = _reduced(order_name, discount_type, discount_value, promotion, loyalty_points)
 
 	currency = frappe.db.get_value("POS Profile", order.pos_profile, "currency") or totals.DEFAULT_CURRENCY
 	shares = totals.split_evenly(order.total_amount, ways, currency=currency)
@@ -190,6 +206,13 @@ def get_payment_summary(order_name: str) -> dict:
 	"""What the payment screen needs: totals and the permitted methods (FR-10.1)."""
 	order = frappe.get_doc("Restaurant Order", order_name)
 	validate_branch_access(order.branch)
+
+	# **Priced now, not as it was saved** (`D-444`). An offer can begin or end
+	# while the table eats, and `process_payment` prices by the clock: the screen
+	# asked for the old figure and the payment was refused, every time it was
+	# taken again. In memory, like the preview; a paid bill is what its invoice says.
+	if not order.sales_invoice:
+		totals.calculate(order)
 
 	allowed = service.allowed_methods(order)
 

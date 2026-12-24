@@ -91,6 +91,18 @@ class TheFloorPlanTellsTheTruthAboutBothTables(TwoTablesOnePartyBase):
 			"the guests are still sitting at the table their bill moved off",
 		)
 
+	def test_turning_to_takeaway_lets_go_of_both(self):
+		"""Only the first was released: the second stayed occupied by a bag."""
+		first, second = self.tables
+		order = self._seat(first)
+		service.merge_tables(order, tables=[second])
+		order.reload()
+
+		service.change_order_type(order, order_type=self.order_type)
+
+		self.assertEqual(self._status(first), "available")
+		self.assertEqual(self._status(second), "available")
+
 	# ------------------------------------------------------------------ #
 
 	def test_the_bill_holds_both_tables_afterwards(self):

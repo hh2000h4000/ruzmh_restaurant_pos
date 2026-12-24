@@ -219,7 +219,8 @@ export async function save(state: LocalOrderState): Promise<void> {
     local_id: state.local_id,
     server_id: null,
     status: "draft",
-    data: state,
+    // A plain copy: the store hands over a Vue proxy, which IndexedDB refuses.
+    data: JSON.parse(JSON.stringify(state)) as LocalOrderState,
     last_modified: new Date().toISOString(),
     is_synced: false,
   };

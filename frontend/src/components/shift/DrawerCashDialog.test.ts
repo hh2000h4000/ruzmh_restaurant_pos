@@ -93,6 +93,7 @@ describe("moving notes in and out of the drawer", () => {
 
     expect(moveDrawerCash).toHaveBeenCalledWith(
       expect.objectContaining({ direction: "out", amount: 30, reason: "شراء مستلزمات" }),
+      expect.any(Function),
     );
   });
 

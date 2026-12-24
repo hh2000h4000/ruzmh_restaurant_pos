@@ -6,7 +6,7 @@
  * credit note's own, computed by ERPNext on a document that is not saved until
  * the cashier confirms (`CLAUDE.md` §5.1).
  */
-import { mutate, query } from "./client";
+import { type MoneySender, query } from "./client";
 
 /** One line of a paid bill, and how much of it can still come back. */
 export interface ReturnableLine {
@@ -88,23 +88,27 @@ export function previewReturn(
  * Not deferrable, and the reason is the sharpest in the app: a refund replayed
  * once hands the customer their money back twice. It carries a `queue_id` like
  * every write, so a retry after a dropped connection returns the first result
- * rather than paying again (09 §8).
+ * rather than paying again (09 §8) — `send` is what keeps the id between the two
+ * presses; it used to be a new one each time, and the retry was a second refund.
  */
-export function createReturn(payload: {
-  order_name: string;
-  items: ReturnLine[];
-  reason_code: ReturnReason;
-  note?: string | null;
-  refund_method?: string | null;
-  manager_override_token?: string | null;
-}): Promise<{
+export function createReturn(
+  payload: {
+    order_name: string;
+    items: ReturnLine[];
+    reason_code: ReturnReason;
+    note?: string | null;
+    refund_method?: string | null;
+    manager_override_token?: string | null;
+  },
+  send: MoneySender,
+): Promise<{
   order_name: string;
   sales_invoice: string;
   credit_note: string;
   refund_amount: number;
   returnable: Returnable;
 }> {
-  return mutate("returns.create_return", payload);
+  return send("returns.create_return", payload);
 }
 
 /**

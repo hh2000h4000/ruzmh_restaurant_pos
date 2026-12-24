@@ -1537,8 +1537,8 @@ def change_order_type(
 	order.flags.rpos_order_type_change = True
 	order.save(ignore_permissions=True)
 
-	if released:
-		release_table(released)
+	for left in released:
+		release_table(left)
 	if order.table and order.table != before["table"]:
 		set_table_status(order.table, "occupied", order.name)
 
@@ -1601,15 +1601,20 @@ def _has_sent_lines(order) -> bool:
 	return any(row.status == "sent" for row in order.items or [])
 
 
-def _move_table(order, target, table: str | None) -> str | None:
+def _move_table(order, target, table: str | None) -> list[str]:
 	"""Seat or unseat the order for its new type.
 
-	Returns the table to free, if the order is leaving one. Freeing it is left
+	Returns the tables to free, if the order is leaving any. Freeing them is left
 	to the caller so that nothing is released before the save succeeds.
+
+	**The joined ones leave with the first** (`BR-063`). Only `order.table` was
+	let go, so a party over two tables that turned to takeaway kept the second
+	one drawn occupied until the bag was paid for.
 	"""
 	if not target.requires_table:
-		leaving = order.table
+		leaving = tables_of(order)
 		order.table = None
+		order.set("extra_tables", [])
 		return leaving
 
 	seat = table or order.table
@@ -1617,9 +1622,9 @@ def _move_table(order, target, table: str | None) -> str | None:
 		frappe.throw(_("Order type {0} requires a table.").format(target.title))
 
 	if seat == order.table:
-		return None
+		return []
 
-	leaving = order.table
+	leaving = [order.table] if order.table else []
 	_apply_table(order, target, seat, _load_profile(order.pos_profile))
 	return leaving
 

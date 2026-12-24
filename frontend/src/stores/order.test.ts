@@ -20,6 +20,7 @@ import type { OrderDetail } from "@/api/order";
 import * as orderApi from "@/api/order";
 import { t } from "@/i18n";
 import { setOfflineAllowed } from "@/offline/allowed";
+import { database } from "@/offline/db";
 import { useAlertsStore } from "@/stores/alerts";
 import { useConnectionStore } from "@/stores/connection";
 import { useOrderStore } from "@/stores/order";
@@ -234,6 +235,34 @@ describe("starting a bill with no connection", () => {
 
     expect(await orders.create(payload)).not.toBeNull();
     expect(orders.offline).not.toBeNull();
+    setOfflineAllowed(false);
+  });
+
+  it("keeps the bill on the device through a reload", async () => {
+    setOfflineAllowed(true);
+    const orders = cut();
+    const name = await orders.create(payload);
+
+    orders.clear();
+    await orders.open(name!);
+
+    expect(orders.order?.order_name).toBe(name);
+    setOfflineAllowed(false);
+  });
+
+  it("keeps a paid bill open when the device could not save the sale", async () => {
+    setOfflineAllowed(true);
+    const orders = cut();
+    useSessionStore().data!.pos_profile = { name: "T1" } as never;
+    await orders.create(payload);
+    const db = await database();
+    const put = vi.spyOn(db!, "put").mockRejectedValue(new Error("QuotaExceededError"));
+
+    expect(await orders.payOffline([{ method: "Cash", amount: 5 }])).toBe(false);
+
+    expect(orders.offline).not.toBeNull();
+    expect(orders.error).toBe(t("offline.notHeld"));
+    put.mockRestore();
     setOfflineAllowed(false);
   });
 });

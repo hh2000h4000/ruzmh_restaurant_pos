@@ -53,6 +53,8 @@ PERMISSION = "can_move_drawer_cash"
 
 DIRECTIONS = ("in", "out")
 
+SAVEPOINT = "rpos_cash_entry"
+
 
 def record(
 	pos_profile: str,
@@ -163,6 +165,7 @@ def _post_to_ledger(movement, pos_profile: str) -> None:
 	debit, credit = (account, cash_account) if movement.direction == "out" else (cash_account, account)
 	cost_center = terminal.cost_center or frappe.db.get_value("Company", terminal.company, "cost_center")
 
+	frappe.db.savepoint(SAVEPOINT)
 	try:
 		entry = frappe.get_doc(
 			{
@@ -186,9 +189,16 @@ def _post_to_ledger(movement, pos_profile: str) -> None:
 			}
 		).insert(ignore_permissions=True)
 		entry.submit()
+	except (frappe.QueryDeadlockError, frappe.QueryTimeoutError):
+		# The whole transaction is gone, the movement with it. Swallowed here, the
+		# cashier was told it was written; the endpoint runs it again (`D-429`).
+		raise
 	except Exception as refusal:
 		# A closed period, a frozen account, a chart somebody rearranged. The
-		# drawer is already right; this is the books saying not yet.
+		# drawer is already right; this is the books saying not yet — and nothing
+		# half-made stays in them: an entry that would not submit was left a draft.
+		frappe.db.rollback(save_point=SAVEPOINT)
+		frappe.clear_messages()
 		frappe.db.set_value(
 			"POS Cash Movement", movement.name, "posting_note", str(refusal), update_modified=False
 		)

@@ -8,7 +8,7 @@
  * server (`CLAUDE.md` §5.1) — a drawer count the screen worked out itself could
  * disagree with the one ERPNext files.
  */
-import { mutate, query } from "./client";
+import { type MoneySender, mutate, query } from "./client";
 
 /** One payment method in a drawer count. */
 export interface MethodLine {
@@ -211,16 +211,19 @@ export function closeDay(payload: {
 /**
  * Notes in or out of the open drawer, for something that is not a sale (`D-245`).
  *
- * `mutate` because it carries a `queue_id`: money that moves twice because a tap
- * was repeated is the defect the whole record exists to prevent.
+ * `send` keeps the `queue_id` between two presses: money that moves twice because
+ * a tap was repeated is the defect the whole record exists to prevent.
  */
-export function moveDrawerCash(payload: {
-  pos_profile: string;
-  direction: "in" | "out";
-  amount: number;
-  reason: string;
-  mode_of_payment?: string | null;
-  override_token?: string | null;
-}): Promise<{ movement: string; drawer: string; amount: number; direction: string }> {
-  return mutate("shift.move_drawer_cash", payload);
+export function moveDrawerCash(
+  payload: {
+    pos_profile: string;
+    direction: "in" | "out";
+    amount: number;
+    reason: string;
+    mode_of_payment?: string | null;
+    override_token?: string | null;
+  },
+  send: MoneySender,
+): Promise<{ movement: string; drawer: string; amount: number; direction: string }> {
+  return send("shift.move_drawer_cash", payload);
 }

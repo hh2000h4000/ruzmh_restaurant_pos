@@ -18,6 +18,7 @@
  */
 
 import { ApiError, newQueueId, sendQueued } from "@/api/client";
+import { t } from "@/i18n";
 
 import { offlineAllowed } from "./allowed";
 import { database, type QueueEntry } from "./db";
@@ -78,20 +79,22 @@ export async function enqueue(
     queue_id: queueId,
     created_at: new Date().toISOString(),
     path,
-    payload,
+    // Copied as the JSON it is sent as: a payload built off a store carries Vue
+    // proxies, and IndexedDB refuses to clone one.
+    payload: JSON.parse(JSON.stringify(payload)) as Record<string, unknown>,
     retry_count: 0,
     status: "pending",
     error_message: null,
   };
 
-  if (db) {
-    try {
-      await db.put("offline_queue", entry);
-    } catch (cause) {
-      // Nothing else can be done here: the write already failed on the network
-      // and now cannot be stored either. Say so loudly rather than pretend.
-      console.error("[rpos] could not queue an action:", cause);
-    }
+  // **Throws when it is not held** (`docs/16` §2.2). "Queued" is what lets the
+  // caller drop its own copy, and for a paid bill that is the only other one.
+  try {
+    if (!db) throw new Error("no offline storage on this device");
+    await db.put("offline_queue", entry);
+  } catch (cause) {
+    console.error("[rpos] could not queue an action:", cause);
+    throw new Error(t("offline.notHeld"));
   }
 
   return { queued: true, queue_id: queueId };

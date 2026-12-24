@@ -27,7 +27,7 @@ from restaurant_pos.utils.order import branch_of_profile
 from restaurant_pos.utils.permissions import is_pos_user
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 def sign_in(pin_secret: str, pos_profile: str | None = None) -> dict:
 	"""Sign in with a PIN. Returns who it is and whether they are clocked in.
 
@@ -37,7 +37,8 @@ def sign_in(pin_secret: str, pos_profile: str | None = None) -> dict:
 
 	**Named `pin_secret`, not `pin`** (`docs/17` §3.0): a failed request writes
 	its arguments to `frappe.log`, and Frappe masks only names containing
-	`secret`, `password`, `token`, `key`… — `pin` went in as typed.
+	`secret`, `password`, `token`, `key`… — `pin` went in as typed. POST only, for
+	the same reason: a URL is written to the web server's log as it came.
 	"""
 	pin = (pin_secret or "").strip()
 

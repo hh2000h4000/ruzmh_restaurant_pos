@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
+import { moneySender } from "@/api/client";
 import { moveDrawerCash } from "@/api/shift";
 import { validateManagerOverride } from "@/api/payment";
 import BaseDialog from "@/components/BaseDialog.vue";
@@ -39,6 +40,7 @@ const error = ref<string | null>(null);
 const askingReason = ref(false);
 const askingManager = ref(false);
 const overrideToken = ref<string | null>(null);
+let sender = moneySender();
 
 const allowed = computed(() => session.can("can_move_drawer_cash"));
 const value = computed(() => Number(amount.value) || 0);
@@ -58,6 +60,7 @@ watch(
     reason.value = "";
     error.value = null;
     overrideToken.value = null;
+    sender = moneySender();
   },
 );
 
@@ -105,7 +108,7 @@ async function send(): Promise<void> {
       amount: value.value,
       reason: reason.value,
       override_token: overrideToken.value,
-    });
+    }, sender);
     emit("done");
   } catch (cause) {
     // The server owns every rule here — the open drawer, the branch, the

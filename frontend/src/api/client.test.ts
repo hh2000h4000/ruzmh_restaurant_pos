@@ -9,8 +9,10 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { onPapers, ping, query, readError, setTillName } from "@/api/client";
+import { moneySender, onPapers, ping, query, readError, setTillName } from "@/api/client";
 import { processPayment } from "@/api/payment";
+import { createReturn } from "@/api/returns";
+import { moveDrawerCash } from "@/api/shift";
 import { t } from "@/i18n";
 
 function messages(...rows: Record<string, unknown>[]): { _server_messages: string } {
@@ -160,6 +162,37 @@ describe("a payment that got no answer", () => {
     const [first, second, third] = ids(fetched);
     expect(second).toBe(first);
     expect(third).not.toBe(first);
+  });
+
+  it("is the same for a refund, until its sheet is opened again", async () => {
+    (window as unknown as { csrf_token?: string }).csrf_token = "tok";
+    const fetched = vi.fn().mockRejectedValue(new TypeError("failed to fetch"));
+    vi.stubGlobal("fetch", fetched);
+    const refund = { order_name: "RO-1", items: [{ row: "a", qty: 1 }], reason_code: "goods_returned" as const };
+
+    const sheet = moneySender();
+    await expect(createReturn(refund, sheet)).rejects.toThrow();
+    await expect(createReturn(refund, sheet)).rejects.toThrow();
+    await expect(createReturn(refund, moneySender())).rejects.toThrow();
+
+    const [first, second, reopened] = ids(fetched);
+    expect(second).toBe(first);
+    expect(reopened).not.toBe(first);
+  });
+
+  it("is not made a new request by the manager approving it again", async () => {
+    (window as unknown as { csrf_token?: string }).csrf_token = "tok";
+    const fetched = vi.fn().mockRejectedValue(new TypeError("failed to fetch"));
+    vi.stubGlobal("fetch", fetched);
+    const ice = { pos_profile: "T1", direction: "out" as const, amount: 30, reason: "ice" };
+
+    const sheet = moneySender();
+    await expect(moveDrawerCash({ ...ice, override_token: "one" }, sheet)).rejects.toThrow();
+    await expect(moveDrawerCash({ ...ice, override_token: "two" }, sheet)).rejects.toThrow();
+
+    const [first, second] = ids(fetched);
+    expect(second).toBe(first);
+    expect(JSON.parse(fetched.mock.calls[1][1].body).override_token).toBe("two");
   });
 
   it("takes a new id after the server refused it", async () => {

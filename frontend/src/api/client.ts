@@ -305,6 +305,42 @@ export function mutate<T>(
   return request<T>("POST", path, { ...payload, queue_id: queueId });
 }
 
+export type MoneySender = <T>(path: string, payload: Record<string, unknown>) => Promise<T>;
+
+/**
+ * A write that moves money, safe to press twice (`D-440`, `09` §8).
+ *
+ * A request that got no answer may have landed. Sent again unchanged it keeps
+ * its id, so the server hands back the first result; changed in any way, or
+ * after a refusal, it is a new request.
+ *
+ * One sender per thing being done: a dialog makes a new one each time it opens,
+ * so the same refund asked for on purpose an hour later is not taken for a
+ * repeat of this one.
+ *
+ * `override_token` fields are left out of the comparison: a manager approving
+ * the same request a second time has not made it a different request.
+ */
+export function moneySender(): MoneySender {
+  let unanswered: { sent: string; queueId: string } | null = null;
+
+  return async <T>(path: string, payload: Record<string, unknown>) => {
+    const sent = JSON.stringify([path, payload], (key, value) =>
+      key.endsWith("override_token") ? undefined : value,
+    );
+    const queueId = unanswered?.sent === sent ? unanswered.queueId : newQueueId();
+
+    try {
+      const result = await mutate<T>(path, payload, queueId);
+      unanswered = null;
+      return result;
+    } catch (cause) {
+      unanswered = cause instanceof ApiError && cause.isOffline ? { sent, queueId } : null;
+      throw cause;
+    }
+  };
+}
+
 /**
  * Send a write under a `queue_id` the caller chose.
  *

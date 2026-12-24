@@ -700,6 +700,7 @@ Paper and problems,الطباعة والأعطال
 Party Size must be at least 1.,عدد الضيوف لا يقل عن واحد.
 Payment method {0} does not exist.,طريقة الدفع {0} غير موجودة.
 Payment of {0} does not cover the total of {1}.,المبلغ {0} أقل من الإجمالي {1}.
+"Payment of {0} is more than the total of {1}. Take the payment again.","المدفوع {0} أكثر من إجمالي الفاتورة {1}. أعد تسجيل الدفع."
 Points can be used from {0} upwards; this customer has {1}.,تُستخدم النقاط من {0} فأكثر، ورصيد هذا العميل {1}.
 Printing,الطباعة
 Production Center,مركز التحضير

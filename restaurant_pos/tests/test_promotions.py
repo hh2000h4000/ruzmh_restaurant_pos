@@ -71,6 +71,31 @@ class PromotionTestBase(OrderTestBase):
 		return order
 
 
+class AnOfferThatBeginsWhileTheTableEats(PromotionTestBase):
+	"""`D-444` — the order was saved at one price and the clock moved on."""
+
+	def test_the_payment_screen_asks_for_what_will_be_accepted(self):
+		order = self._bill()
+		self.assertEqual(order.total_amount, 25)
+		self._promotion(title="RPOS test happy hour", discount_value=20)
+
+		due = api_payment.get_payment_summary(order.name)["total_amount"]
+		self.assertEqual(due, 20)
+
+		payment_service.process_payment(order, payments=[{"method": CASH, "amount": due}])
+		order.reload()
+		self.assertEqual(order.status, "closed")
+
+	def test_and_when_it_ends_first(self):
+		offer = self._promotion(title="RPOS test happy hour", discount_value=20)
+		order = self._bill()
+		self.assertEqual(order.total_amount, 20)
+		offer.is_active = 0
+		offer.save(ignore_permissions=True)
+
+		self.assertEqual(api_payment.get_payment_summary(order.name)["total_amount"], 25)
+
+
 class WhichPromotionWins(PromotionTestBase):
 	def test_a_bill_with_no_promotion_gets_none(self):
 		self.assertIsNone(promotions.best_for(self._bill()))
@@ -447,10 +472,11 @@ class TheCashierCanChooseOne(PromotionTestBase):
 class ChoosingOneIsSpendingTheShopsMoney(PromotionTestBase):
 	"""The two checks on the server, because the screen is not a check (§5.4)."""
 
-	def _pay(self, order, promotion):
+	def _pay(self, order, promotion, amount=None):
+		"""``amount`` — what the screen asks for once the choice has come off the bill."""
 		return payment_service.process_payment(
 			order,
-			payments=[{"method": CASH, "amount": order.total_amount}],
+			payments=[{"method": CASH, "amount": amount or order.total_amount}],
 			promotion=promotion,
 		)
 
@@ -502,7 +528,7 @@ class ChoosingOneIsSpendingTheShopsMoney(PromotionTestBase):
 		promo = self._promotion(title="RPOS test manual", is_auto_apply=0, discount_value=20)
 		order = self._bill()
 
-		self._pay(order, promo.name)
+		self._pay(order, promo.name, amount=20)
 
 		audited = frappe.get_all(
 			"POS Audit Log",
@@ -535,7 +561,7 @@ class ChoosingOneIsSpendingTheShopsMoney(PromotionTestBase):
 		promo = self._promotion(title="RPOS test manual", is_auto_apply=0, discount_value=20)
 		order = self._bill()
 
-		self._pay(order, promo.name)
+		self._pay(order, promo.name, amount=20)
 		order.reload()
 
 		remarks = frappe.db.get_value(SALE, order.sales_invoice, "remarks") or ""
@@ -787,9 +813,10 @@ class AnExclusiveOfferRefusesADiscount(PromotionTestBase):
 	"""
 
 	def _pay_with_discount(self, order, percentage=10):
+		due = api_payment.preview_totals(order.name, "percentage", percentage)["total_amount"]
 		return payment_service.process_payment(
 			order,
-			payments=[{"method": CASH, "amount": order.total_amount}],
+			payments=[{"method": CASH, "amount": due}],
 			discount_type="percentage",
 			discount_value=percentage,
 		)

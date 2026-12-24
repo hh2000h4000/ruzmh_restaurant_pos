@@ -646,3 +646,151 @@ describe("the order type's questions at the close (D-433)", () => {
     expect(paymentApi.processPayment).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * A tender is taken against a figure, and the figure can move after it.
+ *
+ * A card taken for 115 and *then* a discount left 115 on a bill of 103.50, with
+ * Confirm live: the invoice carried more than the bill and the drawer was asked
+ * for money that never went into it.
+ */
+describe("when the bill changes under what was already taken", () => {
+  function priced(total: number): paymentApi.TotalsPreview {
+    return {
+      subtotal: 100,
+      discount_amount: 115 - total,
+      promotion_amount: 0,
+      promotion_title: "",
+      promotion_title_ar: "",
+      tax_amount: 0,
+      total_amount: total,
+      discount_percentage: 10,
+      max_discount_percentage: 100,
+      requires_override: false,
+    } as paymentApi.TotalsPreview;
+  }
+
+  /** A card takes what is owed on one tap, with no sheet (`D-386`). */
+  async function card(wrapper: Wrapper) {
+    await methodButton(wrapper, "mada").trigger("click");
+    await flushPromises();
+  }
+
+  async function quickDiscount(wrapper: Wrapper, percentage: number) {
+    const chip = wrapper
+      .findAll("button")
+      .find((button) => button.text().trim() === `${percentage}%`);
+    if (!chip) throw new Error(`no ${percentage}% button`);
+    await chip.trigger("click");
+  }
+
+  it("takes the tender off when a discount makes the bill smaller", async () => {
+    vi.mocked(paymentApi.previewTotals).mockResolvedValue(priced(103.5));
+    const wrapper = await open(summary());
+    await card(wrapper);
+    expect(confirmButton(wrapper).disabled).toBe(false);
+
+    await quickDiscount(wrapper, 10);
+    await flushPromises();
+    expect(confirmButton(wrapper).disabled).toBe(true);
+
+    await card(wrapper);
+    confirmButton(wrapper).click();
+    await flushPromises();
+    expect(vi.mocked(paymentApi.processPayment).mock.calls[0][0].payments).toMatchObject([
+      { method: "mada", amount: 103.5 },
+    ]);
+  });
+
+  it("asks for the new figure after the server refuses the old one", async () => {
+    // An offer began while the screen was open (`D-444`).
+    const wrapper = await open(summary());
+    await card(wrapper);
+    vi.mocked(paymentApi.processPayment).mockRejectedValueOnce(new Error("more than the total"));
+    vi.mocked(paymentApi.getPaymentSummary).mockResolvedValue(summary({ total_amount: 100 }));
+
+    confirmButton(wrapper).click();
+    await flushPromises();
+    expect(wrapper.text()).toContain("more than the total");
+    expect(confirmButton(wrapper).disabled).toBe(true);
+
+    vi.mocked(paymentApi.processPayment).mockClear();
+    await card(wrapper);
+    confirmButton(wrapper).click();
+    await flushPromises();
+    expect(vi.mocked(paymentApi.processPayment).mock.calls[0][0].payments).toMatchObject([
+      { method: "mada", amount: 100 },
+    ]);
+  });
+
+  it("takes the tender off when an offline bill is edited beside it", async () => {
+    const wrapper = await open(summary());
+    const orders = useOrderStore();
+    orders.offline = {} as never;
+    orders.order = { order_name: ORDER, total_amount: 115 } as never;
+    await flushPromises();
+    await card(wrapper);
+    expect(confirmButton(wrapper).disabled).toBe(false);
+
+    orders.order = { order_name: ORDER, total_amount: 100 } as never;
+    await flushPromises();
+    expect(confirmButton(wrapper).disabled).toBe(true);
+  });
+
+  it("does not confirm while the new figure is still on its way", async () => {
+    let answer: (value: paymentApi.TotalsPreview) => void = () => {};
+    vi.mocked(paymentApi.previewTotals).mockReturnValue(new Promise((done) => (answer = done)));
+    const wrapper = await open(summary());
+    await card(wrapper);
+
+    await quickDiscount(wrapper, 10);
+    expect(confirmButton(wrapper).disabled).toBe(true);
+    answer(priced(103.5));
+    await flushPromises();
+  });
+
+  it("keeps the last discount's figure when an earlier answer lands after it", async () => {
+    const answers: ((value: paymentApi.TotalsPreview) => void)[] = [];
+    vi.mocked(paymentApi.previewTotals).mockImplementation(
+      () => new Promise((done) => answers.push(done)),
+    );
+    const wrapper = await open(summary());
+    await quickDiscount(wrapper, 10);
+    await quickDiscount(wrapper, 25);
+
+    answers[1](priced(86.25));
+    await flushPromises();
+    answers[0](priced(103.5));
+    await flushPromises();
+
+    await card(wrapper);
+    confirmButton(wrapper).click();
+    await flushPromises();
+    expect(vi.mocked(paymentApi.processPayment).mock.calls[0][0].payments).toMatchObject([
+      { method: "mada", amount: 86.25 },
+    ]);
+  });
+
+  it("splits what the bill comes to after the discount", async () => {
+    vi.mocked(paymentApi.previewTotals).mockResolvedValue(priced(103.5));
+    vi.mocked(paymentApi.splitEvenly).mockResolvedValue({
+      order_name: ORDER,
+      total_amount: 103.5,
+      ways: 2,
+      shares: [51.75, 51.75],
+    });
+    const wrapper = await open(summary());
+    await quickDiscount(wrapper, 10);
+    await flushPromises();
+
+    const two = wrapper.findAll("button").find((button) => button.text().trim() === "2");
+    await two!.trigger("click");
+    await flushPromises();
+
+    expect(vi.mocked(paymentApi.splitEvenly)).toHaveBeenCalledWith(
+      ORDER,
+      2,
+      expect.objectContaining({ discount_type: "percentage", discount_value: 10 }),
+    );
+  });
+});

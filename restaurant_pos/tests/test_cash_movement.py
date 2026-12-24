@@ -13,6 +13,8 @@ deleted once written.
 Refs: FR-8.3, BR-041, BR-044, D-245
 """
 
+from unittest.mock import patch
+
 import frappe
 from frappe.utils import flt
 
@@ -249,6 +251,29 @@ class TestItReachesTheBooks(CashMovementTestBase):
 		self.assertIsNone(row.journal_entry)
 		self.assertTrue(row.posting_note, "nothing said why it did not post")
 		self.assertAlmostEqual(self._expected(), before - 15, places=2)
+
+	def _submit_fails(self, cause: Exception):
+		return patch(
+			"erpnext.accounts.doctype.journal_entry.journal_entry.JournalEntry.on_submit", side_effect=cause
+		)
+
+	def test_an_entry_that_would_not_submit_leaves_nothing_behind(self):
+		"""The money moved and the note says why; a draft entry was left in the books."""
+		reason = self._with_account(self.account)
+		before = frappe.db.count("Journal Entry")
+
+		with self._submit_fails(frappe.ValidationError("closed period")):
+			movement = self._move_for(reason)
+
+		self.assertEqual(frappe.db.count("Journal Entry"), before)
+		self.assertEqual(frappe.db.get_value("POS Cash Movement", movement, "posting_note"), "closed period")
+
+	def test_a_lost_transaction_is_not_reported_as_written(self):
+		"""A deadlock takes the movement with it, so the endpoint has to hear of it."""
+		reason = self._with_account(self.account)
+
+		with self._submit_fails(frappe.QueryDeadlockError()), self.assertRaises(frappe.QueryDeadlockError):
+			self._move_for(reason)
 
 	def test_the_shipped_reasons_are_given_somewhere_to_land(self):
 		"""`D-246` — the user had no idea which accounts to use, so these are made."""

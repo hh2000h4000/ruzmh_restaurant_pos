@@ -9,6 +9,7 @@ import {
   type ReturnLine,
   type ReturnReason,
 } from "@/api/returns";
+import { moneySender } from "@/api/client";
 import { validateManagerOverride } from "@/api/payment";
 import AppIcon from "@/components/AppIcon.vue";
 import BaseDialog from "@/components/BaseDialog.vue";
@@ -107,6 +108,7 @@ const refund = ref(0);
 const busy = ref(false);
 const error = ref<string | null>(null);
 const receipt = ref<{ note: string; amount: number } | null>(null);
+let send = moneySender();
 
 watch(
   () => props.open,
@@ -122,6 +124,7 @@ watch(
     receipt.value = null;
     askingManager.value = false;
     overrideToken.value = null;
+    send = moneySender();
     if (!isOpen || !props.orderName) return;
 
     busy.value = true;
@@ -223,7 +226,7 @@ async function confirm(): Promise<void> {
       note: note.value.trim() || null,
       refund_method: method.value,
       manager_override_token: overrideToken.value,
-    });
+    }, send);
 
     receipt.value = { note: done.credit_note, amount: done.refund_amount };
     emit("done", done.credit_note);

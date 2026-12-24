@@ -110,7 +110,7 @@ def process_payment(
 	# somebody has to explain.
 	gift_cards.assert_spendable(payments)
 	settlement = _settlement_of(payments)
-	change = _validate_amounts(order, payments) if settlement == "till" else 0.0
+	change = _validate_amounts(order, payments)
 
 	invoice = _create_sales_invoice(order, payments)
 	_assert_invoice_matches_order(order, invoice)
@@ -618,12 +618,23 @@ def _validate_methods(order, payments) -> None:
 
 
 def _validate_amounts(order, payments) -> float:
-	"""BR-022 — payment must cover the total in full. Returns the change (BR-021)."""
+	"""BR-022 — payment must cover the total, and no more. Returns the change (BR-021).
+
+	``amount`` is what goes onto the bill and ``tendered`` what was handed over;
+	change comes out of the second. An amount above the bill was accepted: a
+	tender taken before a discount was posted whole, and the drawer was asked at
+	the count for money that had gone back to the guest.
+	"""
 	due = flt(order.total_amount)
 	paid = sum(row["amount"] for row in payments)
 
 	if paid + TOLERANCE < due:
 		frappe.throw(_("Payment of {0} does not cover the total of {1}.").format(paid, due))
+
+	if paid > due + TOLERANCE:
+		frappe.throw(
+			_("Payment of {0} is more than the total of {1}. Take the payment again.").format(paid, due)
+		)
 
 	tendered = sum(row["tendered"] for row in payments)
 	if tendered + TOLERANCE < paid:

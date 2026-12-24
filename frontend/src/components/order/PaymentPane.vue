@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 
 import { reductionsOn } from "@/api/order";
+import { ApiError } from "@/api/client";
 import * as paymentApi from "@/api/payment";
 import type {
   PaymentLine,
@@ -103,6 +104,12 @@ const mayChoosePromotion = ref(false);
 const loyaltyPoints = ref(0);
 const overrideToken = ref<string | null>(null);
 const busy = ref(false);
+/**
+ * What is on the screen is not yet the price of what is chosen: a preview is on
+ * its way, or it failed. Confirm waits — it would send the new discount beside
+ * a tender taken against the old total.
+ */
+const unpriced = ref(false);
 const failure = ref<string | null>(null);
 /**
  * The screen could not be shown at all — no bill, no methods, nothing to fix.
@@ -264,6 +271,7 @@ const nothingToPay = computed(() => Boolean(summary.value) && due.value <= 0.005
 const canConfirm = computed(
   () =>
     !busy.value &&
+    !unpriced.value &&
     !blocked.value &&
     (payable.value.length > 0 || nothingToPay.value) &&
     remaining.value <= 0.005 &&
@@ -315,6 +323,40 @@ function money(value: number): string {
  */
 const offline = computed(() => orders.offline !== null);
 
+/**
+ * The offline bill as this screen reads one.
+ */
+function onDevice(bill: NonNullable<typeof orders.order>): PaymentSummary {
+  return {
+    order_name: bill.order_name,
+    subtotal: bill.subtotal,
+    discount_amount: bill.discount_amount,
+    // **No promotion offline** — the engine reads the promotion table and the
+    // clock on the server (`D-163`). Carried through as none rather than left
+    // out, so this screen shows the same bill the till showed.
+    promotion_amount: bill.promotion_amount,
+    promotion_title: bill.promotion_title,
+    promotion_title_ar: bill.promotion_title_ar,
+    tax_amount: bill.tax_amount,
+    total_amount: bill.total_amount,
+    already_paid: false,
+    sales_invoice: null,
+    // Offline the invoice is not written here, so there is nothing to block
+    // yet; the replay asks the same question when it reaches the server.
+    blocker: null,
+    // The terminal's own methods. Which ones an order *type* forbids
+    // (`BR-023`) is on the server, so the replay is what enforces it — a
+    // device that guessed would refuse a method the shop allows.
+    payment_methods: (session.data?.payment_methods ?? []).map((row) => ({
+      payment_method: row.mode_of_payment,
+      is_forced: 0 as const,
+      is_default: row.default,
+      is_cash: row.is_cash,
+      is_credit: row.is_credit,
+    })),
+  };
+}
+
 onMounted(async () => {
   if (offline.value) {
     const bill = orders.order;
@@ -326,34 +368,7 @@ onMounted(async () => {
       return;
     }
 
-    summary.value = {
-      order_name: bill.order_name,
-      subtotal: bill.subtotal,
-      discount_amount: bill.discount_amount,
-      // **No promotion offline** — the engine reads the promotion table and the
-      // clock on the server (`D-163`). Carried through as none rather than left
-      // out, so this screen shows the same bill the till showed.
-      promotion_amount: bill.promotion_amount,
-      promotion_title: bill.promotion_title,
-      promotion_title_ar: bill.promotion_title_ar,
-      tax_amount: bill.tax_amount,
-      total_amount: bill.total_amount,
-      already_paid: false,
-      sales_invoice: null,
-      // Offline the invoice is not written here, so there is nothing to block
-      // yet; the replay asks the same question when it reaches the server.
-      blocker: null,
-      // The terminal's own methods. Which ones an order *type* forbids
-      // (`BR-023`) is on the server, so the replay is what enforces it — a
-      // device that guessed would refuse a method the shop allows.
-      payment_methods: (session.data?.payment_methods ?? []).map((row) => ({
-        payment_method: row.mode_of_payment,
-        is_forced: 0 as const,
-        is_default: row.default,
-        is_cash: row.is_cash,
-        is_credit: row.is_credit,
-      })),
-    };
+    summary.value = onDevice(bill);
     return;
   }
 
@@ -363,7 +378,13 @@ onMounted(async () => {
 watch(
   () => orders.order?.total_amount,
   (now, before) => {
-    if (offline.value || done.value || now === before || before === undefined) return;
+    if (done.value || now === before || before === undefined) return;
+    if (offline.value) {
+      // Edited beside this screen: a tender against the old figure would be
+      // queued with it, and refused when it reached the server.
+      if (orders.order) summary.value = onDevice(orders.order);
+      return;
+    }
     lines.value = [];
     clearSplit();
     void refresh();
@@ -405,7 +426,14 @@ async function refresh(): Promise<void> {
     // No list, and the automatic promotions still apply themselves.
     offers.value = [];
   }
+
+  // The bill moved under whatever was already chosen on this screen, so the
+  // figure for the two together is asked for again.
+  await reprice();
 }
+
+/** Which preview was asked for last; an answer to an earlier one is dropped. */
+let latestPreview = 0;
 
 /**
  * What the bill comes to with whatever has been chosen (FR-10.4, `D-165`).
@@ -415,6 +443,7 @@ async function refresh(): Promise<void> {
  * show a total neither of them produced.
  */
 async function reprice(): Promise<void> {
+  const mine = ++latestPreview;
   if (
     !discountType.value &&
     !discountValue.value &&
@@ -422,18 +451,24 @@ async function reprice(): Promise<void> {
     !loyaltyPoints.value
   ) {
     preview.value = null;
+    unpriced.value = false;
     return;
   }
 
+  unpriced.value = true;
   try {
-    preview.value = await paymentApi.previewTotals(
+    const answer = await paymentApi.previewTotals(
       orderName,
       discountType.value,
       discountValue.value,
       chosenPromotion.value,
       loyaltyPoints.value,
     );
+    if (mine !== latestPreview) return;
+    preview.value = answer;
+    unpriced.value = false;
   } catch (cause) {
+    if (mine !== latestPreview) return;
     failure.value = cause instanceof Error ? cause.message : String(cause);
   }
 }
@@ -445,6 +480,16 @@ async function reprice(): Promise<void> {
 watch([discountType, discountValue], () => {
   overrideToken.value = null;
   void reprice();
+});
+
+/**
+ * A tender is money against a figure. When a discount, an offer or points move
+ * the figure, what was taken no longer pays it, and is taken again.
+ */
+watch(due, () => {
+  if (done.value) return;
+  lines.value = [];
+  clearSplit();
 });
 
 watch(chosenPromotion, () => void reprice());
@@ -594,11 +639,19 @@ function removeMethod(index: number): void {
 }
 
 function splitInto(ways: number): void {
-  if (!summary.value) return;
+  if (!summary.value || unpriced.value) return;
 
+  const asOf = due.value;
   void paymentApi
-    .splitEvenly(orderName, ways)
+    .splitEvenly(orderName, ways, {
+      discount_type: discountType.value,
+      discount_value: discountValue.value,
+      promotion: chosenPromotion.value,
+      loyalty_points: loyaltyPoints.value,
+    })
     .then((split) => {
+      // The bill moved while the shares were being worked out.
+      if (due.value !== asOf) return;
       shares.value = split.shares;
       settled.value = 0;
       lines.value = [];
@@ -718,9 +771,26 @@ async function confirm(): Promise<void> {
     });
   } catch (cause) {
     failure.value = cause instanceof Error ? cause.message : String(cause);
+    if (!(cause instanceof ApiError && cause.isOffline)) await askAgain();
   } finally {
     busy.value = false;
   }
+}
+
+/**
+ * The server refused: price the bill again, so the next try is not the same one
+ * (`D-444`). An offer may have begun or ended since this screen opened.
+ *
+ * What the cashier chose stays chosen, and a failure here leaves the refusal on
+ * the screen — it is the sentence that matters.
+ */
+async function askAgain(): Promise<void> {
+  try {
+    summary.value = await paymentApi.getPaymentSummary(orderName);
+  } catch {
+    return;
+  }
+  await reprice();
 }
 </script>
 

@@ -30,7 +30,7 @@ def get_permission_set(user: str | None = None) -> dict:
 	return perms.get_pos_permission_set(user)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def validate_discount_override(
 	pin_secret: str,
 	percentage: float,
@@ -86,7 +86,7 @@ def validate_discount_override(
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def validate_manager_override(
 	action_type: str,
 	pin_secret: str,

@@ -61,6 +61,7 @@ export const messages = {
   "offline.bill": "Offline — this bill is on the device until the connection returns.",
   "offline.paid": "Taken on this device. It reaches the server when the connection does.",
   "offline.noPricing": "This terminal has not loaded its prices yet. Reconnect once so it can.",
+  "offline.notHeld": "This device could not save it. Nothing was recorded, and the bill is still open.",
   "offline.billGone": "That offline bill is not on this device any more.",
   "offline.queuedSale": "Paid on this device. It opens once the connection returns and it reaches the server.",
   "offline.screenMissing": "That screen is not stored on this device yet. Reconnect once and it will be.",

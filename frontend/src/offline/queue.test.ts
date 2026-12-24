@@ -7,6 +7,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { reactive } from "vue";
+
 import { ApiError } from "@/api/client";
 
 const sendQueued = vi.hoisted(() => vi.fn());
@@ -180,5 +182,29 @@ describe("flush", () => {
     await flush();
 
     expect(sendQueued).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * `docs/16` §2.2 — the queue said "held" whether or not it had held anything, and
+ * the screen then deleted the only other copy of a bill already paid for.
+ */
+describe("what is said to be held is held", () => {
+  it("holds a payload that came off a store", async () => {
+    // What the till really sends: the session's `pricing` is a Vue proxy, which
+    // IndexedDB refuses to clone.
+    const session = reactive({ pricing: { tax_rate: 15 } });
+
+    await enqueue("offline.submit_order", { payload: { pricing: session.pricing } });
+
+    expect(await pendingCount()).toBe(1);
+  });
+
+  it("throws when the device would not store it", async () => {
+    const db = await database();
+    const put = vi.spyOn(db!, "put").mockRejectedValue(new Error("QuotaExceededError"));
+
+    await expect(enqueue("offline.submit_order", { a: 1 })).rejects.toThrow();
+    put.mockRestore();
   });
 });

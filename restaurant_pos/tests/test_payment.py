@@ -173,6 +173,30 @@ class TestPaymentValidation(PaymentTestBase):
 		with self.assertRaises(frappe.ValidationError):
 			self._pay(order, amount=flt(order.total_amount) - 5)
 
+	def test_an_amount_above_the_bill_is_refused(self):
+		"""BR-021 — change comes out of what was handed over, never off the bill.
+
+		A tender taken for 100 and a discount after it posted 100 against 90, and
+		the drawer was asked for the ten that went back to the guest.
+		"""
+		order = self._payable_order()
+		with self.assertRaises(frappe.ValidationError):
+			self._pay(order, amount=flt(order.total_amount) + 10)
+
+	def test_a_split_shares_what_is_left_after_the_discount(self):
+		"""FR-10.1 — the shares are of the figure on the screen."""
+		order = self._payable_order(qty=2)
+		discount = {"discount_type": "percentage", "discount_value": 10}
+		due = flt(api.preview_totals(order.name, **discount)["total_amount"])
+		self.assertLess(due, flt(order.total_amount))
+
+		split = api.split_evenly(order.name, 3, **discount)
+
+		self.assertAlmostEqual(sum(split["shares"]), due, places=2)
+		self.assertAlmostEqual(
+			sum(api.split_evenly(order.name, 3)["shares"]), flt(order.total_amount), places=2
+		)
+
 	def test_a_zero_or_negative_amount_is_refused(self):
 		order = self._payable_order()
 		for bad in (0, -10):

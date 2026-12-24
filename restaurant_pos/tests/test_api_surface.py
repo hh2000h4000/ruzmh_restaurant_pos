@@ -26,6 +26,7 @@ Refs: CLAUDE.md §4.2, D-058, FR-8 (08_Security.md)
 import ast
 import pathlib
 
+import frappe
 from frappe.tests import UnitTestCase
 
 #: Reaching any of these means the caller has been authorised.
@@ -323,3 +324,15 @@ class TheApiSurfaceIsAuthorised(UnitTestCase):
 					leaks.append(f"{key}({arg.arg})")
 		self.assertEqual(leaks, [], "a PIN argument Frappe would write to its log in clear")
 		self.assertGreaterEqual(pin_arguments, 3, "the PIN endpoints were not found — the walk is broken")
+
+	def test_a_pin_is_never_taken_from_a_url(self):
+		"""The web server logs the address of every request, whatever we mask."""
+		from restaurant_pos.api import auth, permissions
+
+		for endpoint in (
+			auth.sign_in,
+			permissions.validate_discount_override,
+			permissions.validate_manager_override,
+		):
+			with self.subTest(endpoint=endpoint.__name__):
+				self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[endpoint]), ["POST"])

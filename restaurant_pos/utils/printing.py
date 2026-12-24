@@ -970,7 +970,8 @@ def _receipt_loyalty(invoice, order) -> dict | None:
 
 	spent = cint(order.get("loyalty_points"))
 	earned = cint(order.get("loyalty_points_earned"))
-	if not spent and not earned:
+	reward = cint(order.get("reward_points"))
+	if not (spent or earned or reward):
 		return None
 
 	from restaurant_pos.utils import loyalty
@@ -980,6 +981,7 @@ def _receipt_loyalty(invoice, order) -> dict | None:
 		"spent": spent,
 		"amount": flt(order.get("loyalty_amount")),
 		"earned": earned,
+		"reward": reward,
 		"balance": loyalty.balance(order.customer, program) if program else 0,
 	}
 
@@ -1030,6 +1032,7 @@ def _receipt_order(order_name: str | None):
 			"loyalty_points",
 			"loyalty_amount",
 			"loyalty_points_earned",
+			"reward_points",
 		],
 		as_dict=True,
 	)

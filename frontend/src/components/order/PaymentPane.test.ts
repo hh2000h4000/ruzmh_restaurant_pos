@@ -568,6 +568,55 @@ describe("loyalty points on the bill", () => {
     expect(pointsButton(wrapper).exists()).toBe(false);
     expect(wrapper.text()).toContain("تُستخدم النقاط من");
   });
+
+  const COFFEE = { name: "PROMO-9", title: "Free coffee", title_ar: "قهوة مجانية", points: 100 };
+
+  it("takes a reward with the payment, and lets go of the points as money", async () => {
+    // `D-454` — one use of the points per bill, whichever was tapped last.
+    vi.mocked(paymentApi.previewTotals).mockResolvedValue(
+      priced(pointsOffer({ rewards: [{ ...COFFEE, missing: 0, benefit: 12.5 }] })),
+    );
+    vi.mocked(paymentApi.processPayment).mockResolvedValue({ order_name: ORDER } as never);
+    const wrapper = await open(
+      summary({ loyalty: pointsOffer({ rewards: [{ ...COFFEE, missing: 0, benefit: 12.5 }] }) }),
+    );
+
+    await pointsButton(wrapper).trigger("click");
+    await wrapper.find("[data-reward]").trigger("click");
+    await flushPromises();
+    await tender(wrapper, "نقد");
+    await confirmButton(wrapper).click();
+    await flushPromises();
+
+    expect(vi.mocked(paymentApi.processPayment).mock.calls[0][0]).toMatchObject({
+      promotion: "PROMO-9",
+      loyalty_points_redeemed: 0,
+    });
+  });
+
+  it("says how far off a reward is, or that its item is not ordered", async () => {
+    const wrapper = await open(
+      summary({
+        loyalty: pointsOffer({
+          as_money: 0,
+          max_points: 0,
+          rewards: [
+            { ...COFFEE, missing: 90, benefit: 0 },
+            { ...COFFEE, name: "PROMO-10", missing: 0, benefit: 0 },
+          ],
+        }),
+      }),
+    );
+
+    const [far, waiting] = wrapper.findAll("[data-reward]");
+    expect(far.text()).toContain("باقي له 90 نقطة");
+    expect(far.attributes("disabled")).toBeDefined();
+    expect(waiting.text()).toContain("أضف الصنف أولاً");
+    expect(waiting.attributes("disabled")).toBeDefined();
+    // Points that only buy rewards are never priced in money.
+    expect(wrapper.text()).not.toContain("قيمتها");
+    expect(wrapper.text()).not.toContain("تُستخدم النقاط من");
+  });
 });
 
 describe("paying with a gift card", () => {

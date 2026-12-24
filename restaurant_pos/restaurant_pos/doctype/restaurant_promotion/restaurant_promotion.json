@@ -16,6 +16,7 @@
   "is_auto_apply",
   "is_exclusive",
   "requires_coupon",
+  "points_cost",
   "priority",
   "validity_section",
   "valid_from",
@@ -42,6 +43,7 @@
   "free_item",
   "free_item_group",
   "free_qty",
+  "free_base_price_only",
   "apply_to_section",
   "apply_to",
   "applicable_order_types",
@@ -98,6 +100,7 @@
    "label": "Is Active"
   },
   {
+   "depends_on": "eval:!doc.points_cost",
    "fieldname": "is_auto_apply",
    "fieldtype": "Check",
    "label": "Auto Apply"
@@ -114,6 +117,15 @@
    "fieldname": "requires_coupon",
    "fieldtype": "Check",
    "label": "Needs a Coupon"
+  },
+  {
+   "default": "0",
+   "description": "Zero for an ordinary offer. Any other number makes it a reward: the cashier gives it only to a customer holding that many loyalty points, and they come off the balance. The balance comes from the Loyalty Program.",
+   "fieldname": "points_cost",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Cost in Points",
+   "non_negative": 1
   },
   {
    "fieldname": "priority",
@@ -248,7 +260,7 @@
    "fieldname": "free_item",
    "fieldtype": "Link",
    "label": "Free Item",
-   "mandatory_depends_on": "eval:doc.promotion_type=='free_item'",
+   "mandatory_depends_on": "eval:doc.promotion_type=='free_item' && !doc.free_item_group",
    "options": "Item",
    "description": "One named dish that comes free. Leave it empty and use the group below instead."
   },
@@ -267,6 +279,14 @@
    "default": "1",
    "depends_on": "eval:doc.promotion_type=='free_item'",
    "description": "How many come free. The cheapest qualifying lines on the bill are the ones discounted, and no line is ever added — the guest orders the reward and the offer takes its price off (D-175)."
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.promotion_type=='free_item'",
+   "description": "On, the item's own price is free and the guest pays for a larger size or paid extras. Off, all of it is free.",
+   "fieldname": "free_base_price_only",
+   "fieldtype": "Check",
+   "label": "Sizes and Extras Are Paid"
   },
   {
    "fieldname": "apply_to_section",

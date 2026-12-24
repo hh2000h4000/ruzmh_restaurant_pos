@@ -85,6 +85,25 @@ class CouponTestBase(PaymentTestBase):
 		return order
 
 
+class OneCodeOnTwoOpenBills(CouponTestBase):
+	def test_a_single_use_code_pays_for_one_of_them(self):
+		"""`D-455` — it was checked when typed and never again, so both were paid with it."""
+		from restaurant_pos.tests.test_payment import CASH
+		from restaurant_pos.utils import payment
+
+		name = self._coupon(max_uses=1)
+		first, second = self._bill(), self._bill()
+		for order in (first, second):
+			coupons.attach(order, "RPOSTEST1")
+			order.reload()
+
+		payment.process_payment(first, payments=[{"method": CASH, "amount": first.total_amount}])
+		with self.assertRaises(frappe.ValidationError):
+			payment.process_payment(second, payments=[{"method": CASH, "amount": second.total_amount}])
+
+		self.assertEqual(frappe.db.get_value("POS Coupon", name, "used"), 1)
+
+
 class TheCodeIsOnTheBillsStory(CouponTestBase):
 	def test_entered_and_taken_off(self):
 		"""`D-453` — the offer it unlocked was written; the code and who typed it were not."""

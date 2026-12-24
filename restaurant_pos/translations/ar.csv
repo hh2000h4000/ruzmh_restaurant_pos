@@ -1802,3 +1802,17 @@ Written by the till,كتبه الكاشير
 Sales not posted yet,فيه مبيعات ما ترحّلت
 A bill's history cannot be modified.,سجل الفاتورة ما ينعدّل.
 A bill's history cannot be deleted.,سجل الفاتورة ما ينحذف.
+Cost in Points,السعر بالنقاط,Restaurant Promotion
+"Zero for an ordinary offer. Any other number makes it a reward: the cashier gives it only to a customer holding that many loyalty points, and they come off the balance. The balance comes from the Loyalty Program.",صفر يعني عرض عادي. أي رقم ثاني يخليه مكافأة: ما تنصرف إلا لعميل عنده هذا العدد من نقاط الولاء، وتنخصم من رصيده. الرصيد من برنامج الولاء.
+Points Come Off the Bill as Money,النقاط تنخصم من الفاتورة كفلوس
+"Off, points only buy rewards: an offer with a cost in points, such as a free coffee.",إذا شلت العلامة، النقاط ما تشتري إلا المكافآت: عرض له سعر بالنقاط، مثل قهوة مجانية.
+Points Spent on a Reward,نقاط المكافأة
+The cost in points cannot be negative.,السعر بالنقاط ما يصير بالسالب.
+"An offer is opened by a coupon or bought with points, not both.",العرض إما بكوبون أو بنقاط، مو الاثنين.
+"Use the points for a reward or as money off this bill, not both.",استخدم النقاط للمكافأة أو كخصم على الفاتورة، مو الاثنين.
+"Points buy rewards here; they are not taken off the bill as money.",النقاط هنا للمكافآت بس، ما تنخصم من الفاتورة كفلوس.
+That reward cannot be used on this bill. Check the points and the item.,ما تقدر تصرف هذي المكافأة على هذي الفاتورة. تأكد من النقاط ومن الصنف.
+This gift card was used a moment ago. Nothing has been charged — try again.,بطاقة الهدايا انصرف منها قبل لحظة. ما انخصم شي، حاول مرة ثانية.
+"This coupon has been used on another bill. Take it off, then take the payment.",هذا الكوبون انصرف على فاتورة ثانية. شيله من الفاتورة وبعدها ادفع.
+Sizes and Extras Are Paid,الحجم الأكبر والإضافات بفلوس,Restaurant Promotion
+"On, the item's own price is free and the guest pays for a larger size or paid extras. Off, all of it is free.",إذا فعّلته، سعر الصنف الأساسي مجاني والزبون يدفع فرق الحجم الأكبر والإضافات. وإذا تركته، كله مجاني.

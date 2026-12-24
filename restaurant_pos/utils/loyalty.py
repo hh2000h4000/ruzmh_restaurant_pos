@@ -200,7 +200,7 @@ def value_of(points: int, program) -> float:
 # --------------------------------------------------------------------------- #
 
 
-def balances(on=None, *, company=None, customer=None, program=None) -> list:
+def balances(on=None, *, company=None, customer=None, program=None, for_update=False) -> list:
 	"""Points held on a day, per customer and program — the ledger's one sum.
 
 	Every row posted by that day and not yet expired on it. Right because of the
@@ -227,6 +227,8 @@ def balances(on=None, *, company=None, customer=None, program=None) -> list:
 		query = query.where(entry.customer == customer)
 	if program:
 		query = query.where(entry.loyalty_program == program)
+	if for_update:
+		query = query.for_update()
 
 	return query.run(as_dict=True)
 
@@ -242,15 +244,47 @@ def balance(customer: str, program: str) -> int:
 	return cint(rows[0].points) if rows else 0
 
 
+def held(order) -> int:
+	"""What the guest on this bill can spend, 0 when the bill is outside the scheme."""
+	program = eligible(order)
+	return balance(order.customer, program.name) if program else 0
+
+
+def spends_as_money(program) -> bool:
+	"""Whether points come off a bill as money, or only buy rewards (`D-454`)."""
+	return bool(cint(program.get("rpos_spend_as_money")))
+
+
+def _balance_now(customer: str, program: str) -> int:
+	"""The balance another till may have spent from a moment ago (`D-455`).
+
+	**The customer's lock is not enough by itself.** A database transaction reads
+	as of its first question, so the till that waited for the lock went on to read
+	the balance from *before* the wait: two tills spent the same hundred points,
+	measured, and left the guest at minus one hundred. A locking read sees what is
+	committed now — or, on MariaDB 11.6 and later, refuses because the ledger has
+	moved. Either way the points are spent once.
+	"""
+	try:
+		frappe.db.get_value("Customer", customer, "name", for_update=True)
+		rows = balances(customer=customer, program=program, for_update=True)
+	except frappe.QueryDeadlockError:
+		frappe.throw(
+			_("The loyalty balance changed while this bill was being paid. Nothing has been charged.")
+		)
+
+	return cint(rows[0].points) if rows else 0
+
+
 def _most_points(program, have: int, before_points: float) -> int:
-	"""The most points this bill can take right now.
+	"""The most points this bill can take as money right now.
 
 	Nothing below the minimum balance. Otherwise the smaller of what the customer
 	holds and what fits under the program's share of the bill — that share taken
 	of what is left **after** the shop's own reductions, because points are spent
 	on what the customer would actually pay.
 	"""
-	if have <= 0 or have < minimum(program):
+	if not spends_as_money(program) or have <= 0 or have < minimum(program):
 		return 0
 
 	percent = flt(program.get("rpos_max_redeem_percent")) or 100
@@ -276,6 +310,7 @@ def on_the_bill(order) -> dict:
 	shape = {
 		"loyalty_points": cint(order.get("loyalty_points")),
 		"loyalty_amount": spent,
+		"reward_points": cint(order.get("reward_points")),
 		"loyalty": None,
 	}
 
@@ -288,8 +323,12 @@ def on_the_bill(order) -> dict:
 	# discount folds all three reductions, so the points are added back.
 	before_points = flt(order.subtotal) - flt(order.discount_amount) + spent
 
+	from restaurant_pos.utils import promotions
+
 	most = _most_points(program, have, before_points)
 	shape["loyalty"] = {
+		"as_money": 1 if spends_as_money(program) else 0,
+		"rewards": promotions.rewards_for(order, have),
 		"balance": have,
 		"worth": value_of(have, program),
 		"point_value": flt(program.conversion_factor),
@@ -337,15 +376,29 @@ def assert_redeemable(order) -> None:
 	balance read without the lock is a balance that may already be gone.
 	"""
 	points = cint(order.get("loyalty_points"))
-	if points <= 0:
+	reward = cint(order.get("reward_points"))
+	if points <= 0 and reward <= 0:
 		return
 
 	program = eligible(order)
 	if not program:
 		frappe.throw(_("Loyalty points cannot be used on this bill."))
 
-	frappe.db.get_value("Customer", order.customer, "name", for_update=True)
-	have = balance(order.customer, program.name)
+	# One way of spending per bill (`D-454`), as the screen offers it.
+	if points > 0 and reward > 0:
+		frappe.throw(_("Use the points for a reward or as money off this bill, not both."))
+
+	have = _balance_now(order.customer, program.name)
+
+	if reward > 0:
+		# Its price is its own minimum, and it may be the whole bill: the limits
+		# below are on points taken as money.
+		if reward > have:
+			frappe.throw(_("This customer has {0} points.").format(have))
+		return
+
+	if not spends_as_money(program):
+		frappe.throw(_("Points buy rewards here; they are not taken off the bill as money."))
 
 	if have < minimum(program):
 		frappe.throw(
@@ -380,7 +433,8 @@ def settle(order, invoice) -> dict:
 
 	_enrol(order.customer, program.name)
 
-	spent = cint(order.get("loyalty_points"))
+	# As money or for a reward, never both (`assert_redeemable`).
+	spent = cint(order.get("loyalty_points")) or cint(order.get("reward_points"))
 	if spent:
 		before = balance(order.customer, program.name)
 		_spend(order.customer, program, spent, invoice)
@@ -510,13 +564,19 @@ def _story_and_audit(order, invoice, points: int, before: int) -> None:
 	"""
 	from restaurant_pos.utils.audit import log_audit
 
-	amount = flt(order.get("loyalty_amount"))
+	reward = order.chosen_promotion if cint(order.get("reward_points")) else None
+	amount = (
+		flt(frappe.parse_json(order.promotion_split or "{}").get(reward))
+		if reward
+		else flt(order.get("loyalty_amount"))
+	)
 	details = {
 		"customer": order.customer,
 		"points": points,
 		"amount": amount,
 		"balance_before": before,
 		"sales_invoice": invoice.name,
+		**({"reward": reward} if reward else {}),
 	}
 
 	audit = log_audit(

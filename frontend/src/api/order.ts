@@ -75,6 +75,21 @@ export interface LoyaltyOffer {
   max_points: number;
   /** What `max_points` would take off — sent, never multiplied here (§5.1). */
   max_amount: number;
+  /** Whether points come off the bill as money, or only buy rewards (`D-454`). */
+  as_money?: 0 | 1;
+  rewards?: LoyaltyReward[];
+}
+
+/** An offer bought with points: a free coffee for a hundred (`D-454`). */
+export interface LoyaltyReward {
+  name: string;
+  title: string;
+  title_ar: string;
+  /** What it costs, and how many the guest is still short of it. */
+  points: number;
+  missing: number;
+  /** What it takes off this bill; `0` until its item is ordered. */
+  benefit: number;
 }
 
 /**

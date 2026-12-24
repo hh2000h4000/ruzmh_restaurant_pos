@@ -241,6 +241,7 @@ def calculate(order) -> None:
 	# Kept, not worked out when a report is read: the offers will have changed by
 	# then (`D-450`).
 	order.promotion_split = frappe.as_json(split, indent=None) if split else None
+	order.reward_points = _points_for_the_reward(order, split)
 
 	# **Points last** (`D-189`). They are the customer's own, spent on what the
 	# bill comes to once the shop's reductions are taken — and resolved to an
@@ -259,6 +260,21 @@ def calculate(order) -> None:
 	order.discount_amount = totals["discount_amount"]
 	order.tax_amount = totals["tax_amount"]
 	order.total_amount = totals["total_amount"]
+
+
+def _points_for_the_reward(order, split: dict[str, float]) -> int:
+	"""What the reward on this bill costs its guest in points (`D-454`).
+
+	Only when it took something off: a discount that already emptied the bill
+	leaves a reward nothing to give, and points are not taken for nothing.
+	"""
+	chosen = getattr(order, "chosen_promotion", None)
+	if not chosen or flt(split.get(chosen)) <= 0:
+		return 0
+
+	from restaurant_pos.utils import promotions
+
+	return promotions.cost_of(chosen)
 
 
 def _promotion_for(order, after_manual: float) -> tuple[str | None, float, dict[str, float]]:

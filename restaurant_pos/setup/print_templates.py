@@ -319,6 +319,13 @@ CUSTOMER_RECEIPT = """
 	    one thing they take home, and a scheme nobody sees is a scheme nobody
 	    uses (`D-189`). No digit sits in an Arabic cell (`D-090`). #}}
 	<hr>
+	{{% if loyalty.reward %}}
+	<div class="tri">
+		<span class="en">Points used</span>
+		<span class="val amt">{{{{ loyalty.reward }}}}</span>
+		<span class="ar">نقاط مستخدمة</span>
+	</div>
+	{{% endif %}}
 	<div class="tri">
 		<span class="en">Points earned</span>
 		<span class="val amt">{{{{ loyalty.earned }}}}</span>

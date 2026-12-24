@@ -608,12 +608,23 @@ CUSTOM_FIELDS = {
 			"insert_after": "expiry_duration",
 		},
 		{
+			"fieldname": "rpos_spend_as_money",
+			"fieldtype": "Check",
+			"label": "Points Come Off the Bill as Money",
+			"default": "1",
+			"description": (
+				"Off, points only buy rewards: an offer with a cost in points, such as a free coffee."
+			),
+			"insert_after": "rpos_section",
+		},
+		{
 			"fieldname": "rpos_min_redeem_points",
 			"fieldtype": "Int",
 			"label": "Minimum Balance to Spend",
 			"default": "100",
 			"description": "A customer spends nothing until they hold at least this many points.",
-			"insert_after": "rpos_section",
+			"depends_on": "rpos_spend_as_money",
+			"insert_after": "rpos_spend_as_money",
 		},
 		{
 			"fieldname": "rpos_max_redeem_percent",
@@ -621,6 +632,7 @@ CUSTOM_FIELDS = {
 			"label": "Most of a Bill Points May Pay",
 			"default": "50",
 			"description": "Taken of what is left after the offers and any discount.",
+			"depends_on": "rpos_spend_as_money",
 			"insert_after": "rpos_min_redeem_points",
 		},
 	],
@@ -1210,3 +1222,6 @@ def after_migrate():
 	frappe.db.add_index(SALE, ["rpos_branch", "rpos_posting_batch"], "rpos_unposted")
 	# `D-321` — what is on bills still open, for the same count.
 	frappe.db.add_index("Restaurant Order", ["branch", "status"], "rpos_open_bills")
+	# `D-455` — a guest's balance, on every bill with a customer; and spending it
+	# locks what it reads, which without this is every guest's points.
+	frappe.db.add_index("Loyalty Point Entry", ["customer", "loyalty_program"], "rpos_guest_points")

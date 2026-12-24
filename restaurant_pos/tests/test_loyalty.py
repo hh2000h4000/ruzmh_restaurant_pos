@@ -47,6 +47,7 @@ def _ensure_program(company: str) -> str:
 		"conversion_factor": POINT_VALUE,
 		"expiry_duration": DAYS,
 		"company": company,
+		"rpos_spend_as_money": 1,
 		"rpos_min_redeem_points": MINIMUM,
 		"rpos_max_redeem_percent": MOST_OF_A_BILL,
 	}
@@ -454,6 +455,210 @@ class TestSpending(LoyaltyTestBase):
 		self._settle(order, points=200)
 
 		self.assertIn("200", self._invoice(order).remarks)
+
+
+class TestRewards(LoyaltyTestBase):
+	"""A free coffee for so many points — both numbers the restaurant's own (`D-454`)."""
+
+	COST = 120
+
+	def setUp(self):
+		super().setUp()
+		# Read by every bill, so an offer another test left would be on these too.
+		frappe.db.set_value("Restaurant Promotion", {"is_active": 1}, "is_active", 0)
+
+	def _reward(self, **fields):
+		return frappe.get_doc(
+			{
+				"doctype": "Restaurant Promotion",
+				"title": "Free coffee",
+				"title_ar": "قهوة مجانية",
+				"is_active": 1,
+				"promotion_type": "free_item",
+				"free_item": ITEM,
+				"free_qty": 1,
+				"apply_to": "all",
+				"item_scope": "all",
+				"points_cost": self.COST,
+			}
+			| fields
+		).insert(ignore_permissions=True)
+
+	def _take(self, order, reward, points: int = 0) -> dict:
+		order.chosen_promotion = reward.name
+		totals.calculate(order)
+		due = order.total_amount
+		result = service.process_payment(
+			frappe.get_doc("Restaurant Order", order.name),
+			payments=[{"method": CASH, "amount": due}],
+			promotion=reward.name,
+			loyalty_points=points,
+		)
+		order.reload()
+		return result
+
+	def _shown(self, order) -> dict:
+		return loyalty.on_the_bill(order)["loyalty"]["rewards"][0]
+
+	def test_the_item_comes_free_and_its_points_leave(self):
+		reward, guest = self._reward(), self._guest()
+		self._give(guest, 130)
+		order = self._bill(guest, qty=2)
+		each = flt(order.items[0].amount) / 2
+
+		result = self._take(order, reward)
+
+		self.assertAlmostEqual(flt(order.discount_amount), each, places=2)
+		self.assertEqual(order.reward_points, self.COST)
+		earned = result["loyalty_points_earned"]
+		self.assertEqual(earned, math.floor(flt(self._invoice(order).net_total)))
+		self.assertEqual(self._balance(guest), 130 - self.COST + earned)
+		self.assertIn(str(self.COST), self._invoice(order).remarks)
+
+		details = frappe.parse_json(
+			frappe.db.get_value(
+				"POS Audit Log",
+				{"restaurant_order": order.name, "action_type": "loyalty_redeemed"},
+				"details",
+			)
+		)
+		self.assertEqual((details["reward"], details["points"]), (reward.name, self.COST))
+		self.assertAlmostEqual(details["amount"], each, places=2)
+
+	def test_a_bill_that_is_only_the_free_item_closes_at_nothing(self):
+		"""Its price is its own minimum, and the half-a-bill limit is not its."""
+		reward, guest = self._reward(points_cost=10), self._guest()
+		self._give(guest, 10)
+		order = self._bill(guest)
+
+		order.chosen_promotion = reward.name
+		totals.calculate(order)
+		self.assertEqual(flt(order.total_amount), 0)
+		service.process_payment(
+			frappe.get_doc("Restaurant Order", order.name), payments=[], promotion=reward.name
+		)
+
+		self.assertEqual(self._balance(guest), 0)
+
+	def test_too_few_points_say_how_many_are_missing_and_are_refused(self):
+		reward, guest = self._reward(), self._guest()
+		self._give(guest, 30)
+		order = self._bill(guest)
+
+		self.assertEqual(self._shown(order)["missing"], self.COST - 30)
+		with self.assertRaises(frappe.ValidationError):
+			self._take(order, reward)
+		self.assertEqual(self._balance(guest), 30)
+
+	def test_it_is_worth_nothing_until_the_item_is_ordered(self):
+		other = frappe.db.get_value("Item", {"name": ("!=", ITEM)}, "name")
+		self._reward(free_item=other)
+		guest = self._guest()
+		self._give(guest, 500)
+
+		shown = self._shown(self._bill(guest))
+
+		self.assertEqual((shown["missing"], shown["benefit"]), (0, 0))
+
+	def test_it_is_never_taken_by_itself_nor_listed_among_the_offers(self):
+		from restaurant_pos.utils import promotions
+
+		reward, guest = self._reward(is_auto_apply=1), self._guest()
+		self._give(guest, 500)
+		order = self._bill(guest)
+		totals.calculate(order)
+
+		self.assertEqual(reward.is_auto_apply, 0)
+		self.assertEqual(flt(order.promotion_amount), 0)
+		self.assertEqual(promotions.offers_for(order), [])
+
+	def test_a_cashier_needs_no_managers_right_to_give_it(self):
+		from unittest.mock import patch
+
+		reward, guest = self._reward(), self._guest()
+		self._give(guest, 500)
+
+		with patch.object(service, "get_pos_permission_set", return_value=frappe._dict()):
+			self._take(self._bill(guest, qty=2), reward)
+
+	def test_the_points_buy_the_reward_or_come_off_as_money_not_both(self):
+		reward, guest = self._reward(), self._guest()
+		self._give(guest, 1000)
+
+		with self.assertRaises(frappe.ValidationError):
+			self._take(self._bill(guest, qty=8), reward, points=100)
+		self.assertEqual(self._balance(guest), 1000)
+
+	def test_a_walk_in_has_no_rewards(self):
+		reward = self._reward()
+		with self.assertRaises(frappe.ValidationError):
+			self._take(self._bill(None), reward)
+
+	def test_a_paid_bill_still_names_its_reward(self):
+		"""Its points have left the balance, and the bill must not forget why."""
+		from restaurant_pos.utils import promotions
+
+		reward, guest = self._reward(), self._guest()
+		self._give(guest, self.COST)
+		order = self._bill(guest, qty=2)
+		self._take(order, reward)
+		frappe.db.delete(LEDGER, {"customer": guest})
+
+		names = [row["name"] for row in promotions.on_the_bill(order)["promotions"]]
+		self.assertEqual(names, [reward.name])
+		self.assertTrue(promotions.per_line(order))
+
+	def test_a_minimum_the_bill_met_is_still_met_once_the_reward_is_off(self):
+		guest = self._guest()
+		self._give(guest, 500)
+		order = self._bill(guest, qty=2)
+		reward = self._reward(min_order_amount=flt(order.subtotal))
+
+		order.chosen_promotion = reward.name
+		totals.calculate(order)
+
+		self.assertGreater(self._shown(order)["benefit"], 0)
+
+	def test_a_full_return_gives_the_points_back(self):
+		reward, guest = self._reward(), self._guest()
+		self._give(guest, 130)
+		order = self._bill(guest, qty=2)
+		self._take(order, reward)
+
+		self._return(order, qty=2)
+
+		self.assertEqual(self._balance(guest), 130)
+
+	def test_a_program_whose_points_only_buy_rewards(self):
+		frappe.db.set_value("Loyalty Program", self.program, "rpos_spend_as_money", 0)
+		frappe.clear_document_cache("Loyalty Program", self.program)
+		self.addCleanup(frappe.clear_document_cache, "Loyalty Program", self.program)
+		reward, guest = self._reward(), self._guest()
+		self._give(guest, 1000)
+
+		shape = loyalty.on_the_bill(self._bill(guest, qty=8))["loyalty"]
+		self.assertEqual((shape["as_money"], shape["max_points"]), (0, 0))
+		with self.assertRaises(frappe.ValidationError):
+			self._settle(self._bill(guest, qty=8), points=100)
+		self._take(self._bill(guest, qty=2), reward)
+
+	def test_a_larger_size_is_paid_when_the_restaurant_says_so(self):
+		guest = self._guest()
+		self._give(guest, 500)
+		order = self._bill(guest)
+		row = order.items[0]
+		row.amount = flt(row.rate) + 6
+
+		reward = self._reward()
+		self.assertAlmostEqual(self._shown(order)["benefit"], flt(row.rate) + 6, places=2)
+
+		reward.free_base_price_only = 1
+		reward.save(ignore_permissions=True)
+		self.assertAlmostEqual(self._shown(order)["benefit"], flt(row.rate), places=2)
+
+	def test_a_reward_does_not_also_need_a_coupon(self):
+		with self.assertRaises(frappe.ValidationError):
+			self._reward(requires_coupon=1)
 
 
 class TestReturns(LoyaltyTestBase):

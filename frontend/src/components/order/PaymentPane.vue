@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 
 import { reductionsOn } from "@/api/order";
+import type { LoyaltyReward } from "@/api/order";
 import { ApiError } from "@/api/client";
 import * as paymentApi from "@/api/payment";
 import type {
@@ -513,6 +514,23 @@ watch(
 /** Spend as much as the bill can take, or tap again to spend nothing. */
 function toggleLoyalty(): void {
   loyaltyPoints.value = loyaltyPoints.value ? 0 : (loyalty.value?.max_points ?? 0);
+  if (loyaltyPoints.value && rewards.value.some((row) => row.name === chosenPromotion.value)) {
+    chosenPromotion.value = null;
+  }
+}
+
+const rewards = computed(() => loyalty.value?.rewards ?? []);
+
+/** A reward is the points' other use, so choosing one leaves none for money (`D-454`). */
+function chooseReward(name: string): void {
+  choosePromotion(name);
+  if (chosenPromotion.value) loyaltyPoints.value = 0;
+}
+
+function rewardNote(reward: LoyaltyReward): string {
+  if (reward.missing > 0) return t("pay.rewardMissing", { points: formatNumber(reward.missing, 0) });
+  if (reward.benefit <= 0) return t("pay.rewardNotOrdered");
+  return `−${money(reward.benefit)}`;
 }
 
 /**
@@ -1038,6 +1056,70 @@ async function askAgain(): Promise<void> {
             {{ t("pay.discounts") }}
           </h2>
 
+          <!-- **The customer's own points** (`FR-10.5`, `D-189`), first: a
+               free coffee below the fold is one nobody is told about (`D-454`). -->
+          <div
+            v-if="loyalty"
+            class="flex flex-col gap-2.5"
+          >
+            <p class="text-sm text-muted">
+              {{ t("pay.loyalty") }} ·
+              {{
+                loyalty.as_money === 0
+                  ? t("pay.loyaltyPoints", { points: formatNumber(loyalty.balance, 0) })
+                  : t("pay.loyaltyBalance", { points: formatNumber(loyalty.balance, 0), worth: money(loyalty.worth) })
+              }}
+            </p>
+            <!-- What the points buy, and how far off the rest is (`D-454`). -->
+            <button
+              v-for="reward in rewards"
+              :key="reward.name"
+              type="button"
+              data-reward
+              :disabled="reward.missing > 0 || reward.benefit <= 0"
+              class="flex min-h-12 items-center justify-between gap-3 rounded-[10px] border px-4 py-2 text-start disabled:cursor-not-allowed"
+              :class="
+                chosenPromotion === reward.name
+                  ? 'border-primary bg-primary text-primary-contrast'
+                  : 'border-line bg-surface enabled:hover:bg-background disabled:text-muted'
+              "
+              :aria-pressed="chosenPromotion === reward.name"
+              @click="chooseReward(reward.name)"
+            >
+              <span class="min-w-0">
+                <span class="block truncate text-sm">{{ pick(reward.title_ar, reward.title) }}</span>
+                <span class="block text-xs opacity-80">{{ t("pay.loyaltyPoints", { points: formatNumber(reward.points, 0) }) }}</span>
+              </span>
+              <span class="rpos-numeric shrink-0 text-sm">{{ rewardNote(reward) }}</span>
+            </button>
+            <button
+              v-if="loyalty.max_points > 0"
+              type="button"
+              data-loyalty
+              class="flex min-h-12 items-center justify-between gap-3 rounded-[10px] border px-4 text-start"
+              :class="loyaltyPoints ? 'border-primary bg-primary text-primary-contrast' : 'border-line bg-surface'"
+              :aria-pressed="loyaltyPoints > 0"
+              @click="toggleLoyalty"
+            >
+              <span class="text-sm">
+                {{ t("pay.loyaltyUse", { points: formatNumber(loyaltyPoints || loyalty.max_points, 0) }) }}
+              </span>
+              <span class="rpos-numeric shrink-0 text-sm">−{{
+                money(loyaltyPoints ? (preview?.loyalty_amount ?? loyalty.max_amount) : loyalty.max_amount)
+              }}</span>
+            </button>
+            <p
+              v-else-if="loyalty.as_money !== 0"
+              class="text-xs text-muted"
+            >
+              {{
+                loyalty.balance < loyalty.min_points
+                  ? t("pay.loyaltyBelowMinimum", { points: formatNumber(loyalty.min_points, 0) })
+                  : t("pay.loyaltyNothingFits")
+              }}
+            </p>
+          </div>
+
           <!-- `D-248` — the guest often produces the code here. A button that
                reads like the field, because the kiosk raises no keyboard and
                the code is typed on the coupon pad. -->
@@ -1149,43 +1231,6 @@ async function askAgain(): Promise<void> {
               class="text-xs text-muted"
             >
               {{ t("pay.promotionNeedsRight") }}
-            </p>
-          </div>
-
-          <!-- **The customer's own points** (`FR-10.5`, `D-189`). -->
-          <div
-            v-if="loyalty"
-            class="flex flex-col gap-2.5"
-          >
-            <p class="text-sm text-muted">
-              {{ t("pay.loyalty") }} ·
-              {{ t("pay.loyaltyBalance", { points: formatNumber(loyalty.balance, 0), worth: money(loyalty.worth) }) }}
-            </p>
-            <button
-              v-if="loyalty.max_points > 0"
-              type="button"
-              data-loyalty
-              class="flex min-h-12 items-center justify-between gap-3 rounded-[10px] border px-4 text-start"
-              :class="loyaltyPoints ? 'border-primary bg-primary text-primary-contrast' : 'border-line bg-surface'"
-              :aria-pressed="loyaltyPoints > 0"
-              @click="toggleLoyalty"
-            >
-              <span class="text-sm">
-                {{ t("pay.loyaltyUse", { points: formatNumber(loyaltyPoints || loyalty.max_points, 0) }) }}
-              </span>
-              <span class="rpos-numeric shrink-0 text-sm">−{{
-                money(loyaltyPoints ? (preview?.loyalty_amount ?? loyalty.max_amount) : loyalty.max_amount)
-              }}</span>
-            </button>
-            <p
-              v-else
-              class="text-xs text-muted"
-            >
-              {{
-                loyalty.balance < loyalty.min_points
-                  ? t("pay.loyaltyBelowMinimum", { points: formatNumber(loyalty.min_points, 0) })
-                  : t("pay.loyaltyNothingFits")
-              }}
             </p>
           </div>
         </section>

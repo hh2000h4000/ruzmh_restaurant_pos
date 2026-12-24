@@ -209,8 +209,14 @@ def balance_of(card_number: str) -> float:
 	return _ledger_balance(card) if card else 0.0
 
 
-def _ledger_balance(card: str) -> float:
-	rows = frappe.get_all("POS Gift Card Entry", filters={"gift_card": card}, fields=["entry_type", "amount"])
+def _ledger_balance(card: str, for_update: bool = False) -> float:
+	"""``for_update`` reads what is committed now, not as of this request's first question (`D-455`)."""
+	rows = frappe.qb.get_query(
+		"POS Gift Card Entry",
+		filters={"gift_card": card},
+		fields=["entry_type", "amount"],
+		for_update=for_update,
+	).run(as_dict=True)
 	added = sum(flt(row.amount) for row in rows if row.entry_type in ADDS)
 	spent = sum(flt(row.amount) for row in rows if row.entry_type in TAKES)
 	return money(added - spent)
@@ -749,10 +755,17 @@ def assert_spendable(payments: list[dict]) -> None:
 	Refused here rather than after posting: an invoice submitted against a card
 	that turns out to be empty is a sale with no money behind it, and undoing one
 	is a credit note somebody has to explain.
+
+	**The card is locked first** (`D-455`): two tills taking one card at the same
+	moment both read the full balance, and both spent it.
 	"""
 	for row in card_rows(payments):
 		card = find(row["gift_card"])
-		balance = _ledger_balance(card.name)
+		try:
+			frappe.db.get_value("POS Gift Card", card.name, "name", for_update=True)
+			balance = _ledger_balance(card.name, for_update=True)
+		except frappe.QueryDeadlockError:
+			frappe.throw(_("This gift card was used a moment ago. Nothing has been charged — try again."))
 		if flt(row["amount"]) > balance + 0.001:
 			frappe.throw(
 				_("Gift card {0} has {1} left.").format(card.card_number, f"{money(balance):.2f}"),
@@ -901,7 +914,7 @@ def _write_entry(
 		}
 	).insert(ignore_permissions=True)
 
-	balance = _ledger_balance(card.name)
+	balance = _ledger_balance(card.name, for_update=True)
 	entry.db_set("balance_after", balance, update_modified=False)
 	frappe.db.set_value("POS Gift Card", card.name, "balance", balance, update_modified=False)
 	return entry

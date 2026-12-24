@@ -720,10 +720,19 @@ def _apply_promotion(order, promotion: str | None) -> None:
 	if not promotion:
 		return
 
+	from restaurant_pos.utils import promotions
+
+	# `D-454` — a reward is bought with the guest's own points, so it takes no
+	# manager's right, as spending points as money takes none. The spending is
+	# audited where the points leave (`loyalty.settle`).
+	if promotions.cost_of(promotion):
+		if promotion not in {row.name for row in promotions.active_for(order)}:
+			frappe.throw(_("That reward cannot be used on this bill. Check the points and the item."))
+		order.chosen_promotion = promotion
+		return
+
 	if not get_pos_permission_set().get("can_manual_promotion"):
 		frappe.throw(_("You are not allowed to choose a promotion by hand."))
-
-	from restaurant_pos.utils import promotions
 
 	if promotion not in {offer["name"] for offer in promotions.offers_for(order)}:
 		frappe.throw(_("That promotion does not apply to this bill."))
@@ -878,8 +887,9 @@ def _create_sales_invoice(order, payments):
 
 	# The figure alone is a discount nobody can explain from the invoice; the
 	# remark names what paid for it, as the promotion's does.
-	if cint(order.get("loyalty_points")):
-		invoice.remarks = f"{invoice.remarks} | {_('Loyalty points')}: {cint(order.loyalty_points)}"
+	points = cint(order.get("loyalty_points")) or cint(order.get("reward_points"))
+	if points:
+		invoice.remarks = f"{invoice.remarks} | {_('Loyalty points')}: {points}"
 
 	invoice.flags.ignore_permissions = True
 	invoice.insert()

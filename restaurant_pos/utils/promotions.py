@@ -34,7 +34,7 @@ Refs: FR-11.1, FR-11.2, BR-032, BR-033, BR-034, BR-035, D-163
 from datetime import timedelta
 
 import frappe
-from frappe.utils import flt, get_datetime, getdate, nowtime
+from frappe.utils import cint, flt, get_datetime, getdate, nowtime
 
 #: Columns of `Restaurant Promotion` the engine reads. Named so a schema change
 #: that drops one fails here rather than silently evaluating to nothing.
@@ -57,9 +57,11 @@ FIELDS = (
 	"free_item",
 	"free_item_group",
 	"free_qty",
+	"free_base_price_only",
 	"apply_to",
 	"item_scope",
 	"requires_coupon",
+	"points_cost",
 )
 
 #: The weekday checkboxes, in `datetime.weekday()` order.
@@ -88,8 +90,8 @@ def active_for(order, total: float | None = None) -> list[frappe._dict]:
 	than read off the order, because the caller inside `totals.calculate` is
 	**part way through working that figure out** — reading `order.total_amount`
 	there gets the previous save's number, and a bill that had just crossed the
-	minimum did not qualify. Defaults to the stored total for a caller that is
-	only asking what is on offer.
+	minimum did not qualify. A caller only asking what is on offer gets the same
+	measure, worked back from the bill (:func:`_before_offers`).
 
 	Ordered the way they compete: priority first, then the bigger discount. The
 	caller takes the head of the list, which is why the ordering is here and not
@@ -102,8 +104,16 @@ def active_for(order, total: float | None = None) -> list[frappe._dict]:
 		fields=list(FIELDS),
 	)
 
-	measured = flt(order.total_amount) if total is None else flt(total)
+	measured = _before_offers(order) if total is None else flt(total)
 	eligible = [row for row in candidates if _applies(row, order, measured, moment)]
+	# `D-454` — a reward the guest cannot pay for is not on offer. A paid bill's
+	# reward stands: its points have left the balance, because it was taken.
+	if any(cint(row.points_cost) for row in eligible) and not order.get("sales_invoice"):
+		from restaurant_pos.utils import loyalty
+
+		held = loyalty.held(order)
+		eligible = [row for row in eligible if cint(row.points_cost) <= held]
+
 	for row in eligible:
 		row.benefit = benefit_of(row, order)
 
@@ -116,6 +126,59 @@ def active_for(order, total: float | None = None) -> list[frappe._dict]:
 	# every reward: an offer whose free drink is not on the ticket takes nothing
 	# off, and showing it to a cashier would be offering what cannot be given.
 	return [row for row in eligible if flt(row.benefit) > 0]
+
+
+def _before_offers(order) -> float:
+	"""What the bill comes to before any offer or points — the figure a minimum spend is read on.
+
+	The stored total has the offers already taken off it: a bill of 50 that met a
+	minimum of 50 no longer met it once its own ten percent was off, so the offer
+	came off the total and its name off the screen (`D-454`).
+	"""
+	return flt(
+		flt(order.subtotal)
+		- flt(order.discount_amount)
+		+ flt(order.promotion_amount)
+		+ flt(order.get("loyalty_amount")),
+		2,
+	)
+
+
+def cost_of(promotion: str | None) -> int:
+	"""The points this offer is bought with, 0 when it is an ordinary offer (`D-454`)."""
+	if not promotion:
+		return 0
+
+	return cint(frappe.get_cached_value("Restaurant Promotion", promotion, "points_cost"))
+
+
+def rewards_for(order, held: int) -> list[dict]:
+	"""What the guest's points buy on this bill, and what is still missing (`D-454`).
+
+	Those out of reach are listed too: "90 more" is why a guest comes back. The
+	conditions are any other offer's — dates, hours, branch, minimum — so a
+	reward that is not on today is not shown at all.
+	"""
+	moment, measured = get_datetime(), _before_offers(order)
+	rows = frappe.get_all(
+		"Restaurant Promotion",
+		filters={"is_active": 1, "promotion_type": ("in", SUPPORTED), "points_cost": (">", 0)},
+		fields=list(FIELDS),
+		order_by="points_cost asc",
+	)
+	return [
+		{
+			"name": row.name,
+			"title": row.title,
+			"title_ar": row.title_ar,
+			"points": cint(row.points_cost),
+			"missing": max(0, cint(row.points_cost) - held),
+			# Zero until the item it gives is on the bill: an offer never adds one.
+			"benefit": benefit_of(row, order) if _eligible_amount(row, order) > 0 else 0.0,
+		}
+		for row in rows
+		if _is_on(row, order, measured, moment)
+	]
 
 
 def applied_to(order, total: float | None = None) -> list:
@@ -336,8 +399,10 @@ def _free_units(promotion, order) -> dict[int, float]:
 	return _cheapest(units, (len(units) // (buy + get)) * get)
 
 
-def _units_of(lines: list) -> list[tuple[float, int]]:
+def _units_of(lines: list, base_only: bool = False) -> list[tuple[float, int]]:
 	"""One entry per unit, priced, with the line it came from.
+
+	``base_only`` leaves out what a size or an extra added to the dish (`D-454`).
 
 	**Offers of this kind count units, not lines**: a line of three burgers is
 	three chances at a threshold, and a guest who took two juices and a water
@@ -350,6 +415,8 @@ def _units_of(lines: list) -> list[tuple[float, int]]:
 			continue
 
 		each = flt(row.amount) / flt(row.qty)
+		if base_only:
+			each = min(each, flt(row.rate))
 		units.extend((each, row.idx) for _ in range(count))
 
 	return units
@@ -404,7 +471,8 @@ def _free_reward_units(promotion, order) -> dict[int, float]:
 	else:
 		return {}
 
-	return _cheapest(_units_of(lines), max(1, int(promotion.free_qty or 1)))
+	units = _units_of(lines, base_only=bool(promotion.free_base_price_only))
+	return _cheapest(units, max(1, int(promotion.free_qty or 1)))
 
 
 def blocks_a_discount(order) -> str:
@@ -505,7 +573,8 @@ def offers_for(order) -> list[dict]:
 	The automatic ones are here too, and deliberately: where two of them apply,
 	the engine picks by priority and the cashier may still have a reason to want
 	the other. What is *not* here is anything the bill does not qualify for —
-	choosing does not exempt a promotion from its own conditions.
+	choosing does not exempt a promotion from its own conditions. Nor what is
+	bought with points, which is listed with the guest's balance (`rewards_for`).
 	"""
 	return [
 		{
@@ -517,6 +586,7 @@ def offers_for(order) -> list[dict]:
 			"is_chosen": 1 if row.name == order.get("chosen_promotion") else 0,
 		}
 		for row in active_for(order)
+		if not cint(row.points_cost)
 	]
 
 
@@ -625,6 +695,11 @@ def on_the_bill(order) -> dict:
 
 
 def _applies(promotion, order, total: float, moment) -> bool:
+	"""Its conditions, and something on the bill for it to come off."""
+	return _is_on(promotion, order, total, moment) and _eligible_amount(promotion, order) > 0
+
+
+def _is_on(promotion, order, total: float, moment) -> bool:
 	"""Every condition, in the order that rejects most cheaply."""
 	return (
 		_unlocked(promotion, order)
@@ -633,7 +708,6 @@ def _applies(promotion, order, total: float, moment) -> bool:
 		and _within_hours(promotion)
 		and _meets_minimum(promotion, total)
 		and _in_scope(promotion, order)
-		and _eligible_amount(promotion, order) > 0
 	)
 
 

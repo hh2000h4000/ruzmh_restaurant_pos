@@ -106,7 +106,16 @@ def consume(order) -> None:
 	if not coupon or order.get("coupon_spent") or not _gave_something(order, coupon):
 		return
 
-	frappe.db.set_value("POS Coupon", coupon, "used", _used(coupon) + 1, update_modified=False)
+	# **Asked again here, under a lock** (`D-455`). It was asked only when the code
+	# went on the bill, so one single-use code on two open bills paid for both.
+	try:
+		limit, used = frappe.db.get_value("POS Coupon", coupon, ["max_uses", "used"], for_update=True)
+	except frappe.QueryDeadlockError:
+		limit, used = 1, 1
+	if int(limit or 0) and int(used or 0) >= int(limit):
+		frappe.throw(_("This coupon has been used on another bill. Take it off, then take the payment."))
+
+	frappe.db.set_value("POS Coupon", coupon, "used", int(used or 0) + 1, update_modified=False)
 	order.db_set("coupon_spent", 1, update_modified=False)
 
 
@@ -115,10 +124,6 @@ def _gave_something(order, coupon: str) -> bool:
 
 	offer = frappe.get_cached_value("POS Coupon", coupon, "promotion")
 	return any(row.name == offer for row in promotions.applied_to(order))
-
-
-def _used(coupon: str) -> int:
-	return int(frappe.db.get_value("POS Coupon", coupon, "used") or 0)
 
 
 def _assert_usable(coupon) -> None:

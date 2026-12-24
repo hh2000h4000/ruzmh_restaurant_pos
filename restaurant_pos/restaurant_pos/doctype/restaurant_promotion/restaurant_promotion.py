@@ -4,13 +4,14 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, get_timedelta, getdate
+from frappe.utils import cint, flt, get_timedelta, getdate
 
 
 class RestaurantPromotion(Document):
 	def validate(self):
 		self.validate_validity_window()
 		self.validate_benefit()
+		self.validate_points_cost()
 		self.validate_apply_to()
 		self.validate_item_scope()
 
@@ -84,6 +85,19 @@ class RestaurantPromotion(Document):
 
 		if flt(self.min_order_amount) < 0:
 			frappe.throw(_("A minimum order amount cannot be negative."))
+
+	def validate_points_cost(self):
+		"""A reward is asked for, never taken by itself (`D-454`)."""
+		if cint(self.points_cost) < 0:
+			frappe.throw(_("The cost in points cannot be negative."))
+
+		if not cint(self.points_cost):
+			return
+
+		if self.requires_coupon:
+			frappe.throw(_("An offer is opened by a coupon or bought with points, not both."))
+
+		self.is_auto_apply = 0
 
 	def validate_apply_to(self):
 		scoped_tables = {

@@ -43,6 +43,7 @@
   "promotion_split",
   "loyalty_points",
   "loyalty_amount",
+  "reward_points",
   "loyalty_points_earned",
   "totals_cb",
   "discount_approved_by",
@@ -317,6 +318,15 @@
    "fieldname": "loyalty_amount",
    "fieldtype": "Currency",
    "label": "Loyalty Amount",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Points the reward on this bill cost its customer (D-454). What it took off is in `promotion_split`.",
+   "fieldname": "reward_points",
+   "fieldtype": "Int",
+   "label": "Points Spent on a Reward",
    "no_copy": 1,
    "read_only": 1
   },

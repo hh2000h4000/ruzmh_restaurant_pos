@@ -47,8 +47,7 @@ ORDER_FIELDS = [
 	"closed_at",
 	"sales_invoice",
 	"discount_amount",
-	"promotion",
-	"promotion_amount",
+	*reporting.OFFER_FIELDS,
 	"coupon",
 	"loyalty_amount",
 	"discount_approved_by",
@@ -118,7 +117,7 @@ def _bills(orders: list, credits: list[str]) -> dict[str, dict]:
 		| {row.owner for row in invoices.values()}
 	)
 	titles = _titles({order.order_type for order in by_invoice.values()})
-	offers = _offers({order.promotion for order in orders})
+	offers = _offers({name for order in orders for name in reporting.offers_on(order)})
 
 	bills = {}
 	for name, invoice in invoices.items():
@@ -152,11 +151,17 @@ def _bills(orders: list, credits: list[str]) -> dict[str, dict]:
 def _reductions(order, offers: dict, names_of: dict) -> dict:
 	"""The bill's one discount figure taken apart (`D-163`, `D-189`)."""
 	offer = flt(order.promotion_amount)
+	taken = reporting.offers_on(order) if offer else {}
 	points = flt(order.loyalty_amount)
 	manual = flt(flt(order.discount_amount) - offer - points, 2)
 	return {
 		"discount": flt(order.discount_amount, 2),
-		"offer": offers.get(order.promotion, order.promotion) if offer else None,
+		# Every offer that touched it, with its own part when there are several (`D-450`).
+		"offer": "، ".join(
+			offers.get(name, name) + (f" {amount:.2f}" if len(taken) > 1 else "")
+			for name, amount in taken.items()
+		)
+		or None,
 		"coupon": order.coupon if offer else None,
 		"offer_amount": flt(offer, 2),
 		"manual_discount": manual if manual > 0 else 0.0,

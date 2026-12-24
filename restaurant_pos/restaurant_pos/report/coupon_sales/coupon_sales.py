@@ -13,10 +13,14 @@ decision is made about — one influencer may hold two hundred single-use codes,
 and two hundred rows answer nothing. The per-code view is a tick away for the
 case where a code is suspected of being shared.
 
+**Only a code that took something off**, and only what its own offer took
+(`D-450`): a second offer on the same bill is not the influencer's doing, and a
+code typed onto a bill it did not fit brought nobody (`D-339`).
+
 **Dated like all the money here** (`D-217`): a bill counts in the period it was
 settled.
 
-Refs: FR-11.2, D-217, D-248
+Refs: FR-11.2, D-217, D-248, D-450
 """
 
 import frappe
@@ -31,18 +35,20 @@ def execute(filters=None):
 	from_date, to_date = reporting.window(filters)
 
 	orders = reporting.settled_orders(
-		filters, from_date, to_date, ["coupon", "total_amount", "promotion_amount"]
+		filters, from_date, to_date, ["coupon", "total_amount", "sales_invoice", *reporting.OFFER_FIELDS]
 	)
 	used = [row for row in orders if row.coupon]
 	if filters.campaign or filters.coupon:
 		used = _narrowed(used, filters)
 
-	rows = _tally(used, by_campaign=not filters.group_by_coupon)
+	rows = _tally(
+		used, reporting.paid_back(filters, from_date, to_date), by_campaign=not filters.group_by_coupon
+	)
 	takings = sum(row["sales"] for row in rows)
 	for row in rows:
 		row["share"] = flt(row["sales"] / takings * 100, 2) if takings else 0.0
 
-	return _columns(by_campaign=not filters.group_by_coupon), rows
+	return _columns(by_campaign=not filters.group_by_coupon), ([*rows, _total(rows)] if rows else rows)
 
 
 def _narrowed(orders: list, filters) -> list:
@@ -57,7 +63,7 @@ def _narrowed(orders: list, filters) -> list:
 	return [row for row in orders if row.coupon in wanted]
 
 
-def _tally(orders: list, *, by_campaign: bool) -> list[dict]:
+def _tally(orders: list, back: dict[str, float], *, by_campaign: bool) -> list[dict]:
 	if not orders:
 		return []
 
@@ -73,25 +79,50 @@ def _tally(orders: list, *, by_campaign: bool) -> list[dict]:
 	tally: dict[str, dict] = {}
 	for order in orders:
 		code = codes.get(order.coupon)
-		if not code:
+		given = reporting.offers_on(order).get(code.promotion) if code else None
+		if not given:
 			continue
 
 		key = (code.campaign or _("No campaign")) if by_campaign else code.name
 		row = tally.setdefault(
 			key,
-			{"campaign": code.campaign, "promotion": code.promotion, "bills": 0, "sales": 0.0, "given": 0.0}
+			{
+				"campaign": code.campaign,
+				"promotion": code.promotion,
+				"bills": 0,
+				"sales": 0.0,
+				"given": 0.0,
+				"returns": 0.0,
+			}
 			| ({} if by_campaign else {"coupon": code.name, "coupon_code": code.coupon_code}),
 		)
 		row["bills"] += 1
 		row["sales"] += flt(order.total_amount)
-		row["given"] += flt(order.promotion_amount)
+		row["given"] += given
+		row["returns"] += back.get(order.sales_invoice, 0.0)
 
 	for row in tally.values():
-		row["sales"] = flt(row["sales"], 2)
-		row["given"] = flt(row["given"], 2)
-		row["average"] = flt(row["sales"] / row["bills"], 2) if row["bills"] else 0.0
+		_finish(row)
 
 	return sorted(tally.values(), key=lambda row: row["sales"], reverse=True)
+
+
+def _finish(row: dict) -> None:
+	for figure in ("sales", "given", "returns"):
+		row[figure] = flt(row[figure], 2)
+	row["net"] = flt(row["sales"] - row["returns"], 2)
+	row["average"] = flt(row["sales"] / row["bills"], 2)
+
+
+def _total(rows: list[dict]) -> dict:
+	"""Its own, because Frappe's total row adds the averages up (`D-244`)."""
+	total = {
+		"campaign": _("Period Total"),
+		"share": 100.0,
+		**{figure: sum(row[figure] for row in rows) for figure in ("bills", "sales", "given", "returns")},
+	}
+	_finish(total)
+	return total
 
 
 def _columns(*, by_campaign: bool) -> list[dict]:
@@ -121,6 +152,8 @@ def _columns(*, by_campaign: bool) -> list[dict]:
 		},
 		{"fieldname": "bills", "label": _("Bills"), "fieldtype": "Int", "width": 90},
 		{"fieldname": "sales", "label": _("Sales"), "fieldtype": "Currency", "width": 150},
+		{"fieldname": "returns", "label": _("Refunded"), "fieldtype": "Currency", "width": 120},
+		{"fieldname": "net", "label": _("Net"), "fieldtype": "Currency", "width": 140},
 		{"fieldname": "given", "label": _("Given Away"), "fieldtype": "Currency", "width": 150},
 		{"fieldname": "average", "label": _("Average Bill"), "fieldtype": "Currency", "width": 140},
 		{"fieldname": "share", "label": _("Share of Sales %"), "fieldtype": "Float", "width": 140},

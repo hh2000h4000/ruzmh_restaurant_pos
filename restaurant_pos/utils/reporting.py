@@ -17,7 +17,7 @@ Refs: FR-11.2, D-217, D-243
 
 import frappe
 from frappe import _
-from frappe.utils import getdate
+from frappe.utils import flt, getdate
 
 from restaurant_pos.utils.bulk import get_all_in
 from restaurant_pos.utils.sale_doc import SALE
@@ -99,3 +99,42 @@ def credit_notes(filters, from_date: str, to_date: str) -> list[str]:
 	)
 
 	return [row.name for row in credits if row.return_against in in_scope]
+
+
+#: What `offers_on` reads from a bill.
+OFFER_FIELDS = ["promotion", "promotion_amount", "promotion_split"]
+
+
+def offers_on(order) -> dict[str, float]:
+	"""Each offer on a bill and what it took off (`D-450`).
+
+	A bill settled before the split was kept says one name and the whole, so it
+	still reads that way.
+	"""
+	split = frappe.parse_json(order.promotion_split or "{}")
+	if split:
+		return {name: flt(amount) for name, amount in split.items() if flt(amount)}
+	return (
+		{order.promotion: flt(order.promotion_amount)}
+		if order.promotion and flt(order.promotion_amount)
+		else {}
+	)
+
+
+def paid_back(filters, from_date: str, to_date: str) -> dict[str, float]:
+	"""What each sale's guest was handed back inside the window, by the sale's invoice."""
+	credits = credit_notes(filters, from_date, to_date)
+	back: dict[str, float] = {}
+	for note in (
+		get_all_in(
+			SALE,
+			filters={"name": ("in", credits)},
+			fields=["return_against", "rounded_total", "grand_total"],
+		)
+		if credits
+		else []
+	):
+		back[note.return_against] = back.get(note.return_against, 0.0) + abs(
+			flt(note.rounded_total or note.grand_total)
+		)
+	return back

@@ -469,23 +469,26 @@ def per_line(order) -> dict[int, float]:
 	if not raw:
 		return {}
 
-	earned = flt(sum(raw.values()), 2)
-	if earned <= 0:
+	return scaled(raw, total)
+
+
+def scaled(parts: dict, total: float) -> dict:
+	"""``parts`` brought down to sum to ``total`` exactly, the last taking the remainder.
+
+	For the marks on the lines and for each offer's part of the bill (`D-450`):
+	one arithmetic, so the two cannot disagree about a capped bill.
+	"""
+	earned = flt(sum(parts.values()), 2)
+	if earned <= 0 or total <= 0:
 		return {}
 
-	# The ordinary case: nothing was capped, so the shares stand as priced.
+	# The ordinary case: nothing was capped, so the parts stand as priced.
 	if earned == total:
-		return raw
+		return parts
 
-	idx = list(raw)
-	shares: dict[int, float] = {}
-	running = 0.0
-	for line in idx[:-1]:
-		share = flt(total * raw[line] / earned, 2)
-		shares[line] = share
-		running = flt(running + share, 2)
-
-	shares[idx[-1]] = flt(total - running, 2)
+	*head, last = parts
+	shares = {key: flt(total * parts[key] / earned, 2) for key in head}
+	shares[last] = flt(total - sum(shares.values()), 2)
 	return shares
 
 
@@ -577,6 +580,7 @@ def on_the_bill(order) -> dict:
 	# unanswerable report as no name at all: the guest points at a dish the named
 	# offer never touched. The screens draw the first and can list the rest.
 	applied = applied_to(order) if flt(order.promotion_amount) else []
+	split = frappe.parse_json(order.get("promotion_split") or "{}")
 
 	# **And the code that unlocked it, when one did** (`D-248`). A guest asks why
 	# the discount is there and the cashier has to be able to point at the coupon
@@ -607,7 +611,8 @@ def on_the_bill(order) -> dict:
 				"name": row.name,
 				"title": row.title or "",
 				"title_ar": row.title_ar or "",
-				"amount": flt(row.benefit),
+				# As it was taken, after the cap a discount by hand puts on it (`D-450`).
+				"amount": flt(split.get(row.name, row.benefit)),
 			}
 			for row in applied
 		],

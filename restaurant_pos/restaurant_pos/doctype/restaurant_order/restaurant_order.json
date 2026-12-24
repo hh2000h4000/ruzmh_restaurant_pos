@@ -40,6 +40,7 @@
   "discount_amount",
   "promotion",
   "promotion_amount",
+  "promotion_split",
   "loyalty_points",
   "loyalty_amount",
   "loyalty_points_earned",
@@ -295,6 +296,14 @@
    "read_only": 1
   },
   {
+   "description": "What each offer took off this bill, by its record: the parts of `promotion_amount` (D-450).",
+   "fieldname": "promotion_split",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Promotion Split",
+   "read_only": 1
+  },
+  {
    "default": "0",
    "description": "Points the customer spent on this bill (FR-10.5, D-189). Input, like `chosen_promotion`: set at the payment screen and checked against the balance there.",
    "fieldname": "loyalty_points",
@@ -459,7 +468,7 @@
  "index_web_pages_for_search": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-10-23 10:00:00.000000",
+ "modified": "2026-12-24 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "Restaurant Order",

@@ -277,6 +277,31 @@ class TheCampaignCanBeMeasured(CouponTestBase):
 		self.assertEqual(len(campaigns), 1, "one influencer, one row")
 		self.assertEqual(len(codes), 2, "and the codes behind it when asked")
 
+	def test_the_last_line_averages_the_bills_and_not_the_averages(self):
+		"""`D-450` — Frappe's total row added each campaign's average to the next."""
+		self._coupon(code="RPOSTEST1", max_uses=0)
+		self._coupon(code="RPOSTEST2", max_uses=0)
+		self._sold_with("RPOSTEST1")
+		self._sold_with("RPOSTEST2")
+
+		*rows, total = self._report(group_by_coupon=1)
+
+		self.assertGreater(len(rows), 1)
+		self.assertEqual(total["bills"], sum(row["bills"] for row in rows))
+		self.assertEqual(total["average"], frappe.utils.flt(total["sales"] / total["bills"], 2))
+		self.assertFalse(frappe.db.get_value("Report", "Coupon Sales", "add_total_row"))
+
+	def test_a_code_that_took_nothing_off_brought_no_bill(self):
+		self._coupon(max_uses=0)
+		order = self._bill()
+		coupons.attach(order, "RPOSTEST1")
+		self._pay(order.reload())
+		before = sum(row["bills"] for row in self._report()[:-1])
+
+		frappe.db.set_value("Restaurant Order", order.name, {"promotion_amount": 0, "promotion_split": None})
+
+		self.assertEqual(sum(row["bills"] for row in self._report()[:-1]), before - 1)
+
 	def test_a_bill_with_no_code_is_not_in_it(self):
 		self._coupon(max_uses=0)
 		before = sum(row["bills"] for row in self._report())

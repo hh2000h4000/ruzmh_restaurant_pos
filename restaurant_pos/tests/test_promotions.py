@@ -27,9 +27,11 @@ from frappe.utils import flt
 
 from restaurant_pos.api import order as api_order
 from restaurant_pos.api import payment as api_payment
+from restaurant_pos.restaurant_pos.report.invoice_sales import invoice_sales
+from restaurant_pos.restaurant_pos.report.promotion_sales import promotion_sales
 from restaurant_pos.tests.test_order import ITEM, OrderTestBase, _make_cashier
 from restaurant_pos.tests.test_payment import CASH
-from restaurant_pos.utils import activity, promotions, totals
+from restaurant_pos.utils import activity, promotions, reporting, totals
 from restaurant_pos.utils import order as orders
 from restaurant_pos.utils import payment as payment_service
 from restaurant_pos.utils.sale_doc import SALE
@@ -1425,6 +1427,52 @@ class TwoOffersOnOneBill(BuyTwoGetTheThirdFree):
 
 		self.assertEqual(order.promotion_amount, 2.0, "only what the discount left")
 		self.assertEqual(flt(sum(promotions.per_line(order).values()), 2), 2.0)
+		split = frappe.parse_json(order.promotion_split)
+		self.assertEqual(len(split), 2)
+		self.assertEqual(flt(sum(split.values()), 2), 2.0, "each offer's part comes down with it")
+
+	def test_each_offer_keeps_its_own_part_after_the_offers_are_gone(self):
+		"""`D-450` — the report read one name and gave it the whole discount."""
+		grills = self._on(ITEM, title="RPOS test grills", discount_value=20)  # 5.00
+		drinks = self._on(self.cheap_item, title="RPOS test drinks", discount_value=10)  # 0.50
+		order = self._two_line_bill()
+		api_payment.process_payment(
+			order.name, payments=[{"method": CASH, "amount": flt(order.total_amount)}]
+		)
+		order.reload()
+		frappe.db.set_value(
+			"Restaurant Promotion", {"name": ("in", (grills.name, drinks.name))}, "is_active", 0
+		)
+		frappe.clear_cache(doctype="Restaurant Promotion")
+
+		today = {"from_date": frappe.utils.today(), "to_date": frappe.utils.today()}
+		rows = promotion_sales.execute(today)[1]
+		by_offer = {row["promotion"]: row for row in rows}
+
+		self.assertEqual(by_offer[grills.name]["given"], 5.0)
+		self.assertEqual(by_offer[drinks.name]["given"], 0.5)
+		self.assertEqual(by_offer[drinks.name]["bills"], 1)
+		bills = {
+			row.name
+			for row in reporting.settled_orders(
+				frappe._dict(), today["from_date"], today["to_date"], ["name", *reporting.OFFER_FIELDS]
+			)
+			if reporting.offers_on(row)
+		}
+		self.assertEqual(rows[-1]["bills"], len(bills), "a bill of two offers is one bill")
+
+		row = next(
+			row
+			for row in invoice_sales.execute({**today, "view": "invoice"})[1]
+			if row.get("invoice") == order.sales_invoice
+		)
+		self.assertIn("5.00", row["offer"])
+		self.assertIn("0.50", row["offer"])
+
+	def test_a_bill_from_before_the_split_was_kept_still_reads(self):
+		old = frappe._dict(promotion="OFFER", promotion_amount=4, promotion_split=None)
+
+		self.assertEqual(reporting.offers_on(old), {"OFFER": 4.0})
 
 
 class AnOfferMadeToNamedPeople(PromotionTestBase):

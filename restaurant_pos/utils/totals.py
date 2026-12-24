@@ -234,10 +234,13 @@ def calculate(order) -> None:
 
 	subtotal = money(sum(flt(amount) for amount in amounts))
 	manual = discount_amount(subtotal, order.discount_type, order.discount_value)
-	promotion, promoted = _promotion_for(order, subtotal - manual)
+	promotion, promoted, split = _promotion_for(order, subtotal - manual)
 
 	order.promotion = promotion
 	order.promotion_amount = promoted
+	# Kept, not worked out when a report is read: the offers will have changed by
+	# then (`D-450`).
+	order.promotion_split = frappe.as_json(split, indent=None) if split else None
 
 	# **Points last** (`D-189`). They are the customer's own, spent on what the
 	# bill comes to once the shop's reductions are taken — and resolved to an
@@ -258,8 +261,8 @@ def calculate(order) -> None:
 	order.total_amount = totals["total_amount"]
 
 
-def _promotion_for(order, after_manual: float) -> tuple[str | None, float]:
-	"""The promotion this bill qualifies for, and what it takes off (`FR-11.2`).
+def _promotion_for(order, after_manual: float) -> tuple[str | None, float, dict[str, float]]:
+	"""The promotion this bill is filed under, what comes off, and each offer's part (`FR-11.2`).
 
 	Never more than what is left after a person's own discount: two reductions
 	that together exceed the bill would hand money back, and the cashier would
@@ -278,10 +281,10 @@ def _promotion_for(order, after_manual: float) -> tuple[str | None, float]:
 		applied = promotions.applied_to(order, total=after_manual)
 	except Exception:
 		frappe.log_error("Promotion evaluation failed", "RPOS promotions")
-		return None, 0.0
+		return None, 0.0, {}
 
 	if not applied:
-		return None, 0.0
+		return None, 0.0, {}
 
 	# **The sum of all of them, capped once** (`D-182`). A bill may carry several
 	# offers on different lines (`BR-034`); the cap is on what leaves the bill,
@@ -291,4 +294,5 @@ def _promotion_for(order, after_manual: float) -> tuple[str | None, float]:
 
 	# The head of the list is the one the bill is filed under — for the invoice
 	# remark and the story on its log, where a reader expects one name.
-	return applied[0].name, flt(min(earned, max(0.0, after_manual)), 2)
+	taken = flt(min(earned, max(0.0, after_manual)), 2)
+	return applied[0].name, taken, promotions.scaled({row.name: row.benefit for row in applied}, taken)

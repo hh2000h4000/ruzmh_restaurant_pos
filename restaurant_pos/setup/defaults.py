@@ -59,6 +59,10 @@ _CASHIER = {
 	"can_view_all_orders": 0,
 	"can_access_reports": 0,
 	"can_set_up_devices": 0,
+	# `D-245` — a cashier is asked for a manager's PIN to move notes that are not
+	# a sale. Selling a gift card takes money in, so it needs nobody (`D-256`).
+	"can_move_drawer_cash": 0,
+	"can_sell_gift_card": 1,
 }
 
 _SENIOR_CASHIER = _CASHIER | {
@@ -88,6 +92,9 @@ _POS_MANAGER = _SENIOR_CASHIER | {
 	# `D-424` — installing the print agent from the till makes keys and changes
 	# how the terminal prints: a manager's act, as freeing a terminal is.
 	"can_set_up_devices": 1,
+	# `D-449` — left out until a new site was sold on for a day: no role held it,
+	# so no PIN in the restaurant could approve a drawer's cash in or out.
+	"can_move_drawer_cash": 1,
 }
 
 # 08 §2 places Restaurant Manager and Restaurant Admin above POS Manager but

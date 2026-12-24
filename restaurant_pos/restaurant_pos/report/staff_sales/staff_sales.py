@@ -61,13 +61,18 @@ def _person(people: dict, user: str | None) -> dict:
 
 
 def _refunds(credits: list[str]) -> dict[str, float]:
-	"""What each person paid back, by whoever made the credit note."""
+	"""What each person paid back, by whoever made the credit note.
+
+	The rounded figure, as the sales beside it are (`D-449`).
+	"""
 	if not credits:
 		return {}
 
 	tally: dict[str, float] = {}
-	for row in get_all_in(SALE, filters={"name": ("in", credits)}, fields=["owner", "grand_total"]):
-		tally[row.owner] = tally.get(row.owner, 0.0) + abs(flt(row.grand_total))
+	for row in get_all_in(
+		SALE, filters={"name": ("in", credits)}, fields=["owner", "rounded_total", "grand_total"]
+	):
+		tally[row.owner] = tally.get(row.owner, 0.0) + abs(flt(row.rounded_total or row.grand_total))
 
 	return tally
 

@@ -400,7 +400,9 @@ def close_till(
 		report, counted, wants_count=bool(profile.settlement_required) and not closing_the_day
 	)
 
-	if settlement["variance"] and not (variance_reason or "").strip():
+	# **Any method, not the sum of them** (`D-449`): a cash bill closed as card
+	# leaves the notes over and the slips short by the same figure.
+	if any(row["variance"] for row in settlement["methods"]) and not (variance_reason or "").strip():
 		frappe.throw(_("Enter a reason for the difference before closing."))
 
 	closing = frappe.get_doc(
@@ -693,10 +695,14 @@ def _report(
 	sold = [row.sales_invoice for row in closed if row.sales_invoice]
 	methods = _by_method(sold, refunds, opening, moved or {}, cards_sold or {})
 	refund_rows = (
-		get_all_in(SALE, filters={"name": ("in", refunds)}, fields=["owner", "grand_total"])
+		get_all_in(SALE, filters={"name": ("in", refunds)}, fields=["owner", "rounded_total", "grand_total"])
 		if refunds
 		else []
 	)
+	# What was handed back, not the figure before rounding (`D-449`): the sales
+	# beside it are what was taken, and the methods below add up to both.
+	for row in refund_rows:
+		row.paid_back = abs(flt(row.rounded_total or row.grand_total))
 	sales = sum(flt(row.total_amount) for row in closed)
 	discounts = sum(flt(row.discount_amount) for row in closed)
 	voids, void_amount = _voids([row.name for row in closed])
@@ -733,7 +739,7 @@ def _report(
 		"gross_sales": money(sales + discounts),
 		# FR-8.3 — its own line, not netted off the takings: a shift that sold
 		# 1000 and refunded 200 is a different day from one that sold 800.
-		"returns": money(abs(sum(flt(row.grand_total) for row in refund_rows))),
+		"returns": money(sum(row.paid_back for row in refund_rows)),
 		"by_cashier": _by_cashier(closed, refund_rows),
 		"taxes": _by_tax_rate(sold + refunds),
 		"open_amount": money(sum(flt(row.total_amount) for row in still_open)),
@@ -770,7 +776,7 @@ def _by_cashier(closed: list, refund_rows: list) -> list[dict]:
 		entry["sales"] += flt(row.total_amount)
 
 	for row in refund_rows:
-		person(row.owner)["returns"] += abs(flt(row.grand_total))
+		person(row.owner)["returns"] += row.paid_back
 
 	for entry in tally.values():
 		entry["name"] = frappe.db.get_value("User", entry["user"], "full_name") or entry["user"]
@@ -1122,7 +1128,7 @@ def _counted_tills(closed: list[str]) -> list[dict]:
 		rows = frappe.get_all(
 			"POS Closing Entry Detail",
 			filters={"parent": closing.name, "parenttype": "POS Closing Entry"},
-			fields=["opening_amount", "expected_amount", "closing_amount", "difference"],
+			fields=["mode_of_payment", "opening_amount", "expected_amount", "closing_amount", "difference"],
 		)
 		tills.append(
 			{
@@ -1135,6 +1141,12 @@ def _counted_tills(closed: list[str]) -> list[dict]:
 				"expected": money(sum(flt(row.expected_amount) for row in rows)),
 				"counted": money(sum(flt(row.closing_amount) for row in rows)),
 				"difference": money(sum(flt(row.difference) for row in rows)),
+				# By method, because two can be out and add up to nothing (`D-449`).
+				"off": [
+					{"method": row.mode_of_payment, "difference": money(row.difference)}
+					for row in rows
+					if abs(flt(row.difference)) >= 0.005
+				],
 			}
 		)
 	return tills

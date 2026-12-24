@@ -485,7 +485,7 @@ SHIFT_REPORT = """
 	{{% for row in report.by_method %}}
 	<div class="line"><span class="name">{{{{ row.method | rtl }}}}{{% if row.kind == "credit" %}} *{{% endif %}}</span><span class="col">{{{{ "%.2f" | format(row.taken) }}}}</span><span class="col">{{{{ "%.2f" | format(row.refunded) }}}}</span><span class="col">{{{{ "%.2f" | format(row.sales) }}}}</span></div>
 	{{% endfor %}}
-	{{% if report.credit_total %}}<div class="muted">* على حساب طرف آخر، ليست في الدرج</div>{{% endif %}}
+	{{% if report.credit_total %}}{{# Centred: against the edge, the printer's renderer measures it short and cuts it. #}}<div class="c muted">{{{{ "على حساب طرف آخر، ليست في الدرج" | rtl }}}} *</div>{{% endif %}}
 	{{% endif %}}
 
 	{{% if drawers %}}
@@ -493,8 +493,20 @@ SHIFT_REPORT = """
 	<div class="line head"><span class="name">الدرج</span><span class="col">متوقّع</span><span class="col">معدود</span><span class="col">الفرق</span></div>
 	{{% for drawer in drawers %}}
 	<div class="line"><span class="name">{{{{ drawer.name | rtl }}}}</span><span class="col">{{{{ "%.2f" | format(drawer.expected) }}}}</span><span class="col">{{{{ "%.2f" | format(drawer.counted) if drawer.counted is not none else "-" }}}}</span><span class="col">{{{{ "%.2f" | format(drawer.difference) if drawer.difference is not none else "-" }}}}</span></div>
-	{{% if drawer.opening %}}<div class="row muted"><span>منها افتتاحي</span><span class="amt">{{{{ "%.2f" | format(drawer.opening) }}}}</span></div>{{% endif %}}
+	{{# `D-449` — which method was out: a cash bill closed as card adds up to nothing. #}}
+	{{% for row in drawer.off or [] %}}<div class="row muted"><span>{{{{ row.method | rtl }}}}</span><span class="amt">{{{{ "%+.2f" | format(row.difference) }}}}</span></div>{{% endfor %}}
 	{{% endfor %}}
+	{{# And how the expected figure was reached, or nobody can check it by hand. #}}
+	{{% if made_of %}}
+	<div class="b">كيف طلع المتوقّع</div>
+	{{% if made_of.opening %}}<div class="row"><span>افتتاحي</span><span class="amt">{{{{ "%.2f" | format(made_of.opening) }}}}</span></div>{{% endif %}}
+	<div class="row"><span>مبيعات نقد وبطاقة</span><span class="amt">+{{{{ "%.2f" | format(made_of.taken) }}}}</span></div>
+	{{% if made_of.refunded %}}<div class="row"><span>مرتجعات منها</span><span class="amt">-{{{{ "%.2f" | format(made_of.refunded) }}}}</span></div>{{% endif %}}
+	{{% if made_of.cards_sold %}}<div class="row"><span>بيع بطاقات هدايا</span><span class="amt">+{{{{ "%.2f" | format(made_of.cards_sold) }}}}</span></div>{{% endif %}}
+	{{% if made_of.moved_in %}}<div class="row"><span>إيداع في الدرج</span><span class="amt">+{{{{ "%.2f" | format(made_of.moved_in) }}}}</span></div>{{% endif %}}
+	{{% if made_of.moved_out %}}<div class="row"><span>سحب من الدرج</span><span class="amt">-{{{{ "%.2f" | format(made_of.moved_out) }}}}</span></div>{{% endif %}}
+	{{% for row in report.movements or [] %}}<div class="row muted"><span>{{{{ row.reason | rtl }}}}</span><span class="amt">{{{{ "-" if row.direction == "out" else "+" }}}}{{{{ "%.2f" | format(row.amount) }}}}</span></div>{{% endfor %}}
+	{{% endif %}}
 	{{% endif %}}
 
 	{{% if report.by_cashier | length > 1 %}}

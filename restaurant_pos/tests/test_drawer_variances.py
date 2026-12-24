@@ -24,6 +24,23 @@ from restaurant_pos.utils import drawer_difference
 from restaurant_pos.utils import shift as service
 
 
+def _another_method(pos_profile: str) -> str:
+	"""A card method paying into the drawer's own account; which one is not the question here."""
+	company = frappe.db.get_value("POS Profile", pos_profile, "company")
+	account = frappe.db.get_value("Account", {"company": company, "account_type": "Cash", "is_group": 0})
+	method = frappe.get_doc(
+		{
+			"doctype": "Mode of Payment",
+			"mode_of_payment": "RPOS test card",
+			"type": "Bank",
+			"accounts": [{"company": company, "default_account": account}],
+		}
+	)
+	# ZATCA's app, where it is installed, asks every method for its code (`D-306`).
+	method.flags.ignore_mandatory = True
+	return method.insert(ignore_permissions=True).name
+
+
 class TestTheDrawers(ShiftTestBase):
 	def _closed(self, off_by: float, reason: str | None = None) -> str:
 		entry = service.open_till(pos_profile=self.profile, opening_floats={CASH: 100})["entry"]
@@ -56,6 +73,35 @@ class TestTheDrawers(ShiftTestBase):
 
 		self.assertNotIn(closing, [row.get("closing") for row in self._rows(only_differences=1)])
 		self.assertIn(closing, [row.get("closing") for row in self._rows(only_differences=0)])
+
+	def test_a_drawer_wrong_in_two_methods_does_not_pass_as_right(self):
+		"""`D-449` — a cash bill closed as card: the notes over, the slips short, the sum zero."""
+		card = _another_method(self.profile)
+		even = service.open_till(pos_profile=self.profile, opening_floats={CASH: 100, card: 50})["entry"]
+		read_profile = service._profile
+
+		def counting(pos_profile):
+			profile = read_profile(pos_profile)
+			profile.settlement_required = 1
+			return profile
+
+		counted = {CASH: 124, card: 26}
+		with patch.object(service, "_profile", side_effect=counting):
+			with self.assertRaises(frappe.ValidationError):
+				service.close_till(opening_entry=even, counted=counted)
+			service.close_till(opening_entry=even, counted=counted, variance_reason="RPOS wrong method")
+
+		closing = frappe.db.get_value("POS Closing Entry", {"pos_opening_entry": even, "docstatus": 1})
+		row = next(row for row in self._rows(only_differences=1) if row.get("closing") == closing)
+		self.assertAlmostEqual(row["difference"], 0, places=2)
+		self.assertIn("+24.00", row["methods"])
+		self.assertIn("-24.00", row["methods"])
+
+	def test_a_count_is_not_cancelled_from_the_desk(self):
+		"""`D-449` — cancelled, the drawer left this report and the day's Z kept it."""
+		closing = self._closed(-3, reason="RPOS counted")
+		with self.assertRaisesRegex(frappe.ValidationError, closing):
+			frappe.get_doc("POS Closing Entry", closing).cancel()
 
 	def test_by_cashier_keeps_shortages_and_overages_apart(self):
 		before = next(

@@ -78,7 +78,14 @@ doc_events = {
 	"ZATCA Business Settings": {"on_update": "restaurant_pos.utils.zatca_setup.on_link"},
 	"Sales Invoice Additional Fields": {"on_submit": "restaurant_pos.utils.zatca_watch.on_answer"},
 	# D-357 — cancelling a drawer difference's entry hands the difference back.
-	"Journal Entry": {"before_cancel": "restaurant_pos.utils.drawer_difference.release"},
+	# D-449 — and the entries the till wrote are corrected beside, not cancelled.
+	"Journal Entry": {
+		"before_cancel": [
+			"restaurant_pos.utils.till_vouchers.refuse_cancel",
+			"restaurant_pos.utils.drawer_difference.release",
+		]
+	},
+	"Stock Entry": {"before_cancel": "restaurant_pos.utils.till_vouchers.refuse_cancel"},
 	# D-285 — a combo the till can sell, or a refusal the manager can read.
 	"Item": {"validate": "restaurant_pos.utils.combos.validate_item"},
 	# D-201 — and an RPOS role is granted on this form, so the escalation guard
@@ -115,7 +122,10 @@ doc_events = {
 	"Stock Settings": {"validate": "restaurant_pos.utils.stock_rules.refuse_lowering_the_ceiling"},
 	# D-312 — our drawers close with an empty invoice list; one that lists them
 	# would have ERPNext post every sale a second time.
-	"POS Closing Entry": {"validate": "restaurant_pos.overrides.pos_invoice.keep_sales_out_of_the_closing"},
+	"POS Closing Entry": {
+		"validate": "restaurant_pos.overrides.pos_invoice.keep_sales_out_of_the_closing",
+		"before_cancel": "restaurant_pos.utils.till_vouchers.refuse_cancel",
+	},
 	# docs/17 break 6 — our tills sell POS Invoices; Sales Invoice mode refuses them.
 	"POS Settings": {"before_validate": "restaurant_pos.overrides.pos_invoice.keep_pos_invoices"},
 	"POS Profile": {

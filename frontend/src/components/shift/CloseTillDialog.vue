@@ -108,7 +108,13 @@ const totalVariance = computed(() =>
 );
 
 /** BR-043 — a difference has to be answered for before the drawer closes. */
-const needsReason = computed(() => revealed.value && Math.abs(totalVariance.value) >= 0.005);
+// Any method, not their sum: a cash bill closed as card leaves the two out by
+// the same figure, and the drawer adds up while it is wrong (`D-449`).
+const needsReason = computed(
+  () =>
+    revealed.value &&
+    tillRows.value.some((row) => Math.abs(varianceOf(row.method, row.expected)) >= 0.005),
+);
 
 async function confirm(): Promise<void> {
   if (!revealed.value || (needsReason.value && !reason.value.trim())) return;

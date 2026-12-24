@@ -872,10 +872,30 @@ def shift_report_context(
 		"logo": logo_url(company),
 		"who": who,
 		"drawers": drawers,
+		"made_of": _made_of(report, drawers),
 		"opened": _stamp(opened),
 		"closed": _stamp(ended or now_datetime()),
 		"printed_at": _stamp(now_datetime()),
 	}
+
+
+def _made_of(report: dict, drawers: list[dict]) -> dict | None:
+	"""How the expected figure was reached, line by line, as the screen says it (`D-449`).
+
+	Only when the lines do add up to it: a day whose drawers were not all opened
+	inside it has money in one figure and not the other, and a sum that does not
+	come out on paper is worse than none.
+	"""
+	lines = {**report["drawer"], "opening": sum(flt(row["opening"]) for row in drawers)}
+	total = (
+		lines["opening"]
+		+ lines["taken"]
+		- lines["refunded"]
+		+ lines["cards_sold"]
+		+ lines["moved_in"]
+		- lines["moved_out"]
+	)
+	return lines if abs(total - sum(flt(row["expected"]) for row in drawers)) < 0.005 else None
 
 
 def _opening(report: dict) -> float:

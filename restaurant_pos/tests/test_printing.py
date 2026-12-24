@@ -1882,6 +1882,30 @@ class TestTheFinancialReportOnPaper(PaymentTestBase):
 		# Nobody has counted a drawer that is still open.
 		self.assertIsNone(context["drawers"][0]["counted"])
 
+	def test_it_says_how_the_expected_figure_was_reached(self):
+		"""`D-449` — cash put in and a card sold were in the figure and nowhere on the paper."""
+		from restaurant_pos.utils import cash_movement
+
+		self._pay(self._payable_order())
+		entry = self._till()
+		cash_movement.record(self.profile, direction="in", amount=37, reason="RPOS change")
+
+		context, html = self._printed(entry)
+
+		made_of = context["made_of"]
+		self.assertAlmostEqual(
+			made_of["opening"]
+			+ made_of["taken"]
+			- made_of["refunded"]
+			+ made_of["cards_sold"]
+			+ made_of["moved_in"]
+			- made_of["moved_out"],
+			context["drawers"][0]["expected"],
+			places=2,
+		)
+		self.assertIn("+37.00", html)
+		self.assertIn("RPOS change", html)
+
 	def test_a_closed_drawer_prints_z(self):
 		"""X or Z is read from the drawer, never passed — a final report over a
 		drawer still taking money is not final."""

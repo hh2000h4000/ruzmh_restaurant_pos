@@ -155,6 +155,14 @@ class ASaleReachesTheBooksWhenItIsPosted(PostingTestBase):
 			frappe.db.get_value("Stock Entry", batch.stock_issue, "rpos_posting_batch"), batch.name
 		)
 
+	def test_what_the_posting_made_is_not_cancelled_from_the_desk(self):
+		"""`D-449` — the batch still said the stock left, and the warehouse said it had not."""
+		self._sold(qty=1)
+		(batch,) = self._post()
+
+		with self.assertRaisesRegex(frappe.ValidationError, batch.name):
+			frappe.get_doc("Stock Entry", batch.stock_issue).cancel()
+
 	def test_the_recipe_is_read_off_the_bill_not_off_the_recipe_card(self):
 		"""Measured: ERPNext's own consolidation rebuilt the recipe from today's card and
 		took twice the cheese for burgers sold at one slice (`docs/14` §4.2)."""

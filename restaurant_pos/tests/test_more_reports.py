@@ -26,8 +26,10 @@ from restaurant_pos.restaurant_pos.report.modifier_sales import modifier_sales
 from restaurant_pos.restaurant_pos.report.promotion_sales import promotion_sales
 from restaurant_pos.tests.test_auth import _employee_for
 from restaurant_pos.tests.test_gift_card import _a_customer
-from restaurant_pos.tests.test_payment import PaymentTestBase
+from restaurant_pos.tests.test_payment import CASH, PaymentTestBase
 from restaurant_pos.tests.test_permissions import _make_user
+from restaurant_pos.utils import returns
+from restaurant_pos.utils.sale_doc import SALE
 
 PERIOD = {"from_date": today(), "to_date": today()}
 
@@ -95,6 +97,26 @@ class TestTheRestOfTheList(PaymentTestBase):
 		walk_in = frappe.db.get_value("POS Profile", self.profile, "customer")
 		if walk_in:
 			self.assertFalse(_row(customer_sales, "customer", walk_in))
+
+	def test_what_a_customer_returned_comes_off(self):
+		"""`D-449` — the whole bill came back, so nothing was spent on it."""
+		customer = _a_customer()
+		before = _row(customer_sales, "customer", customer)
+		order = self._sold()
+		frappe.db.set_value("Restaurant Order", order.name, "customer", customer)
+		credit = returns.create_return(
+			order,
+			items=[
+				{"row": row["row"], "qty": row["returnable"]} for row in returns.returnable(order)["items"]
+			],
+			reason_code="goods_returned",
+			refund_method=CASH,
+		)
+		frappe.db.set_value(SALE, credit["credit_note"], "customer", customer)
+
+		after = _row(customer_sales, "customer", customer)
+		self.assertAlmostEqual(after["net"], before.get("net", 0), places=2)
+		self.assertAlmostEqual(after["returns"] - before.get("returns", 0), flt(order.total_amount), places=2)
 
 	def test_an_offer_s_give_away_is_read_from_the_bill(self):
 		offer = frappe.get_doc(

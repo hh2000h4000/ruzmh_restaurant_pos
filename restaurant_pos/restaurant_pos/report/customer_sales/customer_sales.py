@@ -7,6 +7,9 @@ The regulars a restaurant would miss if they stopped coming, and the ones who
 already have — a best customer whose last visit was two months ago is a phone
 call, not a figure.
 
+**What came back comes off** (`D-449`), as every other sales report takes it: a
+guest who returned the lot is not the best customer.
+
 **The walk-in is not a customer here.** Every till has a default customer
 (`D-231`) that a bill falls back to when nobody was named; listing it would put
 most of the takings on one anonymous line at the top of the page.
@@ -19,6 +22,8 @@ from frappe import _
 from frappe.utils import flt, getdate
 
 from restaurant_pos.utils import reporting
+from restaurant_pos.utils.bulk import get_all_in
+from restaurant_pos.utils.sale_doc import SALE
 
 
 def execute(filters=None):
@@ -40,6 +45,7 @@ def execute(filters=None):
 				"customer": order.customer,
 				"bills": 0,
 				"total": 0.0,
+				"returns": 0.0,
 				"first": order.closed_at,
 				"last": order.closed_at,
 			},
@@ -48,6 +54,16 @@ def execute(filters=None):
 		row["total"] += flt(order.total_amount)
 		row["first"] = min(row["first"], order.closed_at)
 		row["last"] = max(row["last"], order.closed_at)
+
+	back = reporting.credit_notes(filters, from_date, to_date)
+	for note in (
+		get_all_in(SALE, filters={"name": ("in", back)}, fields=["customer", "rounded_total", "grand_total"])
+		if back
+		else []
+	):
+		# A refund this period on a visit before it has no visit here to sit beside.
+		if note.customer in people:
+			people[note.customer]["returns"] += abs(flt(note.rounded_total or note.grand_total))
 
 	names = (
 		dict(
@@ -62,10 +78,12 @@ def execute(filters=None):
 		else {}
 	)
 
-	rows = sorted(people.values(), key=lambda row: -row["total"])
+	rows = sorted(people.values(), key=lambda row: row["returns"] - row["total"])
 	for row in rows:
 		row["customer_name"] = names.get(row["customer"], row["customer"])
 		row["total"] = flt(row["total"], 2)
+		row["returns"] = flt(row["returns"], 2)
+		row["net"] = flt(row["total"] - row["returns"], 2)
 		row["average"] = flt(row["total"] / row["bills"], 2)
 		row["first"] = getdate(row["first"])
 		row["last"] = getdate(row["last"])
@@ -84,6 +102,8 @@ def _columns() -> list[dict]:
 		{"fieldname": "customer_name", "label": _("Name"), "fieldtype": "Data", "width": 180},
 		{"fieldname": "bills", "label": _("Visits"), "fieldtype": "Int", "width": 80},
 		{"fieldname": "total", "label": _("Total Spent"), "fieldtype": "Currency", "width": 130},
+		{"fieldname": "returns", "label": _("Refunded"), "fieldtype": "Currency", "width": 120},
+		{"fieldname": "net", "label": _("Net"), "fieldtype": "Currency", "width": 130},
 		{"fieldname": "average", "label": _("Average Bill"), "fieldtype": "Currency", "width": 120},
 		{"fieldname": "first", "label": _("First Visit"), "fieldtype": "Date", "width": 110},
 		{"fieldname": "last", "label": _("Last Visit"), "fieldtype": "Date", "width": 110},

@@ -91,7 +91,7 @@ frappe.query_reports["Drawer Variances"] = {
 			return `<span style="color: var(--red-600)">${shown}</span>`;
 		}
 		// A difference nobody has booked yet: the way to book it, on its own row.
-		if (column.fieldname === "entry" && data && data.closing && !data.entry && Math.abs(data.difference) >= 0.01) {
+		if (column.fieldname === "entry" && data && data.closing && !data.entry && data.methods) {
 			const closing = frappe.utils.escape_html(data.closing);
 			const company = frappe.utils.escape_html(data.company || "");
 			return `<button class="btn btn-xs btn-default" onclick="restaurant_pos.book_drawer_difference('${closing}', '${company}')">${__("Book")}</button>`;

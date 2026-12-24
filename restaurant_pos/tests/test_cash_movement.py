@@ -242,6 +242,14 @@ class TestItReachesTheBooks(CashMovementTestBase):
 		self.assertTrue(entry, "no journal entry was posted")
 		self.assertEqual(frappe.db.get_value("Journal Entry", entry, "voucher_type"), "Cash Entry")
 
+	def test_its_entry_is_not_cancelled_from_the_desk(self):
+		"""`D-449` — the drawer was counted by it, so the books keep it."""
+		movement = self._move_for(self._with_account(self.account))
+		entry = frappe.db.get_value("POS Cash Movement", movement, "journal_entry")
+
+		with self.assertRaisesRegex(frappe.ValidationError, movement):
+			frappe.get_doc("Journal Entry", entry).cancel()
+
 	def test_money_out_debits_the_reason_and_credits_the_drawer(self):
 		reason = self._with_account(self.account)
 

@@ -1792,3 +1792,9 @@ ZATCA refused invoice {0},الهيئة رفضت الفاتورة {0}
 Invoice {0} was never prepared for ZATCA.,الفاتورة {0} ما تجهّزت للهيئة من الأساس.
 Status,الحالة,RPOS report
 "{0} is a company with a VAT number. Its invoice is made in the office. Remove the customer, or choose another.",{0} شركة عليها رقم ضريبي، وفاتورتها تطلع من المكتب. أزل العميل أو اختر غيره.
+Difference by Method,الفرق حسب طريقة الدفع
+"Drawer {0} has been counted and closed, and a count is not cancelled. Book its difference from the Drawer Variances report.",الدرج {0} انعدّ وانقفل، والعدّ ما يُلغى. قيّد فرقه من تقرير «فروقات الأدراج».
+"{0} is part of a posted day ({1}), so it is not cancelled. Correct it with a new entry on the same date.",{0} جزء من يوم مُرحَّل ({1})، فما يُلغى. صحّحه بقيد جديد بنفس التاريخ.
+"{0} is a gift card's entry. Cancel the card itself, from gift card {1}.",{0} قيد بطاقة هدايا. ألغِ البطاقة نفسها من بطاقة الهدايا {1}.
+"{0} is cash moved in a drawer ({1}), so it is not cancelled. Correct it with a new entry on the same date.",{0} حركة نقد في الدرج ({1})، فما يُلغى. صحّحه بقيد جديد بنفس التاريخ.
+Written by the till,كتبه الكاشير

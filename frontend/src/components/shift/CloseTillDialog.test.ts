@@ -27,9 +27,9 @@ function summary(): ShiftReport {
   } as unknown as ShiftReport;
 }
 
-async function dialog(settlementRequired = true) {
+async function dialog(settlementRequired = true, report = summary()) {
   const shift = useShiftStore();
-  shift.tillSummary = vi.fn().mockResolvedValue(summary());
+  shift.tillSummary = vi.fn().mockResolvedValue(report);
   shift.closeTill = vi.fn().mockResolvedValue(true);
 
   const wrapper = mount(CloseTillDialog, {
@@ -70,6 +70,18 @@ describe("counting a drawer out", () => {
     await button(wrapper, "إقفال الدرج").trigger("click");
     await flushPromises();
     expect(shift.closeTill).toHaveBeenCalledWith({ Cash: 247 }, "short by ninety halalas");
+  });
+
+  // D-449 — a cash bill closed as card: over in one, short in the other, zero in all.
+  it("asks why when two methods are out by the same figure", async () => {
+    const report = summary();
+    report.by_method.push({ ...report.by_method[0]!, method: "mada", expected: 24 });
+    const { wrapper } = await dialog(true, report);
+    wrapper.findComponent(TillCount).vm.$emit("update", "Cash", String(EXPECTED + 24));
+    wrapper.findComponent(TillCount).vm.$emit("update", "mada", "0");
+    await button(wrapper, "تم").trigger("click");
+
+    expect(button(wrapper, "إقفال الدرج").attributes("disabled")).toBeDefined();
   });
 
   it("hides it all again to count again", async () => {

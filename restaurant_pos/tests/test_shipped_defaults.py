@@ -67,6 +67,20 @@ class TheShippedDefaultsReachedThisSite(RPOSTestCase):
 			"permission set and left it changed.",
 		)
 
+	def test_every_right_on_the_form_is_decided_for_every_role(self):
+		"""`D-449` — a right the sets do not name is one no role was given.
+
+		Taking cash out of a drawer waited for a manager's PIN, and no manager's
+		set held the right: the box was added to the form and to nothing else.
+		"""
+		rights = {
+			field.fieldname
+			for field in frappe.get_meta("POS Permission Set").fields
+			if field.fieldname.startswith("can_") and field.fieldtype == "Check"
+		}
+		for role, shipped in PERMISSION_SETS.items():
+			self.assertEqual(rights - set(shipped), set(), f"{role} does not say")
+
 	def test_the_ready_made_reasons_reached_this_site(self):
 		"""D-239 — the same forgetting, one shape along.
 

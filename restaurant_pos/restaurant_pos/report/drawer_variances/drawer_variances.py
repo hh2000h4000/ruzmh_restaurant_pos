@@ -9,7 +9,12 @@ shortage that keeps landing on the same person reads as a pattern rather than as
 thirty separate bad evenings.
 
 **Read from ERPNext's own closing entries** (`D-047`), the same rows the Z report
-prints, so the two cannot disagree. The difference is counted less expected: **a
+prints, so the two cannot disagree.
+
+**A drawer can be wrong and add up** (`D-449`): a cash bill closed as card leaves
+the notes over and the slips short by the same figure. So a drawer is listed when
+any one method is out, each is named, and booking it moves the money between the
+two accounts. The difference is counted less expected: **a
 negative figure is money missing**, and the reason the cashier had to give for it
 (`BR-043`) sits beside it.
 
@@ -39,7 +44,7 @@ def execute(filters=None):
 
 	rows = closings(filters, from_date, to_date)
 	if filters.only_differences:
-		rows = [row for row in rows if abs(row["difference"]) >= 0.01]
+		rows = [row for row in rows if row["methods"]]
 
 	if filters.by_cashier:
 		return _cashier_columns(), _by_cashier(rows)
@@ -73,7 +78,7 @@ def closings(filters, from_date: str, to_date: str) -> list[dict]:
 	for row in get_all_in(
 		"POS Closing Entry Detail",
 		filters={"parenttype": "POS Closing Entry", "parent": ("in", [entry.name for entry in entries])},
-		fields=["parent", "expected_amount", "closing_amount", "difference"],
+		fields=["parent", "mode_of_payment", "expected_amount", "closing_amount", "difference"],
 	):
 		details.setdefault(row.parent, []).append(row)
 
@@ -99,6 +104,11 @@ def closings(filters, from_date: str, to_date: str) -> list[dict]:
 				"expected": flt(sum(flt(line.expected_amount) for line in lines), 2),
 				"counted": flt(sum(flt(line.closing_amount) for line in lines), 2),
 				"difference": flt(sum(flt(line.difference) for line in lines), 2),
+				"methods": "، ".join(
+					f"{_(line.mode_of_payment)} {flt(line.difference):+.2f}"
+					for line in lines
+					if abs(flt(line.difference)) >= 0.01
+				),
 				"reason": entry.rpos_variance_reason,
 				# Only a submitted entry counts as booked: a cancelled one put the
 				# difference back, and the button comes back with it.
@@ -188,6 +198,7 @@ def _columns() -> list[dict]:
 			"fieldtype": "Currency",
 			"width": 110,
 		},
+		{"fieldname": "methods", "label": _("Difference by Method"), "fieldtype": "Data", "width": 200},
 		{
 			"fieldname": "reason",
 			"label": _("Reason", context="RPOS report"),

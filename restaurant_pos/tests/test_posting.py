@@ -16,7 +16,7 @@ from frappe.utils import add_days, flt, getdate, nowdate
 
 from restaurant_pos.tests.test_order import BRANCH, CASHIER, ITEM
 from restaurant_pos.tests.test_recipes import COST_OF_ONE, RECIPE, RecipeTestBase, _drop_bundle
-from restaurant_pos.utils import posting, returns
+from restaurant_pos.utils import bell, posting, returns
 from restaurant_pos.utils.sale_doc import POSTED_ENTRY, SALE
 
 REASON = "goods_returned"
@@ -555,7 +555,7 @@ class APostingThatFailsIsSaidAndTriedAgain(PostingTestBase):
 		self.assertTrue(logs, "nobody was told")
 		self.assertEqual({log.type for log in logs}, {"Alert"})  # Alert sends no email
 		self.assertIn("the shelf is wrong", logs[0].email_content)
-		watchers = set(frappe.get_all("Has Role", filters={"role": ("in", posting.WATCHERS)}, pluck="parent"))
+		watchers = set(frappe.get_all("Has Role", filters={"role": ("in", bell.WATCHERS)}, pluck="parent"))
 		self.assertLessEqual({log.for_user for log in logs}, watchers)
 
 	def test_the_same_failure_is_said_once_however_often_it_is_retried(self):

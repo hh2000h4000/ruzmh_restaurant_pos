@@ -1777,3 +1777,16 @@ POS Printing,الطباعة
 POS Setup,الإعداد
 Allow Selling Offline,السماح بالبيع بدون نت,POS Profile
 "Off: when the connection drops this device stops selling and says so. On: it keeps selling and sends the bills when the connection returns. Not ready for daily use yet — leave it off.","مقفول: لو انقطع النت يوقف البيع على هالجهاز وتطلع رسالة. مفتوح: يكمل يبيع ويرسل الفواتير لما يرجع النت. غير جاهز للشغل اليومي حالياً — خله مقفول.",POS Profile
+Invoices ZATCA Refused,فواتير ما قبلتها الهيئة
+Refused by ZATCA,فواتير ما قبلتها الهيئة
+Refused,مرفوضة,RPOS report
+Not sent yet,ما انرسلت للحين,RPOS report
+Since,من متى,RPOS report
+Send again,أرسلها من جديد
+Send all again,أرسل الكل من جديد
+Sending to ZATCA,جاري الإرسال للهيئة
+Still not accepted,لسا ما انقبلت
+ZATCA accepted {0} invoices,الهيئة قبلت {0} فاتورة
+ZATCA refused invoice {0},الهيئة رفضت الفاتورة {0}
+Invoice {0} was never prepared for ZATCA.,الفاتورة {0} ما تجهّزت للهيئة من الأساس.
+Status,الحالة,RPOS report

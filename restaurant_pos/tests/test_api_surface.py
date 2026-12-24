@@ -48,6 +48,8 @@ GUARDS = frozenset(
 		"assert_mutable",
 		"require_manager",
 		"has_permission",
+		# Frappe's own check by role, for the office's endpoints (`D-442`).
+		"only_for",
 	}
 )
 

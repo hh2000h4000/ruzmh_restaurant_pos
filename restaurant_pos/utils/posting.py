@@ -35,6 +35,7 @@ from frappe import _
 from frappe.query_builder.functions import Sum
 from frappe.utils import cint, flt, getdate, now_datetime, nowdate, nowtime
 
+from restaurant_pos.utils import bell
 from restaurant_pos.utils.bulk import get_all_in
 from restaurant_pos.utils.permissions import server_rights
 from restaurant_pos.utils.sale_doc import LINE_COST, POSTED_ENTRY, RETURNED_LINE, SALE, SALE_ITEM, WASTED
@@ -45,9 +46,6 @@ BATCH = "POS Posting Batch"
 DONE = ("Posted", "Nothing To Post")
 
 SAVEPOINT = "rpos_posting_step"
-
-#: Who hears that a posting failed: the people who own the books and the settings.
-WATCHERS = ("Restaurant Admin", "Accounts Manager")
 
 
 def post_branch(branch: str, shift: str | None = None) -> list[str]:
@@ -162,45 +160,19 @@ def _run(batch):
 
 
 def _ring(batch) -> None:
-	"""Say a failed posting in ERPNext's bell, to the people who can fix it (`D-317`).
+	"""Say a failed posting in the office bell, to the people who can fix it (`D-317`).
 
 	**Not at the till.** Nothing a cashier does posts a day, and the reasons — a
 	missing account, an ingredient with no cost, a closed period — are settled
-	in the office. An Alert sends no email.
+	in the office.
 	"""
-	people = frappe.get_all(
-		"User",
-		filters={
-			"enabled": 1,
-			"user_type": "System User",
-			"name": (
-				"in",
-				frappe.get_all(
-					"Has Role",
-					filters={"role": ("in", WATCHERS), "parenttype": "User"},
-					pluck="parent",
-					distinct=True,
-				),
-			),
-		},
-		pluck="name",
-	)
-	if not people:
-		return
-
-	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
-
-	enqueue_create_notification(
-		people,
-		{
-			"type": "Alert",
-			"document_type": BATCH,
-			"document_name": batch.name,
-			"subject": _("The sales of {0} on {1} were not posted in full").format(
-				batch.branch, frappe.format(batch.posting_date, "Date")
-			),
-			"email_content": frappe.utils.escape_html(batch.error),
-		},
+	bell.ring_office(
+		BATCH,
+		batch.name,
+		_("The sales of {0} on {1} were not posted in full").format(
+			batch.branch, frappe.format(batch.posting_date, "Date")
+		),
+		batch.error,
 	)
 
 

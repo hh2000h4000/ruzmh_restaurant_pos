@@ -6,9 +6,17 @@
 Two sources, one feed, newest first, a page at a time (`D-298`, `D-301`). Each
 source is asked only for as many as could reach the page asked for, so a branch
 with thousands of either sends one page, read through their indexes.
+
+And `ring_office`, for what the till cannot settle: ERPNext's own bell, to the
+people who own the books and the settings.
 """
 
+import frappe
+
 from restaurant_pos.utils import announcements, kitchen
+
+#: Who hears that a posting failed, or that ZATCA refused an invoice.
+WATCHERS = ("Restaurant Admin", "Accounts Manager")
 
 
 def feed(branch: str, user: str, start: int = 0) -> dict:
@@ -30,3 +38,40 @@ def feed(branch: str, user: str, start: int = 0) -> dict:
 		# reads for itself (`D-299`).
 		"unread_announcements": announcements.unread(user),
 	}
+
+
+def ring_office(doctype: str, name: str, subject: str, detail: str | None, link: str | None = None) -> None:
+	"""An Alert in ERPNext's bell — no email — to every enabled watcher (`D-317`)."""
+	people = frappe.get_all(
+		"User",
+		filters={
+			"enabled": 1,
+			"user_type": "System User",
+			"name": (
+				"in",
+				frappe.get_all(
+					"Has Role",
+					filters={"role": ("in", WATCHERS), "parenttype": "User"},
+					pluck="parent",
+					distinct=True,
+				),
+			),
+		},
+		pluck="name",
+	)
+	if not people:
+		return
+
+	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
+
+	enqueue_create_notification(
+		people,
+		{
+			"type": "Alert",
+			"document_type": doctype,
+			"document_name": name,
+			"subject": subject,
+			"email_content": frappe.utils.escape_html(detail or ""),
+			"link": link,
+		},
+	)

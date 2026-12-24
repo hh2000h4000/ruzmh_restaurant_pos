@@ -66,7 +66,15 @@ override_doctype_class = {
 	"POS Closing Entry": "restaurant_pos.overrides.pos_invoice.RPOSClosingEntry",
 }
 
+# D-442 — a discounted bill's two discount figures agree, or ZATCA refuses it.
+# Read only on a site that has `ksa_compliance`, when it loads this DocType.
+extend_doctype_class = {
+	"Sales Invoice Additional Fields": ["restaurant_pos.overrides.zatca_fields.RPOSZatcaFields"],
+}
+
 doc_events = {
+	# D-442 — submitted when ZATCA has answered: a refusal rings in the office.
+	"Sales Invoice Additional Fields": {"on_submit": "restaurant_pos.utils.zatca_watch.on_answer"},
 	# D-357 — cancelling a drawer difference's entry hands the difference back.
 	"Journal Entry": {"before_cancel": "restaurant_pos.utils.drawer_difference.release"},
 	# D-285 — a combo the till can sell, or a refusal the manager can read.

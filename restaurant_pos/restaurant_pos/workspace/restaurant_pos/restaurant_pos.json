@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"RPOS Tiles\", \"col\": 12}}, {\"id\": \"MlWozwF5IC\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Failed Postings\", \"col\": 3}}, {\"id\": \"0vGobe39Uj\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Days Left Open\", \"col\": 3}}, {\"id\": \"ioNC3AQzpk\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Items Below Zero\", \"col\": 3}}, {\"id\": \"9Pv7mRiRWJ\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Scheduler\", \"col\": 3}}, {\"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Open the till\", \"col\": 3}}, {\"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"POS User Guide\", \"col\": 3}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Branches and Devices\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"The menu\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Staff\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"The floor\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Printing\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Offers and Loyalty\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Daily Work\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Books and Logs\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Reports\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Settings\", \"col\": 4}}]",
+ "content": "[{\"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"RPOS Tiles\", \"col\": 12}}, {\"id\": \"MlWozwF5IC\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Failed Postings\", \"col\": 3}}, {\"id\": \"0vGobe39Uj\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Days Left Open\", \"col\": 3}}, {\"id\": \"ioNC3AQzpk\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Items Below Zero\", \"col\": 3}}, {\"id\": \"9Pv7mRiRWJ\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Scheduler\", \"col\": 3}}, {\"id\": \"zT4cRfUs01\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Refused by ZATCA\", \"col\": 3}}, {\"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Open the till\", \"col\": 3}}, {\"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"POS User Guide\", \"col\": 3}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Branches and Devices\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"The menu\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Staff\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"The floor\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Printing\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Offers and Loyalty\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Daily Work\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Books and Logs\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Reports\", \"col\": 4}}, {\"type\": \"card\", \"data\": {\"card_name\": \"Settings\", \"col\": 4}}]",
  "creation": "2026-09-06 00:00:00.000000",
  "custom_blocks": [
   {
@@ -574,7 +574,7 @@
    "dependencies": "",
    "hidden": 0,
    "is_query_report": 0,
-   "link_count": 21,
+   "link_count": 22,
    "onboard": 0,
    "label": "Reports",
    "icon": "rpos-chart",
@@ -784,6 +784,17 @@
    "is_query_report": 1,
    "link_count": 0,
    "onboard": 0,
+   "label": "Invoices ZATCA Refused",
+   "link_to": "Invoices ZATCA Refused",
+   "link_type": "Report",
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "link_count": 0,
+   "onboard": 0,
    "label": "Gift Card Balances",
    "link_to": "Gift Card Balances",
    "link_type": "Report",
@@ -855,7 +866,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-11-10 16:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "Restaurant POS",
@@ -875,6 +886,10 @@
   {
    "label": "Scheduler",
    "number_card_name": "Scheduler"
+  },
+  {
+   "label": "Refused by ZATCA",
+   "number_card_name": "Refused by ZATCA"
   }
  ],
  "owner": "Administrator",

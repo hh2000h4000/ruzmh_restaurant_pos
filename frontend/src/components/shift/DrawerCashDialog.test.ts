@@ -93,7 +93,6 @@ describe("moving notes in and out of the drawer", () => {
 
     expect(moveDrawerCash).toHaveBeenCalledWith(
       expect.objectContaining({ direction: "out", amount: 30, reason: "شراء مستلزمات" }),
-      expect.any(Function),
     );
   });
 
@@ -119,5 +118,21 @@ describe("moving notes in and out of the drawer", () => {
     await tap(view, "سجّلها", true);
 
     expect(view.text()).toContain("Open a shift");
+  });
+
+  it("says it was recorded the first time, and asks for the next one afresh", async () => {
+    // The answer to the first press was lost, and it had landed (`D-445`).
+    moveDrawerCash.mockResolvedValue({ movement: "CASH-0001", already_processed: true });
+    const view = dialog(true);
+
+    await type(view, "30");
+    await tap(view, "سجّلها");
+    await tap(view, "شراء مستلزمات");
+    await tap(view, "سجّلها", true);
+
+    expect(view.text()).toContain("مسجّلة من قبل");
+    expect(view.emitted("done")).toBeUndefined();
+    const record = view.findAll("button").find((one) => one.text().trim() === "سجّلها");
+    expect((record!.element as HTMLButtonElement).disabled).toBe(true);
   });
 });

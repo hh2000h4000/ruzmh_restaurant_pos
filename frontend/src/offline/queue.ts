@@ -63,7 +63,11 @@ export async function mutateOrQueue<T>(
       cause.isOffline &&
       cause.exception !== "CSRFTokenMissing"
     ) {
-      return enqueue(path, payload, queueId);
+      // Not held either: the connection's own sentence stands. It may have
+      // reached the server, so "nothing was recorded" is not ours to say.
+      return enqueue(path, payload, queueId).catch(() => {
+        throw cause;
+      });
     }
     throw cause;
   }

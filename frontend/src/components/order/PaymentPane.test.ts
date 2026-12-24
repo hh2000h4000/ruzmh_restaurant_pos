@@ -21,6 +21,7 @@ import type { LoyaltyOffer, OrderDetail } from "@/api/order";
 import type { PaymentMethodOption, PaymentSummary } from "@/api/payment";
 import * as giftCardApi from "@/api/giftCard";
 import * as paymentApi from "@/api/payment";
+import { t } from "@/i18n";
 import { useOrderStore } from "@/stores/order";
 import { useSessionStore } from "@/stores/session";
 import { useTypeFieldsStore } from "@/stores/typeFields";
@@ -747,6 +748,23 @@ describe("when the bill changes under what was already taken", () => {
     expect(confirmButton(wrapper).disabled).toBe(true);
     answer(priced(103.5));
     await flushPromises();
+  });
+
+  it("offers to ask again when the new figure did not come", async () => {
+    vi.mocked(paymentApi.previewTotals).mockRejectedValueOnce(new Error("no connection"));
+    const wrapper = await open(summary());
+    await quickDiscount(wrapper, 10);
+    await flushPromises();
+    expect(wrapper.text()).toContain("no connection");
+
+    vi.mocked(paymentApi.previewTotals).mockResolvedValue(priced(103.5));
+    const again = wrapper.findAll("button").find((button) => button.text() === t("pay.priceAgain"));
+    await again!.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("no connection");
+
+    await card(wrapper);
+    expect(confirmButton(wrapper).disabled).toBe(false);
   });
 
   it("keeps the last discount's figure when an earlier answer lands after it", async () => {

@@ -74,6 +74,8 @@ export const useOrderStore = defineStore("order", () => {
    * fetched — the screens cannot tell, and must not have to.
    */
   const offline = ref<local.LocalOrderState | null>(null);
+  /** The device would not store that bill: a reload loses it (`D-445`). */
+  const unsaved = ref(false);
 
   /** The arithmetic's inputs, shipped by the server (D-071). Never guessed. */
   function pricing() {
@@ -92,7 +94,7 @@ export const useOrderStore = defineStore("order", () => {
     if (!offline.value) return;
 
     order.value = local.toOrderDetail(offline.value, pricing());
-    await local.save(offline.value);
+    unsaved.value = !(await local.save(offline.value));
   }
 
   const lines = computed(() => order.value?.items.filter((row) => row.status !== "void") ?? []);
@@ -647,6 +649,7 @@ export const useOrderStore = defineStore("order", () => {
   return {
     order,
     offline,
+    unsaved,
     busy,
     error,
     pendingSync,

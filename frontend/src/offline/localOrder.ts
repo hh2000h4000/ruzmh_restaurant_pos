@@ -211,9 +211,10 @@ export function toSubmission(
 // Storage — `active_orders`, which the schema has held since v1
 // ---------------------------------------------------------------------------
 
-export async function save(state: LocalOrderState): Promise<void> {
+/** Whether the device holds it. The bill sells either way; a reload is what it would not survive. */
+export async function save(state: LocalOrderState): Promise<boolean> {
   const db = await database();
-  if (!db) return;
+  if (!db) return false;
 
   const record: LocalOrder = {
     local_id: state.local_id,
@@ -227,10 +228,12 @@ export async function save(state: LocalOrderState): Promise<void> {
 
   try {
     await db.put("active_orders", record);
+    return true;
   } catch (cause) {
     // The bill is still on screen and still sellable; what is lost is surviving
     // a reload. Saying so beats a silent failure the cashier finds later.
     console.error("[rpos] could not store the offline order:", cause);
+    return false;
   }
 }
 

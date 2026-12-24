@@ -305,40 +305,80 @@ export function mutate<T>(
   return request<T>("POST", path, { ...payload, queue_id: queueId });
 }
 
-export type MoneySender = <T>(path: string, payload: Record<string, unknown>) => Promise<T>;
+/** Money requests with no certain answer yet: what was sent → the id it went under. */
+const UNANSWERED = "rpos:unanswered";
+/** Past a shift, the same figure for the same reason is another movement. */
+const UNANSWERED_FOR_MS = 12 * 60 * 60 * 1000;
+
+type Unanswered = Record<string, { queueId: string; at: number }>;
+/** Stands in for the storage a browser refuses; lost on a reload, no worse than before. */
+let inMemory: Unanswered = {};
+
+function unanswered(): Unanswered {
+  let held = inMemory;
+  try {
+    held = JSON.parse(localStorage.getItem(UNANSWERED) ?? "{}") as Unanswered;
+  } catch {
+    // Unreadable or refused: what this page remembers will do.
+  }
+  const oldest = Date.now() - UNANSWERED_FOR_MS;
+  return Object.fromEntries(Object.entries(held).filter(([, row]) => row.at > oldest));
+}
+
+function holdUnanswered(held: Unanswered): void {
+  inMemory = held;
+  try {
+    localStorage.setItem(UNANSWERED, JSON.stringify(held));
+  } catch {
+    // Kept in memory above.
+  }
+}
 
 /**
- * A write that moves money, safe to press twice (`D-440`, `09` §8).
+ * A write that moves money, safe to send twice (`D-440`, `D-445`, `09` §8).
  *
- * A request that got no answer may have landed. Sent again unchanged it keeps
- * its id, so the server hands back the first result; changed in any way, or
- * after a refusal, it is a new request.
+ * A request that got no answer may have landed. Until the **same** request
+ * succeeds it keeps its id — through a refusal in between, the dialog closed
+ * and opened again, or the page reloaded — so the server hands back the first
+ * result instead of acting twice. Anything changed makes it a new request, and
+ * so does a first try the server plainly refused.
  *
- * One sender per thing being done: a dialog makes a new one each time it opens,
- * so the same refund asked for on purpose an hour later is not taken for a
- * repeat of this one.
+ * Written down before it is sent: a page reloaded while it waits never sees the
+ * failure.
+ *
+ * `seen` is what the cashier was looking at, when that tells a repeat from a
+ * second one on purpose: a refund after the first shows in what is left.
  *
  * `override_token` fields are left out of the comparison: a manager approving
  * the same request a second time has not made it a different request.
  */
-export function moneySender(): MoneySender {
-  let unanswered: { sent: string; queueId: string } | null = null;
+export async function sendMoney<T>(
+  path: string,
+  payload: Record<string, unknown>,
+  seen: unknown = null,
+): Promise<T> {
+  const sent = JSON.stringify([path, payload, seen], (key, value) =>
+    key.endsWith("override_token") ? undefined : value,
+  );
+  const before = unanswered()[sent];
+  const queueId = before?.queueId ?? newQueueId();
+  if (!before) holdUnanswered({ ...unanswered(), [sent]: { queueId, at: Date.now() } });
 
-  return async <T>(path: string, payload: Record<string, unknown>) => {
-    const sent = JSON.stringify([path, payload], (key, value) =>
-      key.endsWith("override_token") ? undefined : value,
-    );
-    const queueId = unanswered?.sent === sent ? unanswered.queueId : newQueueId();
-
-    try {
-      const result = await mutate<T>(path, payload, queueId);
-      unanswered = null;
-      return result;
-    } catch (cause) {
-      unanswered = cause instanceof ApiError && cause.isOffline ? { sent, queueId } : null;
-      throw cause;
-    }
+  const settle = () => {
+    const held = unanswered();
+    delete held[sent];
+    holdUnanswered(held);
   };
+
+  try {
+    const result = await mutate<T>(path, payload, queueId);
+    settle();
+    return result;
+  } catch (cause) {
+    const refused = cause instanceof ApiError && cause.status >= 400 && cause.status < 500;
+    if (refused && !before) settle();
+    throw cause;
+  }
 }
 
 /**

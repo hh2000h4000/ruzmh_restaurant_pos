@@ -250,6 +250,24 @@ describe("starting a bill with no connection", () => {
     setOfflineAllowed(false);
   });
 
+  it("says when the device could not keep the open bill, and stops once it can", async () => {
+    setOfflineAllowed(true);
+    const orders = cut();
+    const db = await database();
+    vi.spyOn(db!, "put").mockRejectedValue(new Error("QuotaExceededError"));
+
+    await orders.create(payload);
+    expect(orders.order).not.toBeNull();
+    expect(orders.unsaved).toBe(true);
+
+    // Taken off by hand: `idb` hands out a proxy, and a restored spy breaks it.
+    Reflect.deleteProperty(db!, "put");
+    // The next change to the bill is stored, and the warning goes with it.
+    await orders.create(payload);
+    expect(orders.unsaved).toBe(false);
+    setOfflineAllowed(false);
+  });
+
   it("keeps a paid bill open when the device could not save the sale", async () => {
     setOfflineAllowed(true);
     const orders = cut();

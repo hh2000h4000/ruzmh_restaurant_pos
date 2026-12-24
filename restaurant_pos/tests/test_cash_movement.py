@@ -18,6 +18,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import flt
 
+from restaurant_pos.api.shift import move_drawer_cash
 from restaurant_pos.setup import cash_accounts
 from restaurant_pos.tests.test_payment import CASH, PaymentTestBase
 from restaurant_pos.utils import cash_movement
@@ -117,6 +118,26 @@ class TestTheDoorsAroundIt(CashMovementTestBase):
 	def test_it_will_not_be_written_without_a_reason(self):
 		with self.assertRaises(frappe.ValidationError):
 			cash_movement.record(self.profile, direction="out", amount=10, reason="   ")
+
+	def test_the_same_request_sent_again_moves_nothing_and_says_so(self):
+		"""`D-445` — the till sends it again under its first id when no answer came."""
+		self._till()
+		before = self._expected()
+		request = {
+			"pos_profile": self.profile,
+			"direction": "out",
+			"amount": 30,
+			"reason": REASON,
+			"queue_id": frappe.generate_hash(length=20),
+		}
+
+		first = move_drawer_cash(**request)
+		again = move_drawer_cash(**request)
+
+		self.assertEqual(again["movement"], first["movement"])
+		self.assertTrue(again["already_processed"])
+		self.assertNotIn("already_processed", first)
+		self.assertAlmostEqual(self._expected(), before - 30, places=2)
 
 	def test_the_row_is_evidence_and_cannot_be_deleted(self):
 		result = self._move("out", 10)

@@ -110,6 +110,8 @@ const busy = ref(false);
  * a tender taken against the old total.
  */
 const unpriced = ref(false);
+/** Why the new figure did not come. Its own line, with the way out on it (`D-445`). */
+const pricingFailure = ref<string | null>(null);
 const failure = ref<string | null>(null);
 /**
  * The screen could not be shown at all — no bill, no methods, nothing to fix.
@@ -444,6 +446,7 @@ let latestPreview = 0;
  */
 async function reprice(): Promise<void> {
   const mine = ++latestPreview;
+  pricingFailure.value = null;
   if (
     !discountType.value &&
     !discountValue.value &&
@@ -469,7 +472,7 @@ async function reprice(): Promise<void> {
     unpriced.value = false;
   } catch (cause) {
     if (mine !== latestPreview) return;
-    failure.value = cause instanceof Error ? cause.message : String(cause);
+    pricingFailure.value = cause instanceof Error ? cause.message : String(cause);
   }
 }
 
@@ -937,6 +940,21 @@ async function askAgain(): Promise<void> {
       >
         {{ failure }}
       </p>
+      <!-- Confirm waits for the figure, so the way to ask again is here. -->
+      <div
+        v-if="pricingFailure"
+        role="alert"
+        class="flex shrink-0 items-center justify-between gap-3 rounded-[10px] bg-danger/10 px-4 py-2 text-sm text-danger"
+      >
+        <span>{{ t("pay.notPriced") }} {{ pricingFailure }}</span>
+        <button
+          type="button"
+          class="min-h-tap shrink-0 rounded-[10px] border border-danger px-4 font-semibold"
+          @click="reprice"
+        >
+          {{ t("pay.priceAgain") }}
+        </button>
+      </div>
       <p
         v-if="blocker"
         role="alert"

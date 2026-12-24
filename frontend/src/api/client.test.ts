@@ -9,7 +9,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { moneySender, onPapers, ping, query, readError, setTillName } from "@/api/client";
+import { onPapers, ping, query, readError, setTillName } from "@/api/client";
 import { processPayment } from "@/api/payment";
 import { createReturn } from "@/api/returns";
 import { moveDrawerCash } from "@/api/shift";
@@ -139,6 +139,7 @@ describe("a line that never answers", () => {
 /** `D-440` — the money may have been taken: the second press must not be a second sale. */
 describe("a payment that got no answer", () => {
   afterEach(() => {
+    localStorage.clear();
     vi.unstubAllGlobals();
     delete (window as unknown as { csrf_token?: string }).csrf_token;
   });
@@ -164,31 +165,79 @@ describe("a payment that got no answer", () => {
     expect(third).not.toBe(first);
   });
 
-  it("is the same for a refund, until its sheet is opened again", async () => {
+  const ice = { pos_profile: "T1", direction: "out" as const, amount: 30, reason: "ice" };
+  const lost = new TypeError("failed to fetch");
+
+  function server(...answers: unknown[]) {
     (window as unknown as { csrf_token?: string }).csrf_token = "tok";
-    const fetched = vi.fn().mockRejectedValue(new TypeError("failed to fetch"));
+    const fetched = vi.fn();
+    for (const answer of answers) {
+      if (answer instanceof Error) fetched.mockRejectedValueOnce(answer);
+      else fetched.mockResolvedValueOnce(answer);
+    }
     vi.stubGlobal("fetch", fetched);
+    return fetched;
+  }
+  const says = (status: number, message: unknown) => ({
+    ok: status < 400,
+    status,
+    json: async () => ({ message }),
+  });
+
+  it("keeps its id through a failure in between, until it is answered", async () => {
+    const fetched = server(lost, says(502, "bad gateway"), says(417, "busy"), says(200, {}), says(200, {}));
+
+    for (let press = 0; press < 3; press += 1) await expect(moveDrawerCash(ice)).rejects.toThrow();
+    await moveDrawerCash(ice);
+    await moveDrawerCash(ice);
+
+    const [first, second, third, answered, another] = ids(fetched);
+    expect([second, third, answered]).toEqual([first, first, first]);
+    expect(another).not.toBe(first);
+  });
+
+  it("keeps its id when the page is loaded again", async () => {
+    const fetched = server(lost, lost);
+    await expect(moveDrawerCash(ice)).rejects.toThrow();
+
+    vi.resetModules();
+    const reloaded = await import("@/api/shift");
+    await expect(reloaded.moveDrawerCash(ice)).rejects.toThrow();
+
+    const [first, second] = ids(fetched);
+    expect(second).toBe(first);
+  });
+
+  it("forgets it after a shift's length", async () => {
+    vi.useFakeTimers();
+    const fetched = server(lost, lost);
+    await expect(moveDrawerCash(ice)).rejects.toThrow();
+    vi.advanceTimersByTime(13 * 60 * 60 * 1000);
+    await expect(moveDrawerCash(ice)).rejects.toThrow();
+    vi.useRealTimers();
+
+    const [first, second] = ids(fetched);
+    expect(second).not.toBe(first);
+  });
+
+  it("is a second refund once the first one shows in what is left", async () => {
+    const fetched = server(lost, lost, lost);
     const refund = { order_name: "RO-1", items: [{ row: "a", qty: 1 }], reason_code: "goods_returned" as const };
 
-    const sheet = moneySender();
-    await expect(createReturn(refund, sheet)).rejects.toThrow();
-    await expect(createReturn(refund, sheet)).rejects.toThrow();
-    await expect(createReturn(refund, moneySender())).rejects.toThrow();
+    await expect(createReturn(refund, [0])).rejects.toThrow();
+    await expect(createReturn(refund, [0])).rejects.toThrow();
+    await expect(createReturn(refund, [1])).rejects.toThrow();
 
-    const [first, second, reopened] = ids(fetched);
+    const [first, second, afterwards] = ids(fetched);
     expect(second).toBe(first);
-    expect(reopened).not.toBe(first);
+    expect(afterwards).not.toBe(first);
   });
 
   it("is not made a new request by the manager approving it again", async () => {
-    (window as unknown as { csrf_token?: string }).csrf_token = "tok";
-    const fetched = vi.fn().mockRejectedValue(new TypeError("failed to fetch"));
-    vi.stubGlobal("fetch", fetched);
-    const ice = { pos_profile: "T1", direction: "out" as const, amount: 30, reason: "ice" };
+    const fetched = server(lost, lost);
 
-    const sheet = moneySender();
-    await expect(moveDrawerCash({ ...ice, override_token: "one" }, sheet)).rejects.toThrow();
-    await expect(moveDrawerCash({ ...ice, override_token: "two" }, sheet)).rejects.toThrow();
+    await expect(moveDrawerCash({ ...ice, override_token: "one" })).rejects.toThrow();
+    await expect(moveDrawerCash({ ...ice, override_token: "two" })).rejects.toThrow();
 
     const [first, second] = ids(fetched);
     expect(second).toBe(first);

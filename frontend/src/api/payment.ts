@@ -6,7 +6,7 @@
  * figures come back before anyone is charged.
  */
 import type { LoyaltyOnBill, PromotionOnBill } from "./order";
-import { command, moneySender, query } from "./client";
+import { command, query, sendMoney } from "./client";
 
 export interface PaymentMethodOption {
   payment_method: string;
@@ -147,9 +147,6 @@ export function promotionOffers(
   return query("payment.promotion_offers", { order_name: orderName });
 }
 
-/** Kept for the life of the page: a bill is paid once, whichever screen asks again (`D-440`). */
-const sendPayment = moneySender();
-
 export function processPayment(payload: {
   order_name: string;
   payments: PaymentLine[];
@@ -163,7 +160,7 @@ export function processPayment(payload: {
   /** The order type's questions answered at the close (`D-433`). */
   order_type_data?: Record<string, string>;
 }): Promise<PaymentResult> {
-  return sendPayment("payment.process_payment", payload);
+  return sendMoney("payment.process_payment", payload);
 }
 
 export function validateDiscountOverride(payload: {

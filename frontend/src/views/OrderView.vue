@@ -1591,7 +1591,14 @@ async function send(): Promise<void> {
                  sellable and priced correctly, but nobody else can see it and a
                  wiped browser would lose it. -->
             <p
-              v-if="orders.offline"
+              v-if="orders.offline && orders.unsaved"
+              role="alert"
+              class="rounded-rpos bg-danger/10 p-3 text-sm text-danger"
+            >
+              {{ t("offline.billNotSaved") }}
+            </p>
+            <p
+              v-else-if="orders.offline"
               role="status"
               class="flex items-center gap-2 rounded-rpos bg-status-cleaning/10 p-3 text-sm text-status-cleaning"
             >

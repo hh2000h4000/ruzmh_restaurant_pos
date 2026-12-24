@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
-import { moneySender } from "@/api/client";
 import { moveDrawerCash } from "@/api/shift";
 import { validateManagerOverride } from "@/api/payment";
 import BaseDialog from "@/components/BaseDialog.vue";
@@ -37,10 +36,10 @@ const amount = ref("0");
 const reason = ref("");
 const busy = ref(false);
 const error = ref<string | null>(null);
+const recordedBefore = ref(false);
 const askingReason = ref(false);
 const askingManager = ref(false);
 const overrideToken = ref<string | null>(null);
-let sender = moneySender();
 
 const allowed = computed(() => session.can("can_move_drawer_cash"));
 const value = computed(() => Number(amount.value) || 0);
@@ -60,7 +59,7 @@ watch(
     reason.value = "";
     error.value = null;
     overrideToken.value = null;
-    sender = moneySender();
+    recordedBefore.value = false;
   },
 );
 
@@ -101,14 +100,23 @@ async function send(): Promise<void> {
 
   busy.value = true;
   error.value = null;
+  recordedBefore.value = false;
   try {
-    await moveDrawerCash({
+    const moved = await moveDrawerCash({
       pos_profile: session.profile?.name ?? "",
       direction: direction.value,
       amount: value.value,
       reason: reason.value,
       override_token: overrideToken.value,
-    }, sender);
+    });
+    if (moved.already_processed) {
+      // The first press had landed and its answer was lost (`D-445`). Said, and
+      // the amount cleared, so another one is typed on purpose.
+      recordedBefore.value = true;
+      amount.value = "0";
+      overrideToken.value = null;
+      return;
+    }
     emit("done");
   } catch (cause) {
     // The server owns every rule here — the open drawer, the branch, the
@@ -162,6 +170,13 @@ async function send(): Promise<void> {
       class="mb-3 mt-3 rounded-rpos bg-danger/10 p-3 text-xs text-danger"
     >
       {{ error }}
+    </p>
+    <p
+      v-if="recordedBefore"
+      role="status"
+      class="mb-3 mt-3 rounded-rpos bg-status-available/10 p-3 text-sm text-status-available"
+    >
+      {{ t("drawerCash.recordedBefore") }}
     </p>
 
     <button

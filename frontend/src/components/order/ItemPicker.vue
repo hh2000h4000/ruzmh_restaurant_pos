@@ -287,6 +287,12 @@ function groupOf(name: string | null) {
   return name ? session.data?.item_groups.find((row) => row.name === name) : undefined;
 }
 
+/** The colour the manager gave a group's button, carried by its dishes (`D-465`). */
+function groupColour(name: string | undefined): string | null {
+  if (!name) return null;
+  return layout.value?.buttons.find((button) => button.item_group === name)?.bg_color ?? null;
+}
+
 /** A layout button's dish, when it is one — for its picture and its price. */
 function dishOf(button: LayoutButton): CatalogItem | undefined {
   return button.button_type === "item" ? itemFor(button.item) : undefined;
@@ -465,6 +471,7 @@ function priceOf(item: CatalogItem): number | null {
         placeholder="cloche"
         :detail="priceLine(item)"
         :detail-danger="priceOf(item) === null"
+        :accent="groupColour(item.item_group)"
         :badge="stockBadge(item)"
         :badge-danger="stockFinished(item)"
         :disabled="tileOff(item)"
@@ -492,6 +499,7 @@ function priceOf(item: CatalogItem): number | null {
         placeholder="cloche"
         :detail="priceLine(item)"
         :detail-danger="priceOf(item) === null"
+        :accent="groupColour(item.item_group)"
         :badge="stockBadge(item)"
         :badge-danger="stockFinished(item)"
         :disabled="tileOff(item)"
@@ -516,7 +524,7 @@ function priceOf(item: CatalogItem): number | null {
         :image="imageOf(button)"
         :whole="isDefaultImage(button)"
         :placeholder="button.button_type === 'item' ? 'cloche' : 'grid'"
-        :accent="button.bg_color"
+        :accent="button.bg_color || groupColour(dishOf(button)?.item_group)"
         :font-size="button.font_size"
         :detail="dishOf(button) ? priceLine(dishOf(button)!) : null"
         :detail-danger="dishOf(button) ? priceOf(dishOf(button)!) === null : false"

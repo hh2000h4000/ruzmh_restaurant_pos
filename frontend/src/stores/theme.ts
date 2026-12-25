@@ -46,6 +46,23 @@ export function contrastRatio(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
+/**
+ * The greys and hairlines, as shares of the text colour over the card's.
+ *
+ * Not asked of the manager: they follow from the two colours that are. Left at
+ * the house's, a dark theme had light lines and grey words nobody could read
+ * (`D-465`). The shares are what the house colours in `tokens.css` come to.
+ */
+const DERIVED = { subtle: 0.68, muted: 0.49, border: 0.1, "border-strong": 0.165 };
+
+function mix(ink: string, ground: string, share: number): string {
+  const under = ground.split(" ").map(Number);
+  return ink
+    .split(" ")
+    .map((channel, index) => Math.round(Number(channel) * share + under[index] * (1 - share)))
+    .join(" ");
+}
+
 const TOKEN_ORDER: (keyof ThemeTokens)[] = [
   "primary",
   "primary_contrast",
@@ -77,6 +94,14 @@ export const useThemeStore = defineStore("theme", () => {
 
       root.style.setProperty(`--rpos-${token.replace(/_/g, "-")}`, channels);
       applied.value[token] = value;
+    }
+
+    const ink = hexToChannels(theme.text ?? "");
+    const ground = hexToChannels(theme.surface ?? "");
+    if (ink && ground) {
+      for (const [token, share] of Object.entries(DERIVED)) {
+        root.style.setProperty(`--rpos-${token}`, mix(ink, ground, share));
+      }
     }
 
     checkContrast();
@@ -111,6 +136,7 @@ export const useThemeStore = defineStore("theme", () => {
     for (const token of TOKEN_ORDER) {
       root.style.removeProperty(`--rpos-${token.replace(/_/g, "-")}`);
     }
+    for (const token of Object.keys(DERIVED)) root.style.removeProperty(`--rpos-${token}`);
     applied.value = {};
     warnings.value = [];
   }

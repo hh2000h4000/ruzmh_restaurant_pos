@@ -199,6 +199,22 @@ describe("the pictures on the menu", () => {
     expect(style).toContain("grid-template-rows: repeat(6, minmax(min-content, var(--tile-height)))");
   });
 
+  /** `D-465` — the group's colour is a setting, and its dishes carry it. */
+  it("draws a group's dishes in the colour its button was given", async () => {
+    const wrapper = withTiles(1);
+    const session = useSessionStore();
+    const layout = session.data!.screen_layout!;
+    session.data = {
+      ...session.data,
+      items: [dish("X1", "G0")],
+      screen_layout: { ...layout, buttons: [{ ...layout.buttons[0], bg_color: "#8C2F2A" }] },
+    } as unknown as PosSession;
+    await wrapper.vm.$nextTick();
+
+    await wrapper.get(".rpos-tiles button").trigger("click");
+    expect(wrapper.get(".rpos-tiles button").attributes("style")).toContain("#8C2F2A");
+  });
+
   it("gives a layout button its group's picture, and its colour to the strip", () => {
     useSessionStore().data = {
       items: [],

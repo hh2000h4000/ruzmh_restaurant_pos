@@ -1056,7 +1056,7 @@ async function askAgain(): Promise<void> {
               :key="percentage"
               type="button"
               class="rpos-numeric min-h-14 rounded-[10px] border text-lg font-medium"
-              :class="[choiceClass(isQuick(percentage)), isQuick(percentage) ? '' : 'text-tone-orange']"
+              :class="[choiceClass(isQuick(percentage)), isQuick(percentage) ? '' : 'text-primary']"
               :aria-pressed="isQuick(percentage)"
               @click="quickDiscount(percentage)"
             >

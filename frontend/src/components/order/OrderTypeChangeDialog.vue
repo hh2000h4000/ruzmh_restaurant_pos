@@ -146,7 +146,7 @@ function money(value: number): string {
         >
           <span
             class="grid h-11 w-11 shrink-0 place-items-center rounded-rpos"
-            :style="{ backgroundColor: `${type.color ?? '#94A3B8'}1A`, color: type.color ?? undefined }"
+            :style="{ backgroundColor: `color-mix(in srgb, ${type.color ?? 'rgb(var(--rpos-muted))'} 10%, transparent)`, color: type.color ?? undefined }"
           >
             <AppIcon
               :name="(type.icon as never) ?? 'receipt'"

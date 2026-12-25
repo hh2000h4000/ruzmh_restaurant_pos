@@ -36,11 +36,8 @@ export interface OrderAction {
   /** Rendered in the danger colour and kept out of the primary row. */
   destructive?: boolean;
   /**
-   * The one that moves the order forward, filled in the brand colour.
-   *
-   * At most one. Two filled buttons in a row is the same as none — the eye has
-   * nothing to land on — which is why this is a flag on a single action rather
-   * than a style each caller picks.
+   * The one that moves the order forward. At most one: it keeps its words on
+   * a phone, where the others are icons. The colour is the whole row's (`D-465`).
    */
   primary?: boolean;
 }
@@ -62,8 +59,8 @@ function choose(action: OrderAction): void {
 
 <template>
   <div class="flex flex-wrap items-stretch gap-2.5 max-sm:flex-nowrap max-sm:gap-2">
-    <!-- Square keys, icon over word, white on the screen's grey — the row a hand
-         finds without reading (`D-371`). -->
+    <!-- Icon over word, in the theme's colour and filling the row between them,
+         so the eye finds the row before it reads it (`D-465`). -->
     <!-- One line on a phone: the primary takes what the squares leave, and
          would sooner shorten its label than push them onto a second row.
          Inside the root, not above it — a comment there makes a fragment. -->
@@ -71,11 +68,11 @@ function choose(action: OrderAction): void {
       v-for="action in actions"
       :key="action.key"
       type="button"
-      class="flex min-h-[4.75rem] min-w-[5.5rem] flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition duration-100 ease-rpos active:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40 max-sm:min-h-[3.375rem]"
+      class="flex min-h-[4.75rem] min-w-[5.5rem] flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-sm font-medium text-primary-contrast transition duration-100 ease-rpos active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 max-sm:min-h-[3.375rem] sm:flex-1"
       :class="
         action.primary
-          ? 'bg-primary/10 text-primary max-sm:min-w-0 max-sm:flex-1 max-sm:flex-row max-sm:px-4'
-          : 'bg-surface text-content max-sm:w-[3.375rem] max-sm:min-w-0 max-sm:shrink-0 max-sm:px-0'
+          ? 'max-sm:min-w-0 max-sm:flex-1 max-sm:flex-row max-sm:px-4'
+          : 'max-sm:w-[3.375rem] max-sm:min-w-0 max-sm:shrink-0 max-sm:px-0'
       "
       :disabled="action.disabled"
       @click="choose(action)"
@@ -83,7 +80,7 @@ function choose(action: OrderAction): void {
       <AppIcon
         :name="action.icon"
         :size="24"
-        class="shrink-0 text-secondary"
+        class="shrink-0"
       />
       <span :class="action.primary ? 'truncate' : 'max-sm:sr-only'">{{ t(action.label) }}</span>
     </button>
@@ -91,18 +88,18 @@ function choose(action: OrderAction): void {
     <div
       v-if="more.length"
       ref="menuAnchor"
-      class="relative max-sm:shrink-0"
+      class="relative max-sm:shrink-0 sm:flex-1"
     >
       <button
         type="button"
-        class="flex h-full min-h-[4.75rem] min-w-[5.5rem] flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-surface px-3 text-sm font-medium transition duration-100 ease-rpos active:bg-primary/10 max-sm:min-h-[3.375rem] max-sm:w-[3.375rem] max-sm:min-w-0 max-sm:px-0"
+        class="flex h-full w-full min-h-[4.75rem] min-w-[5.5rem] flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-sm font-medium text-primary-contrast transition duration-100 ease-rpos active:scale-[0.97] max-sm:min-h-[3.375rem] max-sm:w-[3.375rem] max-sm:min-w-0 max-sm:px-0"
         :aria-expanded="menuOpen"
         @click="menuOpen = !menuOpen"
       >
         <AppIcon
           name="moreHorizontal"
           :size="24"
-          class="shrink-0 text-secondary"
+          class="shrink-0"
         />
         <span class="max-sm:sr-only">{{ t("order.more") }}</span>
       </button>

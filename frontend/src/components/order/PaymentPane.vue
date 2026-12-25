@@ -12,8 +12,9 @@ import type {
   TotalsPreview,
 } from "@/api/payment";
 import AppIcon from "@/components/AppIcon.vue";
-import type { IconName } from "@/components/AppIcon.vue";
 import ManagerPinDialog from "@/components/ManagerPinDialog.vue";
+import ToneIcon from "@/components/ToneIcon.vue";
+import type { ToneIconName } from "@/components/ToneIcon.vue";
 import CouponDialog from "@/components/order/CouponDialog.vue";
 import DiscountDialog from "@/components/order/DiscountDialog.vue";
 import type { DiscountKind } from "@/components/order/DiscountDialog.vue";
@@ -186,18 +187,11 @@ function taken(method: PaymentMethodOption): boolean {
   return lines.value.some((line) => line.method === method.payment_method);
 }
 
-/** What the method is, drawn over its name. */
-function icon(method: PaymentMethodOption): IconName {
+/** What the method is, drawn beside its name. */
+function icon(method: PaymentMethodOption): ToneIconName {
   if (method.is_cash) return "cash";
   if (method.is_gift_card) return "gift";
-  return method.is_credit ? "bag" : "card";
-}
-
-/** The icons differ in colour too, so a method is found before it is read. */
-function iconColor(method: PaymentMethodOption): string {
-  if (taken(method)) return "";
-  if (method.is_cash) return "text-status-available";
-  return method.is_credit ? "text-accent-gold" : "text-status-cleaning";
+  return method.is_credit ? "account" : "card";
 }
 
 /**
@@ -863,7 +857,9 @@ async function askAgain(): Promise<void> {
 </script>
 
 <template>
-  <section class="flex min-h-0 flex-col gap-4">
+  <!-- Stops growing (`D-458`): past this a wide screen stretched every button.
+       It stays against the bill, and what is left over is empty. -->
+  <section class="ms-auto flex min-h-0 w-full max-w-[60rem] flex-col gap-4">
     <header class="flex shrink-0 items-center gap-3">
       <button
         type="button"
@@ -1004,14 +1000,14 @@ async function askAgain(): Promise<void> {
           data-column="methods"
           class="flex flex-col gap-2.5 sm:order-last"
         >
-          <h2 class="text-sm font-medium text-subtle">
+          <h2 class="flex min-h-5 items-center text-sm font-medium text-subtle xl:min-h-7">
             {{ t("pay.methods") }}
           </h2>
           <button
             v-for="method in mainMethods"
             :key="method.payment_method"
             type="button"
-            class="flex min-h-[5.25rem] items-center gap-4 rounded-[10px] border px-5 text-start transition duration-100 ease-rpos"
+            class="flex min-h-[5.25rem] items-center gap-4 rounded-[10px] border px-4 text-start transition duration-100 ease-rpos"
             :class="
               taken(method)
                 ? 'border-primary bg-primary text-primary-contrast'
@@ -1020,11 +1016,9 @@ async function askAgain(): Promise<void> {
             :disabled="blocked || !canTakeMore || mixesSettlement(method)"
             @click="chooseMethod(method)"
           >
-            <AppIcon
+            <ToneIcon
               :name="icon(method)"
-              :size="30"
-              class="shrink-0"
-              :class="iconColor(method)"
+              class="h-12 w-12"
             />
             <span
               data-method-label
@@ -1044,7 +1038,11 @@ async function askAgain(): Promise<void> {
           data-column="discount"
           class="flex flex-col gap-2.5 sm:order-3"
         >
-          <h2 class="text-sm font-medium text-subtle">
+          <h2 class="flex min-h-5 items-center gap-2 text-sm font-medium text-subtle xl:min-h-7">
+            <ToneIcon
+              name="discount"
+              class="h-5 w-5 xl:h-7 xl:w-7"
+            />
             {{ t("pay.discount") }}
           </h2>
           <div class="grid grid-cols-4 gap-2.5 sm:grid-cols-1">
@@ -1053,7 +1051,7 @@ async function askAgain(): Promise<void> {
               :key="percentage"
               type="button"
               class="rpos-numeric min-h-14 rounded-[10px] border text-lg font-medium"
-              :class="choiceClass(isQuick(percentage))"
+              :class="[choiceClass(isQuick(percentage)), isQuick(percentage) ? '' : 'text-tone-orange']"
               :aria-pressed="isQuick(percentage)"
               @click="quickDiscount(percentage)"
             >
@@ -1080,7 +1078,11 @@ async function askAgain(): Promise<void> {
             <!-- **The customer's own points** (`FR-10.5`, `D-189`): a free
                  coffee nobody sees is one nobody is told about (`D-454`). -->
             <template v-if="loyalty">
-              <h2 class="text-sm font-medium text-subtle">
+              <h2 class="flex min-h-5 items-center gap-2 text-sm font-medium text-subtle xl:min-h-7">
+                <ToneIcon
+                  name="points"
+                  class="h-5 w-5 xl:h-7 xl:w-7"
+                />
                 {{ t("pay.loyalty") }} · {{ t("pay.loyaltyPoints", { points: formatNumber(loyalty.balance, 0) }) }}
               </h2>
               <button
@@ -1088,22 +1090,22 @@ async function askAgain(): Promise<void> {
                 :key="reward.name"
                 type="button"
                 data-reward
-                class="flex min-h-12 xl:min-h-14 items-center justify-between gap-2 rounded-[10px] border px-3.5 py-1.5 text-start"
-                :class="
-                  chosenPromotion === reward.name
-                    ? 'border-primary bg-primary text-primary-contrast'
-                    : 'border-status-available/40 bg-status-available/10'
-                "
+                class="flex min-h-12 items-center gap-3 rounded-[10px] border px-3 py-1.5 text-start xl:min-h-14"
+                :class="choiceClass(chosenPromotion === reward.name)"
                 :aria-pressed="chosenPromotion === reward.name"
                 @click="chooseReward(reward.name)"
               >
-                <span class="min-w-0">
+                <ToneIcon
+                  name="reward"
+                  class="h-9 w-9"
+                />
+                <span class="min-w-0 flex-1">
                   <span class="line-clamp-2 text-[15px] leading-snug">{{ pick(reward.title_ar, reward.title) }}</span>
-                  <span class="block text-xs opacity-70">{{
-                    t("pay.loyaltyPoints", { points: formatNumber(reward.points, 0) })
-                  }}</span>
+                  <span class="flex justify-between gap-2 text-xs">
+                    <span class="opacity-70">{{ t("pay.loyaltyPoints", { points: formatNumber(reward.points, 0) }) }}</span>
+                    <span class="rpos-numeric">−{{ money(reward.benefit) }}</span>
+                  </span>
                 </span>
-                <span class="rpos-numeric shrink-0 text-sm">−{{ money(reward.benefit) }}</span>
               </button>
               <p
                 v-for="reward in laterRewards"
@@ -1117,17 +1119,23 @@ async function askAgain(): Promise<void> {
                 v-if="loyalty.max_points > 0"
                 type="button"
                 data-loyalty
-                class="flex min-h-12 xl:min-h-14 items-center justify-between gap-2 rounded-[10px] border px-3.5 py-1.5 text-start"
+                class="flex min-h-12 items-center gap-3 rounded-[10px] border px-3 py-1.5 text-start xl:min-h-14"
                 :class="choiceClass(loyaltyPoints > 0)"
                 :aria-pressed="loyaltyPoints > 0"
                 @click="toggleLoyalty"
               >
-                <span class="text-[15px] leading-snug">
-                  {{ t("pay.loyaltyUse", { points: formatNumber(loyaltyPoints || loyalty.max_points, 0) }) }}
+                <ToneIcon
+                  name="points"
+                  class="h-9 w-9"
+                />
+                <span class="min-w-0 flex-1">
+                  <span class="block text-[15px] leading-snug">
+                    {{ t("pay.loyaltyUse", { points: formatNumber(loyaltyPoints || loyalty.max_points, 0) }) }}
+                  </span>
+                  <span class="rpos-numeric block text-end text-xs">−{{
+                    money(loyaltyPoints ? (preview?.loyalty_amount ?? loyalty.max_amount) : loyalty.max_amount)
+                  }}</span>
                 </span>
-                <span class="rpos-numeric shrink-0 text-sm">−{{
-                  money(loyaltyPoints ? (preview?.loyalty_amount ?? loyalty.max_amount) : loyalty.max_amount)
-                }}</span>
               </button>
               <p
                 v-else-if="loyalty.as_money !== 0"
@@ -1143,9 +1151,13 @@ async function askAgain(): Promise<void> {
 
             <!-- An even split between the table (`FR-10.3`). -->
             <h2
-              class="text-sm font-medium text-subtle"
+              class="flex min-h-5 items-center gap-2 text-sm font-medium text-subtle xl:min-h-7"
               :class="loyalty ? 'mt-2.5' : ''"
             >
+              <ToneIcon
+                name="split"
+                class="h-5 w-5 xl:h-7 xl:w-7"
+              />
               {{ t("pay.split") }}
             </h2>
             <div class="grid grid-cols-5 gap-2.5 sm:grid-cols-3">
@@ -1154,7 +1166,7 @@ async function askAgain(): Promise<void> {
                 :key="ways"
                 type="button"
                 data-split
-                class="rpos-numeric min-h-12 xl:min-h-14 rounded-[10px] border text-lg"
+                class="rpos-numeric min-h-12 rounded-[10px] border text-lg xl:min-h-14"
                 :class="choiceClass(shares.length === ways)"
                 :aria-pressed="shares.length === ways"
                 @click="chooseSplit(ways)"
@@ -1168,7 +1180,11 @@ async function askAgain(): Promise<void> {
             data-column="offers"
             class="flex flex-col gap-2.5 xl:order-2"
           >
-            <h2 class="text-sm font-medium text-subtle">
+            <h2 class="flex min-h-5 items-center gap-2 text-sm font-medium text-subtle xl:min-h-7">
+              <ToneIcon
+                name="offer"
+                class="h-5 w-5 xl:h-7 xl:w-7"
+              />
               {{ t("pay.offersCards") }}
             </h2>
             <button
@@ -1177,13 +1193,19 @@ async function askAgain(): Promise<void> {
               type="button"
               data-offer
               :disabled="!mayChoosePromotion"
-              class="flex min-h-12 xl:min-h-14 items-center justify-between gap-2 rounded-[10px] border px-3.5 py-1.5 text-start disabled:cursor-not-allowed disabled:opacity-50"
+              class="flex min-h-12 items-center gap-3 rounded-[10px] border px-3 py-1.5 text-start xl:min-h-14 disabled:cursor-not-allowed disabled:opacity-50"
               :class="choiceClass(chosenPromotion === offer.name)"
               :aria-pressed="chosenPromotion === offer.name"
               @click="choosePromotion(offer.name)"
             >
-              <span class="line-clamp-2 min-w-0 text-[15px] leading-snug">{{ pick(offer.title_ar, offer.title) }}</span>
-              <span class="rpos-numeric shrink-0 text-sm">−{{ money(offer.benefit) }}</span>
+              <ToneIcon
+                name="offer"
+                class="h-9 w-9"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="line-clamp-2 text-[15px] leading-snug">{{ pick(offer.title_ar, offer.title) }}</span>
+                <span class="rpos-numeric block text-end text-xs">−{{ money(offer.benefit) }}</span>
+              </span>
             </button>
             <p
               v-if="offers.length && !mayChoosePromotion"
@@ -1194,14 +1216,13 @@ async function askAgain(): Promise<void> {
             <button
               type="button"
               data-coupon
-              class="flex min-h-12 xl:min-h-14 items-center gap-3 rounded-[10px] border px-3.5 text-start"
+              class="flex min-h-12 items-center gap-3 rounded-[10px] border px-3 text-start xl:min-h-14"
               :class="choiceClass(Boolean(summary.coupon))"
               @click="enteringCoupon = true"
             >
-              <AppIcon
-                name="tag"
-                :size="22"
-                class="shrink-0"
+              <ToneIcon
+                name="coupon"
+                class="h-9 w-9"
               />
               <span class="min-w-0 truncate text-[15px]">{{ summary.coupon?.code ?? t("pay.coupon") }}</span>
             </button>
@@ -1209,15 +1230,14 @@ async function askAgain(): Promise<void> {
               v-for="method in giftMethods"
               :key="method.payment_method"
               type="button"
-              class="flex min-h-12 xl:min-h-14 items-center gap-3 rounded-[10px] border px-3.5 text-start disabled:opacity-40"
+              class="flex min-h-12 items-center gap-3 rounded-[10px] border px-3 text-start xl:min-h-14 disabled:opacity-40"
               :class="choiceClass(taken(method))"
               :disabled="blocked || !canTakeMore || mixesSettlement(method)"
               @click="chooseMethod(method)"
             >
-              <AppIcon
+              <ToneIcon
                 :name="icon(method)"
-                :size="22"
-                class="shrink-0"
+                class="h-9 w-9"
               />
               <span
                 data-method-label

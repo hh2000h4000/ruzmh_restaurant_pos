@@ -39,8 +39,6 @@ const PATHS = {
   plane: "M10 19l2-2 2 2v-4l7-4V9l-7 2V6l2-2-4-1-4 1 2 2v5L3 9v2l7 4z",
   mobile: "M9 3h6a1 1 0 011 1v16a1 1 0 01-1 1H9a1 1 0 01-1-1V4a1 1 0 011-1zM11 18h2",
   card: "M3 8h18M3 10a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM7 15h3",
-  cash: "M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6zM6 12h.01M18 12h.01",
-  gift: "M4 12v8h16v-8M3 8h18v4H3zM12 8v12M12 8c-4 0-5-1.5-5-2.8S9 3 10 4s2 4 2 4zm0 0c4 0 5-1.5 5-2.8S15 3 14 4s-2 4-2 4z",
   users: "M9 11a3 3 0 100-6 3 3 0 000 6zM3 20a6 6 0 0112 0M16 6a3 3 0 010 6M18 20a6 6 0 00-2-4",
   hanger: "M12 8a2 2 0 112-2M12 8v2M3 18l9-6 9 6a1 1 0 01-.6 1.8H3.6A1 1 0 013 18z",
   truck: "M3 7h10v9H3zM13 11h4l3 3v2h-7zM7 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM17 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3z",
@@ -55,7 +53,6 @@ const PATHS = {
   trash: "M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M6 7l1 13h10l1-13",
   note: "M4 20h4L20 8a2 2 0 00-2.8-2.8L5 17v3z",
   hourglass: "M7 3h10M7 21h10M8 3v3a4 4 0 004 4 4 4 0 004-4V3M8 21v-3a4 4 0 014-4 4 4 0 014 4v3",
-  bag: "M6 7h12l1 13H5zM9 7V5a3 3 0 016 0v2",
   // Something a second person has to unlock — a manager's PIN (`BR-055`).
   lock: "M6 11h12v9H6zM9 11V8a3 3 0 016 0v3",
   // A price tag: the offer that reached this line (`D-166`). Drawn rather than

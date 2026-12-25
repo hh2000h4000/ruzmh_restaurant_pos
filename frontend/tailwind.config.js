@@ -40,6 +40,23 @@ const ACCENT = {
   gold: "#B8791F",
 };
 
+/**
+ * What a kind of button is, by its colour (`ToneIcon`, `D-458`). Not themed: a
+ * cashier who learned that cash is green finds it green on the next till too.
+ */
+const TONE = {
+  green: "#1F9D55",
+  blue: "#2F6FDB",
+  amber: "#E08A00",
+  pink: "#D6437A",
+  brown: "#8A5A2B",
+  purple: "#8B46C1",
+  orange: "#C94F1C",
+  red: "#C0392B",
+  gold: "#D39A00",
+  teal: "#0F8F8C",
+};
+
 /** Order lifecycle, BR-010. Also fixed — cashiers scan by colour. */
 const ORDER = {
   draft: "#22C55E",
@@ -83,6 +100,7 @@ export default {
         },
 
         accent: ACCENT,
+        tone: TONE,
 
         // Never themeable — see FR-15.5.
         status: STATUS,

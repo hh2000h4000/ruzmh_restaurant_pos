@@ -328,7 +328,15 @@ describe("what the payment screen lets a cashier reach", () => {
       await flushPromises();
     };
 
-    // The keypad is there without asking for it: a card has no notes to offer.
+    // `D-462` — the sheet cash opens: amounts first, the keypad on request. The
+    // round ones stay under the 115 owed, since a card gives no change.
+    const amounts = wrapper.findAll('[role="dialog"] button').map((b) => b.text());
+    expect(amounts).toHaveLength(4);
+    expect(amounts[0]).toContain("115.00");
+    expect(amounts[1]).toContain("50.00");
+    expect(amounts[2]).toContain("100.00");
+
+    await press("مبلغ آخر");
     await press("5");
     await press("تم");
 

@@ -10,9 +10,11 @@
  * express.
  *
  * **The first option is always what is still owed**, because that is what
- * happens nearly every time: one tap and the bill is paid. The round notes
- * under it are for cash only — a card cannot be handed 100 for a 35 bill — and
- * they are how change gets calculated without a separate field to type it in.
+ * happens nearly every time: one tap and the bill is paid. Two round amounts
+ * follow, then the keypad, and every method shows the same sheet (`D-462`).
+ * Cash offers the notes above the bill, which is how change gets calculated
+ * without a separate field. Anything else offers amounts below it: a card
+ * cannot be handed 100 for a 35 bill, but it can take a part.
  *
  * Taken from Foodics, which the user uses and whose flow this follows exactly.
  */
@@ -28,7 +30,7 @@ import { methodName, money, t } from "@/i18n";
  */
 const NOTES = [5, 10, 50, 100, 200, 500];
 
-/** How many round notes above the amount are worth offering. Two is Foodics'. */
+/** How many round amounts are worth offering beside the bill. Two is Foodics'. */
 const DENOMINATIONS = 2;
 
 const props = defineProps<{
@@ -45,27 +47,23 @@ const emit = defineEmits<{ pick: [amount: number]; close: [] }>();
 const typing = ref(false);
 const draft = ref("");
 
-/** The due amount first, then the notes a customer might hand over. */
+/** The due amount first, then the round amounts nearest to it. */
 const options = computed(() => {
   const due = Math.max(props.due, 0);
-  if (!props.isCash) return [due];
+  const round = props.isCash
+    ? NOTES.filter((note) => note > due).slice(0, DENOMINATIONS)
+    : NOTES.filter((note) => note < due).slice(-DENOMINATIONS);
 
-  return [due, ...NOTES.filter((note) => note > due).slice(0, DENOMINATIONS)];
+  return [due, ...round];
 });
 
 const custom = computed(() => Number(draft.value) || 0);
 
-/**
- * An empty keypad every time the sheet opens: last time's figure is a trap.
- *
- * Cash is nearly always one of the notes, so its keypad waits for a tap. A card
- * has no notes to offer, and a part of the bill is the only other answer there
- * is, so its keypad is open from the start (`D-461`).
- */
+/** An empty keypad every time the sheet opens: last time's figure is a trap. */
 watch(
   () => props.method,
   () => {
-    typing.value = !props.isCash;
+    typing.value = false;
     draft.value = "";
   },
 );
@@ -101,7 +99,6 @@ watch(
         </button>
 
         <button
-          v-if="isCash"
           type="button"
           class="rpos-pad-done"
           :class="typing ? 'ring-2 ring-primary' : ''"

@@ -232,6 +232,7 @@ def get_payment_summary(order_name: str) -> dict:
 		# matched by name on the device: a manager may rename the method, and a
 		# till comparing strings would quietly stop asking.
 		row["is_gift_card"] = 1 if is_gift_card_method(row["payment_method"]) else 0
+		row["asks_amount"] = service.asks_amount(row["payment_method"])
 
 	return {
 		"order_name": order.name,

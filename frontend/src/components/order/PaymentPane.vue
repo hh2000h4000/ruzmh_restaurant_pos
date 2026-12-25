@@ -370,6 +370,7 @@ function onDevice(bill: NonNullable<typeof orders.order>): PaymentSummary {
       is_default: row.default,
       is_cash: row.is_cash,
       is_credit: row.is_credit,
+      asks_amount: row.asks_amount,
     })),
   };
 }
@@ -627,10 +628,10 @@ function chooseMethod(method: PaymentMethodOption): void {
   }
 
   tendering.value = method;
-  // `D-386` — a card or an app is never handed more than the bill, so one tap
-  // takes what is owed, as on Foodics; Pay is the second tap, and a mistaken
-  // tender comes off with its ✕. Only cash asks how much was handed over.
-  if (!method.is_cash) takeTender(nextDue.value);
+  // `D-461` — every method asks how much, for a guest may put five on the card
+  // and the rest in cash. A manager who wants the one tap of `D-386` turns the
+  // question off on the method; cash always asks, or there is no change to give.
+  if (method.asks_amount === 0 && !method.is_cash) takeTender(nextDue.value);
 }
 
 function cardChosen(card: { number: string; balance: number }): void {
@@ -1438,7 +1439,7 @@ async function askAgain(): Promise<void> {
     />
 
     <TenderSheet
-      :method="tendering?.is_cash || heldCard ? (tendering?.payment_method ?? null) : null"
+      :method="tendering?.payment_method ?? null"
       :due="tenderCeiling"
       :is-cash="Boolean(tendering?.is_cash)"
       @pick="takeTender"

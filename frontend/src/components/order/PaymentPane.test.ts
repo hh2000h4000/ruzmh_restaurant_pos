@@ -47,6 +47,7 @@ function method(name: string, extra: Partial<PaymentMethodOption> = {}): Payment
     is_default: 0,
     is_cash: 0,
     is_credit: 0,
+    asks_amount: 0,
     ...extra,
   };
 }
@@ -303,7 +304,7 @@ describe("what the payment screen lets a cashier reach", () => {
   });
 
   it("takes what is owed on one tap of a card, and Pay is the second", async () => {
-    // `D-386` — a card is never handed more than the bill, so it asks nothing.
+    // `D-461` — the manager turned the question off on this method.
     const wrapper = await open(summary());
 
     await methodButton(wrapper, "mada").trigger("click");
@@ -311,6 +312,29 @@ describe("what the payment screen lets a cashier reach", () => {
 
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     expect(confirmButton(wrapper).disabled).toBe(false);
+  });
+
+  it("asks how much goes on a card, and leaves the rest for another method (`D-461`)", async () => {
+    const wrapper = await open(
+      summary({ payment_methods: [method("Cash", { is_cash: 1 }), method("mada", { asks_amount: 1 })] }),
+    );
+
+    await methodButton(wrapper, "mada").trigger("click");
+    await flushPromises();
+    const press = async (label: string) => {
+      const key = wrapper.findAll('[role="dialog"] button').find((b) => b.text() === label);
+      if (!key) throw new Error(`no ${label} key`);
+      await key.trigger("click");
+      await flushPromises();
+    };
+
+    // The keypad is there without asking for it: a card has no notes to offer.
+    await press("5");
+    await press("تم");
+
+    expect(confirmButton(wrapper).disabled).toBe(true);
+    expect(wrapper.get("[data-taken]").text()).toContain("110.00");
+    expect(isDisabled(wrapper, "نقد")).toBe(false);
   });
 
   it("stops offering methods once the bill is covered", async () => {

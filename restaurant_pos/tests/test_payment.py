@@ -216,6 +216,21 @@ class TestPaymentValidation(PaymentTestBase):
 			)
 		return name
 
+	def test_a_method_asks_for_its_amount_until_it_is_turned_off(self):
+		"""`D-461` — and a site that has not migrated yet, with no such field, asks too."""
+		from types import SimpleNamespace
+
+		method = frappe.get_all("Mode of Payment", filters={"type": "Bank"}, pluck="name")[0]
+		self.addCleanup(frappe.db.set_value, "Mode of Payment", method, "rpos_ask_amount", 1)
+
+		for stored, asked in ((1, 1), (0, 0)):
+			frappe.db.set_value("Mode of Payment", method, "rpos_ask_amount", stored)
+			self.assertEqual(service.asks_amount(method), asked)
+
+		unmigrated = SimpleNamespace(get=lambda _field: None)
+		with patch.object(service.frappe, "get_cached_doc", return_value=unmigrated):
+			self.assertEqual(service.asks_amount(method), 1)
+
 	def test_the_screen_offers_only_the_terminals_methods(self):
 		"""D-224 — with no methods on the order type, the terminal's list is the list."""
 		order = self._payable_order()

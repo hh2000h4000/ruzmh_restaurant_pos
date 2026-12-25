@@ -660,6 +660,20 @@ CUSTOM_FIELDS = {
 			),
 			"insert_after": "rpos_is_credit",
 		},
+		{
+			# `D-461` — on unless a manager turns it off. Cash must ask, or there
+			# is no change to give, and a gift card asks for its own balance.
+			"fieldname": "rpos_ask_amount",
+			"fieldtype": "Check",
+			"default": "1",
+			"label": "Ask for the Amount",
+			"description": (
+				"On: the cashier picks the whole bill or types a part of it. "
+				"Off: one tap takes all that is owed."
+			),
+			"depends_on": "eval:doc.type!='Cash' && !doc.rpos_is_gift_card",
+			"insert_after": "rpos_is_gift_card",
+		},
 	],
 	"Mode of Payment Account": [
 		{

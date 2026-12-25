@@ -18,6 +18,8 @@ export interface PaymentMethodOption {
   is_credit: 0 | 1;
   /** Spends a gift card, so the screen asks *which* before taking anything. */
   is_gift_card?: 0 | 1;
+  /** `0` — one tap takes all that is owed; anything else asks how much (`D-461`). */
+  asks_amount?: 0 | 1;
 }
 
 export interface PaymentSummary extends PromotionOnBill, LoyaltyOnBill {

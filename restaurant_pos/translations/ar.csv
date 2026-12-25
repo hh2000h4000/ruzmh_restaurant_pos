@@ -1158,6 +1158,8 @@ There is no such page in the guide.,ما فيه صفحة بهذا الاسم ف�
 "A gift card method is paid from the card's balance, not settled on account.","طريقة بطاقة الهدايا تُدفع من رصيد البطاقة، ما تنسجل على الحساب."
 {0} is already the gift card method. Only one can be.,{0} هي طريقة بطاقة الهدايا من قبل. ما يصير إلا وحدة.
 Gift Card,بطاقة هدايا,Mode of Payment
+Ask for the Amount,اسأل الكاشير عن المبلغ
+On: the cashier picks the whole bill or types a part of it. Off: one tap takes all that is owed.,إذا مفعّلة، الكاشير يختار المبلغ كامل أو يكتب جزء منه. وإذا مقفولة، ضغطة وحدة تنزل كل المتبقي.
 The cashier is asked for the card's number and its balance pays. One method only; its account is the gift card liability.,الكاشير يطلب رقم البطاقة، والدفع من رصيدها. طريقة وحدة بس، وحسابها هو حساب بطاقات الهدايا.
 {0} is not a liability. A gift card method's account is what the restaurant owes the card's holder.,{0} مو حساب التزام. حساب طريقة بطاقة الهدايا هو اللي يدين فيه المطعم لصاحب البطاقة.
 "{0} has no account on {1}, so the card's money has nowhere to go.",{0} ما له حساب في {1}، فمبلغ البطاقة ما له مكان يروح له.

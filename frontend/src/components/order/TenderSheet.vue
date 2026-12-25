@@ -55,11 +55,17 @@ const options = computed(() => {
 
 const custom = computed(() => Number(draft.value) || 0);
 
-/** Shut the keypad every time the sheet opens: last time's figure is a trap. */
+/**
+ * An empty keypad every time the sheet opens: last time's figure is a trap.
+ *
+ * Cash is nearly always one of the notes, so its keypad waits for a tap. A card
+ * has no notes to offer, and a part of the bill is the only other answer there
+ * is, so its keypad is open from the start (`D-461`).
+ */
 watch(
   () => props.method,
   () => {
-    typing.value = false;
+    typing.value = !props.isCash;
     draft.value = "";
   },
 );
@@ -95,6 +101,7 @@ watch(
         </button>
 
         <button
+          v-if="isCash"
           type="button"
           class="rpos-pad-done"
           :class="typing ? 'ring-2 ring-primary' : ''"

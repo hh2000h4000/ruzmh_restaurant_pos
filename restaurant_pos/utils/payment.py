@@ -468,6 +468,15 @@ def _erpnext_would_refuse(item: str, warehouse: str, profile) -> bool:
 	)
 
 
+def asks_amount(method: str) -> int:
+	"""Whether the till asks how much goes on this method (`D-461`).
+
+	On unless switched off, on a site that has not migrated yet too.
+	"""
+	asks = frappe.get_cached_doc("Mode of Payment", method).get("rpos_ask_amount")
+	return 1 if asks is None else int(asks)
+
+
 def is_credit_method(method: str) -> bool:
 	"""Whether this method leaves the money owed rather than collected.
 

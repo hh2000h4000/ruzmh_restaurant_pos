@@ -482,7 +482,7 @@ def _payment_methods(pos_profile: str) -> list[dict]:
 	to take a fifty for a thirty-five bill. Reading it here means the answer is
 	on the device before it is needed rather than at the moment it is not.
 	"""
-	from restaurant_pos.utils.payment import is_cash, is_credit_method
+	from restaurant_pos.utils.payment import asks_amount, is_cash, is_credit_method
 
 	rows = frappe.get_all(
 		"POS Payment Method",
@@ -496,6 +496,7 @@ def _payment_methods(pos_profile: str) -> list[dict]:
 		# `D-256` — the method that spends a gift card, named by the server for
 		# the reason the others are: a renamed method must not stop working.
 		row["is_gift_card"] = 1 if is_gift_card_method(row["mode_of_payment"]) else 0
+		row["asks_amount"] = asks_amount(row["mode_of_payment"])
 
 	return rows
 

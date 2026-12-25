@@ -249,6 +249,8 @@ export interface PosSession {
     is_credit: 0 | 1;
     /** Spends a gift card rather than taking money (`D-256`). */
     is_gift_card?: 0 | 1;
+    /** `0` — one tap takes all that is owed (`D-461`). */
+    asks_amount?: 0 | 1;
   }[];
   active_shift: Shift | null;
   /**

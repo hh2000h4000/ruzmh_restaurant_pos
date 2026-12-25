@@ -147,6 +147,8 @@ export interface CatalogItem {
   item_group: string;
   stock_uom: string;
   image: string | null;
+  /** The picture is the shop's default, not the dish's own (`D-459`). */
+  default_image?: boolean;
   default_production_center: string | null;
   /** The terminal's own price. `null` means none is configured — not a free
    *  item (D-020). */
@@ -165,6 +167,8 @@ export interface ItemGroup {
   item_group_name: string;
   /** ERPNext's own `Item Group.image` — the group's tile picture (`D-192`). */
   image: string | null;
+  /** The picture is the shop's default, not the group's own (`D-459`). */
+  default_image?: boolean;
   parent_item_group: string | null;
   default_production_center: string | null;
 }

@@ -24,14 +24,15 @@ import AppIcon, { type IconName } from "@/components/AppIcon.vue";
  * job: telling groups apart at a glance.
  *
  * **The picture gives way before the name does.** It takes whatever height the
- * tile has left, down to nothing: a menu of fifty groups packs its tiles small
- * (`D-142`), and there the name is what the cashier needs — not a sliver of a
- * photograph pushing the grid into a scroll.
+ * tile has left: a full screen takes a little off every tile before it scrolls
+ * (`D-459`), and the name is what the cashier needs.
  */
 const props = withDefaults(
   defineProps<{
     label: string;
     image?: string | null;
+    /** Show the picture whole: the shop's logo, where a photograph fills the tile (`D-459`). */
+    whole?: boolean;
     /** What stands in when there is no picture. */
     placeholder?: IconName;
     /** The strip along the bottom — a colour from configuration, or the theme's. */
@@ -56,6 +57,7 @@ const props = withDefaults(
   }>(),
   {
     image: null,
+    whole: false,
     placeholder: "grid",
     accent: null,
     detail: null,
@@ -101,7 +103,8 @@ watch(
         loading="lazy"
         decoding="async"
         data-picture
-        class="absolute inset-0 h-full w-full object-cover"
+        class="absolute inset-0 h-full w-full"
+        :class="whole ? 'object-contain p-2' : 'object-cover'"
         @error="broken = true"
       >
       <AppIcon

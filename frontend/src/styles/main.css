@@ -131,6 +131,16 @@
     @apply border-transparent bg-surface;
   }
 
+  /* The menu's tiles, groups and dishes alike (`D-459`). A tile keeps its size
+     and a wider screen holds more of them. Two across is the least, so a phone
+     does not fall to one. A full screen takes a little off the height before it
+     scrolls, never the whole picture. */
+  .rpos-tiles {
+    @apply grid content-start gap-3.5 overflow-y-auto;
+    grid-template-columns: repeat(auto-fill, minmax(min(11rem, calc((100% - 0.875rem) / 2)), 1fr));
+    grid-auto-rows: minmax(7.5rem, 10.5rem);
+  }
+
   /* The one button a keypad dialog ends on: white, the brand colour in the text. */
   .rpos-pad-done {
     @apply min-h-12 w-full rounded bg-surface text-lg font-medium text-primary transition-colors duration-100 ease-rpos active:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40;

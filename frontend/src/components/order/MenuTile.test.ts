@@ -81,4 +81,9 @@ describe("the word over the picture", () => {
   it("carries what it is given", () => {
     expect(tile({ badge: "متبقي ٨" }).find("[data-badge]").text()).toBe("متبقي ٨");
   });
+
+  it("fills the tile with a photograph, and shows the shop's logo whole (`D-459`)", () => {
+    expect(tile({ image: "/files/dish.png" }).get("[data-picture]").classes()).toContain("object-cover");
+    expect(tile({ image: "/files/logo.png", whole: true }).get("[data-picture]").classes()).toContain("object-contain");
+  });
 });

@@ -624,6 +624,7 @@ def _catalog(profile, order_types: list[dict]) -> tuple[list[dict], list[dict]]:
 				row.rates = {name: combos.base_price(row.item_code, name) for name in by_list}
 				row.rate = row.rates.get(profile.selling_price_list)
 		row.display_name = row.pos_display_name_ar or row.item_name
+		row.default_image = not row.image
 		row.image = row.image or picture
 
 	return items, _item_groups()
@@ -640,6 +641,8 @@ def _item_groups() -> list[dict]:
 	)
 	picture = _setting("default_group_image")
 	for row in groups:
+		# The shop's logo as a rule, so the tile shows it whole rather than cropped (`D-459`).
+		row.default_image = not row.image
 		row.image = row.image or picture
 	return groups
 

@@ -246,80 +246,22 @@ function isUsable(button: LayoutButton): boolean {
 }
 
 /**
- * How many across a flow layout runs (`D-142`).
+ * A layout somebody drew, button by button (`D-141`).
  *
- * **The count decides it, because the screen has to hold all of them.** Three
- * across was a number written for a demo with six groups; a restaurant with
- * fifty would have got seventeen rows and a scroll on every order — and a
- * cashier hunting for a category through a scrollbar is the slow till this
- * product exists to replace. The tiles shrink instead, which is what a manager
- * would do by hand and the only thing that *guarantees* the fit: a layout drawn
- * on a grid can always be drawn too big for its screen.
+ * **`flow` is the mode a restaurant should use**, and it needs nothing here:
+ * the buttons go in the order the manager dragged them into, on the same
+ * `rpos-tiles` as every other menu grid.
  *
- * The steps are coarse on purpose. A formula would keep changing the shape of
- * the menu as a group is added or removed, and a cashier learns positions by
- * hand — a screen that reflows on every menu edit is one they have to re-read.
+ * `grid` means exactly what its numbers say, except that a tile stops at the
+ * size it has everywhere else (`D-459`): four columns drawn on a tablet were
+ * four slabs on a wide screen. Rows and columns still shrink to fit a small one.
  */
-const FLOW_COLUMNS = [
-  { upTo: 6, columns: 3 },
-  { upTo: 12, columns: 4 },
-  { upTo: 20, columns: 5 },
-  { upTo: 30, columns: 6 },
-  { upTo: 42, columns: 7 },
-  { upTo: Number.POSITIVE_INFINITY, columns: 8 },
-];
+const layoutStyle = computed(() => {
+  if (layout.value?.layout_mode !== "grid") return undefined;
 
-/**
- * Where the grid comes from, and when it comes from nowhere (`D-141`).
- *
- * **`flow` is the mode a restaurant should use.** The buttons go in the order
- * the manager dragged them into and the coordinates are ignored, so arranging a
- * menu is dragging rows in a table rather than inventing `col_start = 3`.
- *
- * `grid` is for a screen somebody has deliberately drawn, and it means exactly
- * what its numbers say.
- *
- * **The rows divide the height rather than setting it** in flow: `1fr` shares
- * what the card has, and `minmax` refuses to go under a finger. Past that many
- * buttons it scrolls — the honest end, because tiles below a touch target are
- * not a menu, they are a picture of one.
- *
- * **The count is the most across, not the fewest.** A phone cannot hold five
- * tiles: thirteen buttons on a 360 screen made five columns 46 points wide, and
- * "Desserts" showed as "Des". So a column goes only while each tile keeps
- * `FLOW_MIN_TILE` — the tablet the steps were measured on still gets all of
- * them, and the phone gets fewer, taller rows and a scroll.
- */
-const FLOW_MIN_TILE = "6rem";
-
-const layoutStyle = computed<Record<string, string>>(() => {
-  if (layout.value?.layout_mode === "grid") {
-    const drawn: Record<string, string> = {
-      "--columns": String(layout.value.grid_columns),
-      gridTemplateColumns: `repeat(${layout.value.grid_columns}, minmax(0, 1fr))`,
-      // D-296 — the drawn rows share the card's height, as flow's do. Sized
-      // by their tiles instead, a tile's square picture made every row as tall
-      // as the column was wide: two buttons on the owner's screen ran the
-      // whole height of it.
-      gridTemplateRows: `repeat(${layout.value.grid_rows}, minmax(min-content, 1fr))`,
-    };
-    return drawn;
-  }
-
-  const count = layout.value?.buttons.length ?? 0;
-  const columns = FLOW_COLUMNS.find((step) => count <= step.upTo)!.columns;
-
-  // A track is a 1/columns share of the row after its gaps (gap-3.5), or
-  // FLOW_MIN_TILE when that share is smaller — and auto-fill fits as many of
-  // those as the width holds, which is never more than `columns`.
-  // A row never goes under the tile's name and price (`min-content` — the
-  // picture gives way first, `D-192`), which is always more than a finger. The
-  // tap target alone let a short phone, or a phone with an error showing, cut
-  // every price off at 48px; now that column scrolls instead.
   return {
-    "--columns": String(columns),
-    gridTemplateColumns: `repeat(auto-fill, minmax(max(${FLOW_MIN_TILE}, calc((100% - ${columns - 1} * 0.875rem) / ${columns})), 1fr))`,
-    gridAutoRows: "minmax(min-content, 1fr)",
+    gridTemplateColumns: `repeat(${layout.value.grid_columns}, minmax(0, 12.5rem))`,
+    gridTemplateRows: `repeat(${layout.value.grid_rows}, minmax(min-content, 10.5rem))`,
   };
 });
 
@@ -357,6 +299,12 @@ function imageOf(button: LayoutButton): string | null {
   if (button.button_type === "item") return dishOf(button)?.image ?? null;
   if (button.button_type === "item_group") return groupOf(button.item_group)?.image ?? null;
   return null;
+}
+
+/** The picture is the shop's default, which is its logo as a rule (`D-459`). */
+function isDefaultImage(button: LayoutButton): boolean {
+  if (button.image) return false;
+  return Boolean((dishOf(button) ?? groupOf(button.item_group))?.default_image);
 }
 
 function label(button: LayoutButton): string {
@@ -480,14 +428,14 @@ function priceOf(item: CatalogItem): number | null {
     <!-- Search wins over whatever else is on screen. -->
     <div
       v-if="search.trim()"
-      class="grid auto-rows-min content-start grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
+      class="rpos-tiles"
     >
       <MenuTile
         v-for="item in searchResults"
         :key="item.item_code"
-        class="min-h-[9.5rem]"
         :label="itemName(item)"
         :image="item.image"
+        :whole="item.default_image"
         placeholder="cloche"
         :detail="priceLine(item)"
         :detail-danger="priceOf(item) === null"
@@ -521,13 +469,13 @@ function priceOf(item: CatalogItem): number | null {
         />
         {{ t("action.back") }}
       </button>
-      <div class="grid auto-rows-min content-start grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+      <div class="rpos-tiles">
         <MenuTile
           v-for="item in groupItems"
           :key="item.item_code"
-          class="min-h-[9.5rem]"
           :label="itemName(item)"
           :image="item.image"
+          :whole="item.default_image"
           placeholder="cloche"
           :detail="priceLine(item)"
           :detail-danger="priceOf(item) === null"
@@ -542,25 +490,19 @@ function priceOf(item: CatalogItem): number | null {
     <!--
       The configured layout (FR-3.1). Its colours come from the designer, so
       they are inline styles rather than tokens.
-
-      `content-start` is what keeps a button a button. A grid taller than its
-      rows stretches `auto` rows to fill it by default, so six tiles in a screen
-      of space became six slabs a third of the pane tall each — and the fewer
-      the buttons, the more absurd it looked.
     -->
     <div
       v-else-if="layout"
-      class="grid h-full gap-3.5 overflow-y-auto"
+      class="rpos-tiles h-full"
       :style="layoutStyle"
     >
-      <!-- Flow and a drawn grid alike divide the card's height into rows, so
-           every tile is the size its row gives it (D-296). -->
       <MenuTile
         v-for="button in layout.buttons"
         :key="button.idx"
         :style="gridStyle(button)"
         :label="label(button)"
         :image="imageOf(button)"
+        :whole="isDefaultImage(button)"
         :placeholder="button.button_type === 'item' ? 'cloche' : 'grid'"
         :accent="button.bg_color"
         :font-size="button.font_size"
@@ -576,14 +518,14 @@ function priceOf(item: CatalogItem): number | null {
     <!-- No layout configured: browse by group. -->
     <div
       v-else
-      class="grid auto-rows-min content-start grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
+      class="rpos-tiles"
     >
       <MenuTile
         v-for="group in groups"
         :key="group.name"
-        class="min-h-[9.5rem]"
         :label="group.item_group_name"
         :image="group.image"
+        :whole="group.default_image"
         placeholder="grid"
         @select="activeGroup = group.name"
       />

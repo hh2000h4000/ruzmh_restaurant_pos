@@ -116,6 +116,8 @@ class TestLoadPosSession(OrderTestBase):
 		payload = self._load()
 		dish = next(row for row in payload["items"] if row["item_code"] == ITEM)
 		tile = next(row for row in payload["item_groups"] if row["name"] == group)
+		# `D-459` — the tile is told whose picture it is, for the two are drawn differently.
+		self.defaults = (tile["default_image"], dish["default_image"])
 		return tile["image"], dish["image"]
 
 	def test_a_group_and_a_dish_with_no_picture_show_the_defaults(self):
@@ -129,6 +131,7 @@ class TestLoadPosSession(OrderTestBase):
 		self.assertEqual(
 			self._pictures(group), ("/files/rpos-test-default-group.png", "/files/rpos-test-default-dish.png")
 		)
+		self.assertEqual(self.defaults, (True, True))
 
 	def test_a_picture_of_its_own_wins_over_the_default(self):
 		group = frappe.db.get_value("Item", ITEM, "item_group")
@@ -138,6 +141,7 @@ class TestLoadPosSession(OrderTestBase):
 		self._default("default_item_image", "/files/rpos-test-default-dish.png")
 
 		self.assertEqual(self._pictures(group), ("/files/rpos-test-group.png", "/files/rpos-test-dish.png"))
+		self.assertEqual(self.defaults, (False, False))
 
 	def test_with_no_default_set_the_till_draws_its_icon(self):
 		"""Nothing on the page and nothing of its own: `null`, and the tile's placeholder."""

@@ -55,51 +55,21 @@ function withTiles(count: number, mode: "flow" | "grid" = "flow") {
   return mount(ItemPicker, { props: { orderType: null } });
 }
 
-function layoutGrid(wrapper: ReturnType<typeof withTiles>) {
-  const grid = wrapper.findAll("div").find((el) => el.attributes("style")?.includes("--columns"));
-  if (!grid) throw new Error("the layout grid declared no columns");
-  return grid;
-}
-
-/** How many tracks the layout grid was given, at most. */
-function columnsOf(wrapper: ReturnType<typeof withTiles>): number {
-  return Number((layoutGrid(wrapper).element as HTMLElement).style.getPropertyValue("--columns"));
-}
-
 beforeEach(() => setActivePinia(createPinia()));
 
-describe("fitting the groups on one screen", () => {
-  it("keeps a small menu generous", () => {
-    expect(columnsOf(withTiles(6))).toBe(3);
+describe("the size of a tile", () => {
+  // jsdom has no layout: that a tile keeps its size is `rpos-tiles` in main.css.
+  it.each([1, 6, 50])("lays %i groups on the menu's own tiles, whatever the count", (tiles) => {
+    const grid = withTiles(tiles).get(".rpos-tiles");
+
+    expect(grid.findAll("button")).toHaveLength(tiles);
+    expect(grid.attributes("style")).toBeUndefined();
   });
 
-  it.each([
-    [12, 4],
-    [20, 5],
-    [30, 6],
-    [42, 7],
-    [50, 8],
-  ])("puts %i groups in %i columns", (tiles, columns) => {
-    expect(columnsOf(withTiles(tiles))).toBe(columns);
-  });
+  it("keeps a drawn grid's columns, and stops each at a tile's width", () => {
+    const style = withTiles(8, "grid").get(".rpos-tiles").attributes("style") ?? "";
 
-  it("does not keep widening for ever", () => {
-    // Past the last step the tiles shrink and, at the floor, it scrolls — a
-    // twelve-column menu would be unreadable long before it was full.
-    expect(columnsOf(withTiles(200))).toBe(8);
-  });
-
-  it("leaves a drawn grid at the width it was drawn", () => {
-    expect(columnsOf(withTiles(50, "grid"))).toBe(4);
-  });
-
-  it("gives up a column on a phone rather than shrink a tile past its name", () => {
-    // Thirteen groups on a 360 phone were five columns 46 points wide, and
-    // "Desserts" read "Des". jsdom has no layout, so the rule is read off the
-    // declaration: a track never narrower than the minimum, as many as fit.
-    const style = layoutGrid(withTiles(13)).attributes("style") ?? "";
-
-    expect(style).toContain("repeat(auto-fill, minmax(max(6rem, calc((100% - 4 * 0.875rem) / 5)), 1fr))");
+    expect(style).toContain("repeat(4, minmax(0, 12.5rem))");
   });
 });
 
@@ -194,7 +164,7 @@ describe("the pictures on the menu", () => {
     const wrapper = mount(ItemPicker, { props: { orderType: null } });
     const style = wrapper.find("[style*='grid-template-columns']").attributes("style");
 
-    expect(style).toContain("grid-template-rows: repeat(6, minmax(min-content, 1fr))");
+    expect(style).toContain("grid-template-rows: repeat(6, minmax(min-content, 10.5rem))");
   });
 
   it("gives a layout button its group's picture, and its colour to the strip", () => {

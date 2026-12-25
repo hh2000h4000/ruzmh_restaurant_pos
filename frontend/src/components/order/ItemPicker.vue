@@ -65,6 +65,16 @@ const search = ref("");
 const activeGroup = ref<string | null>(null);
 
 /**
+ * Back to where the menu starts. The bottom bar's items button calls it too
+ * (`D-464`): the back tile scrolls away in a long group, and that one never does.
+ */
+function home(): void {
+  activeGroup.value = null;
+  search.value = "";
+}
+defineExpose({ home });
+
+/**
  * How many of the next item to add.
  *
  * Six of the same drink is one tap on "6" and one on the drink, not six taps
@@ -455,39 +465,40 @@ function priceOf(item: CatalogItem): number | null {
       </p>
     </div>
 
-    <!-- A group was opened from a layout button or the fallback browser. -->
+    <!-- A group was opened from a layout button or the fallback browser. The way
+         back is the first tile, as big as a dish and filled so it is not taken
+         for one (`D-464`). -->
     <div
       v-else-if="activeGroup"
-      class="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2"
+      class="rpos-tiles"
     >
       <button
         type="button"
-        class="flex min-h-tap items-center gap-1.5 self-start rounded-rpos px-3 text-sm font-medium text-primary transition duration-200 ease-rpos hover:bg-primary/10"
-        @click="activeGroup = null"
+        data-back
+        class="flex min-w-0 flex-col items-center justify-center gap-2 rounded-lg bg-primary text-lg font-semibold text-primary-contrast transition duration-100 ease-rpos active:scale-[0.97]"
+        @click="home"
       >
         <AppIcon
           name="back"
           class="rpos-flip"
-          :size="18"
+          :size="44"
         />
         {{ t("action.back") }}
       </button>
-      <div class="rpos-tiles">
-        <MenuTile
-          v-for="item in groupItems"
-          :key="item.item_code"
-          :label="itemName(item)"
-          :image="item.image"
-          :whole="item.default_image"
-          placeholder="cloche"
-          :detail="priceLine(item)"
-          :detail-danger="priceOf(item) === null"
-          :badge="stockBadge(item)"
-          :badge-danger="stockFinished(item)"
-          :disabled="tileOff(item)"
-          @select="pick(item)"
-        />
-      </div>
+      <MenuTile
+        v-for="item in groupItems"
+        :key="item.item_code"
+        :label="itemName(item)"
+        :image="item.image"
+        :whole="item.default_image"
+        placeholder="cloche"
+        :detail="priceLine(item)"
+        :detail-danger="priceOf(item) === null"
+        :badge="stockBadge(item)"
+        :badge-danger="stockFinished(item)"
+        :disabled="tileOff(item)"
+        @select="pick(item)"
+      />
     </div>
 
     <!--

@@ -133,6 +133,29 @@ describe("the pictures on the menu", () => {
     expect(wrapper.findAll("[data-placeholder]")).toHaveLength(1);
   });
 
+  /** `D-464` — the way back is a tile, and the bottom bar can ask for it too. */
+  it("opens a group on a back tile, and leaves it from there or from outside", async () => {
+    useSessionStore().data = {
+      items: [dish("B1", "Burgers"), dish("D1", "Drinks")],
+      item_groups: groups,
+      screen_layout: null,
+    } as unknown as PosSession;
+    const wrapper = mount(ItemPicker, { props: { orderType: null } });
+    const tiles = () => wrapper.findAll(".rpos-tiles button").map((tile) => tile.text());
+
+    await wrapper.findAll(".rpos-tiles button")[0].trigger("click");
+    expect(tiles()).toEqual(["رجوع", expect.stringContaining("B1")]);
+
+    await wrapper.get("[data-back]").trigger("click");
+    expect(tiles()).toEqual(["برغر", "مشروبات"]);
+    expect(wrapper.emitted("pick")).toBeUndefined();
+
+    await wrapper.findAll(".rpos-tiles button")[1].trigger("click");
+    wrapper.vm.home();
+    await wrapper.vm.$nextTick();
+    expect(tiles()).toEqual(["برغر", "مشروبات"]);
+  });
+
   /**
    * `D-296` — the owner's screen: two buttons on an 8 × 6 grid ran the whole
    * height of the panel, because the rows were sized by the tiles and a tile's

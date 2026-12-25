@@ -296,6 +296,7 @@ function noteView(orderName: string | null, action: "viewed" | "left"): void {
  * two applications. Here the order in hand is never put down.
  */
 const pane = ref("items");
+const picker = ref<InstanceType<typeof ItemPicker> | null>(null);
 const floorLayout = ref<"list" | "grid">("list");
 const {
   error: floorError,
@@ -359,6 +360,8 @@ function onNavigate(key: string): void {
     void askType();
     return;
   }
+  // Already on the menu, inside a group: the same button is the way out (`D-464`).
+  if (key === "items") picker.value?.home();
   pane.value = key;
 }
 
@@ -1631,6 +1634,7 @@ async function send(): Promise<void> {
             <!-- On the screen's own grey, not in a white card: the tiles are
                  the white, so each reads as a key (`D-371`). -->
             <ItemPicker
+              ref="picker"
               :order-type="orderType"
               :disabled="locked"
               :marking="markingFinished"

@@ -993,15 +993,19 @@ async function askAgain(): Promise<void> {
 
       <!-- The columns scroll if they must; the figures under them never do (`D-124`). -->
       <div
-        class="grid min-h-0 flex-1 content-start gap-x-3.5 gap-y-5 overflow-y-auto sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1.6fr)] xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.05fr)_minmax(0,1fr)_minmax(0,1.75fr)]"
+        class="grid min-h-0 flex-1 content-start gap-3.5 overflow-y-auto sm:content-stretch sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1.6fr)] xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.05fr)_minmax(0,1fr)_minmax(0,1.75fr)]"
         :inert="busy"
       >
         <!-- First here and last across: beside the bill, and first on a phone. -->
         <section
           data-column="methods"
-          class="flex flex-col gap-2.5 sm:order-last"
+          class="rpos-pay-column sm:order-last"
         >
-          <h2 class="flex min-h-5 items-center text-sm font-medium text-subtle xl:min-h-7">
+          <h2 class="flex min-h-5 items-center gap-2 text-sm font-medium text-subtle xl:min-h-7">
+            <ToneIcon
+              name="wallet"
+              class="h-5 w-5 xl:h-7 xl:w-7"
+            />
             {{ t("pay.methods") }}
           </h2>
           <button
@@ -1029,7 +1033,7 @@ async function askAgain(): Promise<void> {
           <!-- Why half the list went quiet (`D-029`). -->
           <p
             v-if="canTakeMore && settlementKind && shownMethods.some(mixesSettlement)"
-            class="text-sm text-muted"
+            class="text-sm text-subtle"
           >
             {{ settlementKind === "credit" ? t("pay.creditOnly") : t("pay.tillOnly") }}
           </p>
@@ -1037,7 +1041,7 @@ async function askAgain(): Promise<void> {
 
         <section
           data-column="discount"
-          class="flex flex-col gap-2.5 sm:order-3"
+          class="rpos-pay-column sm:order-3"
         >
           <h2 class="flex min-h-5 items-center gap-2 text-sm font-medium text-subtle xl:min-h-7">
             <ToneIcon
@@ -1071,10 +1075,10 @@ async function askAgain(): Promise<void> {
         </section>
 
         <!-- One column on a narrower till, two where there is room. -->
-        <div class="flex min-w-0 flex-col gap-5 sm:order-1 xl:contents">
+        <div class="flex min-w-0 flex-col gap-3.5 sm:order-1 xl:contents">
           <section
             data-column="guest"
-            class="flex flex-col gap-2.5 xl:order-1"
+            class="rpos-pay-column xl:order-1"
           >
             <!-- **The customer's own points** (`FR-10.5`, `D-189`): a free
                  coffee nobody sees is one nobody is told about (`D-454`). -->
@@ -1112,7 +1116,7 @@ async function askAgain(): Promise<void> {
                 v-for="reward in laterRewards"
                 :key="reward.name"
                 data-reward-later
-                class="text-xs text-muted"
+                class="text-xs text-subtle"
               >
                 {{ pick(reward.title_ar, reward.title) }}: {{ whyNotYet(reward) }}
               </p>
@@ -1140,7 +1144,7 @@ async function askAgain(): Promise<void> {
               </button>
               <p
                 v-else-if="loyalty.as_money !== 0"
-                class="text-xs text-muted"
+                class="text-xs text-subtle"
               >
                 {{
                   loyalty.balance < loyalty.min_points
@@ -1179,7 +1183,7 @@ async function askAgain(): Promise<void> {
 
           <section
             data-column="offers"
-            class="flex flex-col gap-2.5 xl:order-2"
+            class="rpos-pay-column grow xl:order-2"
           >
             <h2 class="flex min-h-5 items-center gap-2 text-sm font-medium text-subtle xl:min-h-7">
               <ToneIcon
@@ -1210,7 +1214,7 @@ async function askAgain(): Promise<void> {
             </button>
             <p
               v-if="offers.length && !mayChoosePromotion"
-              class="text-xs text-muted"
+              class="text-xs text-subtle"
             >
               {{ t("pay.promotionNeedsRight") }}
             </p>

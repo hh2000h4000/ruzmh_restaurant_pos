@@ -360,7 +360,7 @@ function onNavigate(key: string): void {
     void askType();
     return;
   }
-  // Already on the menu, inside a group: the same button is the way out (`D-464`).
+  // Already on the menu, inside a group: this button is a way out too (`D-464`).
   if (key === "items") picker.value?.home();
   pane.value = key;
 }

@@ -64,10 +64,7 @@ function stockBlocked(item: CatalogItem | undefined): boolean {
 const search = ref("");
 const activeGroup = ref<string | null>(null);
 
-/**
- * Back to where the menu starts. The bottom bar's items button calls it too
- * (`D-464`): the back tile scrolls away in a long group, and that one never does.
- */
+/** Back to where the menu starts. The bottom bar's items button calls it too (`D-464`). */
 function home(): void {
   activeGroup.value = null;
   search.value = "";
@@ -376,6 +373,22 @@ function priceOf(item: CatalogItem): number | null {
         </button>
       </div>
       <div class="flex flex-wrap items-center gap-2.5">
+        <!-- On the row that never scrolls, so it is in one place however long
+             the group is, and covers no dish (`D-464`). A phone keeps the arrow. -->
+        <button
+          v-if="activeGroup"
+          type="button"
+          data-back
+          class="flex h-14 min-w-14 shrink-0 items-center justify-center gap-3 rounded-lg bg-primary text-lg font-semibold text-primary-contrast transition duration-100 ease-rpos active:scale-[0.97] sm:px-8"
+          @click="home"
+        >
+          <AppIcon
+            name="back"
+            class="rpos-flip"
+            :size="28"
+          />
+          <span class="max-sm:sr-only">{{ t("action.back") }}</span>
+        </button>
         <label
           class="sr-only"
           for="item-search"
@@ -465,26 +478,11 @@ function priceOf(item: CatalogItem): number | null {
       </p>
     </div>
 
-    <!-- A group was opened from a layout button or the fallback browser. The way
-         back is the first tile, as big as a dish and filled so it is not taken
-         for one (`D-464`). -->
+    <!-- A group was opened from a layout button or the fallback browser. -->
     <div
       v-else-if="activeGroup"
       class="rpos-tiles"
     >
-      <button
-        type="button"
-        data-back
-        class="flex min-w-0 flex-col items-center justify-center gap-2 rounded-lg bg-primary text-lg font-semibold text-primary-contrast transition duration-100 ease-rpos active:scale-[0.97]"
-        @click="home"
-      >
-        <AppIcon
-          name="back"
-          class="rpos-flip"
-          :size="44"
-        />
-        {{ t("action.back") }}
-      </button>
       <MenuTile
         v-for="item in groupItems"
         :key="item.item_code"

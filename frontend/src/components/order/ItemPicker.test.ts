@@ -133,8 +133,8 @@ describe("the pictures on the menu", () => {
     expect(wrapper.findAll("[data-placeholder]")).toHaveLength(1);
   });
 
-  /** `D-464` — the way back is a tile, and the bottom bar can ask for it too. */
-  it("opens a group on a back tile, and leaves it from there or from outside", async () => {
+  /** `D-464` — the way back is outside the grid, so it never scrolls away with the dishes. */
+  it("keeps the way out of a group off the scrolling grid, and answers the bottom bar", async () => {
     useSessionStore().data = {
       items: [dish("B1", "Burgers"), dish("D1", "Drinks")],
       item_groups: groups,
@@ -144,11 +144,11 @@ describe("the pictures on the menu", () => {
     const tiles = () => wrapper.findAll(".rpos-tiles button").map((tile) => tile.text());
 
     await wrapper.findAll(".rpos-tiles button")[0].trigger("click");
-    expect(tiles()).toEqual(["رجوع", expect.stringContaining("B1")]);
+    expect(tiles()).toEqual([expect.stringContaining("B1")]);
 
     await wrapper.get("[data-back]").trigger("click");
     expect(tiles()).toEqual(["برغر", "مشروبات"]);
-    expect(wrapper.emitted("pick")).toBeUndefined();
+    expect(wrapper.find("[data-back]").exists()).toBe(false);
 
     await wrapper.findAll(".rpos-tiles button")[1].trigger("click");
     wrapper.vm.home();

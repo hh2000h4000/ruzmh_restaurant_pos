@@ -233,6 +233,15 @@ describe("what the payment screen lets a cashier reach", () => {
     expect(wrapper.find("[data-pay-change]").text()).toContain("85.00");
   });
 
+  it("takes a mistaken tender off, and asks for the whole bill again", async () => {
+    const wrapper = await open(summary());
+    await methodButton(wrapper, "mada").trigger("click");
+    await wrapper.find(`[data-taken] button[aria-label="${t("action.remove")}"]`).trigger("click");
+
+    expect(confirmButton(wrapper).disabled).toBe(true);
+    expect(isDisabled(wrapper, "mada")).toBe(false);
+  });
+
   /**
    * `BR-002` — an app order is settled by the app. Taking cash for one puts
    * money in the till that the platform also pays out, and the server has
@@ -376,11 +385,6 @@ function offer(extra: Partial<paymentApi.PromotionOffer> = {}): paymentApi.Promo
   };
 }
 
-/** Open one of the bill's tools: the discount, or the split (`D-456`). */
-async function openTool(wrapper: Wrapper, key: "discount" | "split") {
-  await wrapper.find(`[data-tool="${key}"]`).trigger("click");
-}
-
 /** The offer button by the title a cashier reads. */
 function offerButton(wrapper: Wrapper, title: string) {
   const found = wrapper.findAll("button").find((button) => button.text().includes(title));
@@ -391,7 +395,6 @@ function offerButton(wrapper: Wrapper, title: string) {
 describe("choosing an offer the shop configured", () => {
   it("shows what is on offer, with what it takes off", async () => {
     const wrapper = await open(summary(), { offers: [offer()], may_choose: true });
-    await openTool(wrapper, "discount");
 
     expect(offerButton(wrapper, "عرض الإفطار").text()).toContain("10");
   });
@@ -410,7 +413,6 @@ describe("choosing an offer the shop configured", () => {
       requires_override: false,
     });
     const wrapper = await open(summary(), { offers: [offer()], may_choose: true });
-    await openTool(wrapper, "discount");
 
     await offerButton(wrapper, "عرض الإفطار").trigger("click");
     await flushPromises();
@@ -426,17 +428,10 @@ describe("choosing an offer the shop configured", () => {
    */
   it("is not tappable by a cashier without the right", async () => {
     const wrapper = await open(summary(), { offers: [offer()], may_choose: false });
-    await openTool(wrapper, "discount");
 
     const button = offerButton(wrapper, "عرض الإفطار").element as HTMLButtonElement;
 
     expect(button.disabled).toBe(true);
-  });
-
-  it("counts the offers on the button that hides them", async () => {
-    const wrapper = await open(summary(), { offers: [offer()], may_choose: true });
-
-    expect(wrapper.find('[data-tool="discount"]').text()).toContain("1");
   });
 
   it("carries the choice into the payment", async () => {
@@ -458,7 +453,6 @@ describe("choosing an offer the shop configured", () => {
       change: 0,
     } as never);
     const wrapper = await open(summary(), { offers: [offer()], may_choose: true });
-    await openTool(wrapper, "discount");
 
     await offerButton(wrapper, "عرض الإفطار").trigger("click");
     await flushPromises();
@@ -474,7 +468,7 @@ describe("choosing an offer the shop configured", () => {
   it("draws nothing at all when this bill qualifies for none", async () => {
     const wrapper = await open(summary(), { offers: [], may_choose: true });
 
-    expect(wrapper.text()).not.toContain("عروض على هذي الفاتورة");
+    expect(wrapper.find("[data-offer]").exists()).toBe(false);
   });
 });
 
@@ -740,7 +734,6 @@ describe("when the bill changes under what was already taken", () => {
   }
 
   async function quickDiscount(wrapper: Wrapper, percentage: number) {
-    await openTool(wrapper, "discount");
     const chip = wrapper
       .findAll("button")
       .find((button) => button.text().trim() === `${percentage}%`);
@@ -764,6 +757,31 @@ describe("when the bill changes under what was already taken", () => {
     expect(vi.mocked(paymentApi.processPayment).mock.calls[0][0].payments).toMatchObject([
       { method: "mada", amount: 103.5 },
     ]);
+  });
+
+  it("drops the discount when its button is tapped again", async () => {
+    vi.mocked(paymentApi.previewTotals).mockResolvedValue(priced(103.5));
+    const wrapper = await open(summary());
+    await quickDiscount(wrapper, 10);
+    await flushPromises();
+    await quickDiscount(wrapper, 10);
+    await flushPromises();
+
+    expect(confirmButton(wrapper).textContent).toContain("115.00");
+  });
+
+  it("takes a rate the buttons do not offer, and says it on its button", async () => {
+    vi.mocked(paymentApi.previewTotals).mockResolvedValue(priced(97.75));
+    const wrapper = await open(summary());
+    const other = wrapper.find("[data-discount-other]");
+    await other.trigger("click");
+    for (const label of ["%", "1", "5", "تم"]) {
+      await tap(sheetButtons(wrapper, "discount"), label).trigger("click");
+    }
+    await flushPromises();
+
+    expect(vi.mocked(paymentApi.previewTotals)).toHaveBeenLastCalledWith(ORDER, "percentage", 15, null, 0);
+    expect(other.text()).toContain("15%");
   });
 
   it("asks for the new figure after the server refuses the old one", async () => {
@@ -837,7 +855,7 @@ describe("when the bill changes under what was already taken", () => {
     );
     const wrapper = await open(summary());
     await quickDiscount(wrapper, 10);
-    await quickDiscount(wrapper, 25);
+    await quickDiscount(wrapper, 20);
 
     answers[1](priced(86.25));
     await flushPromises();
@@ -864,7 +882,6 @@ describe("when the bill changes under what was already taken", () => {
     await quickDiscount(wrapper, 10);
     await flushPromises();
 
-    await openTool(wrapper, "split");
     const two = wrapper.findAll("button").find((button) => button.text().trim() === "2");
     await two!.trigger("click");
     await flushPromises();

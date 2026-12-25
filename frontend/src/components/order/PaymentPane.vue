@@ -13,7 +13,6 @@ import type {
 } from "@/api/payment";
 import AppIcon from "@/components/AppIcon.vue";
 import type { IconName } from "@/components/AppIcon.vue";
-import BaseDialog from "@/components/BaseDialog.vue";
 import ManagerPinDialog from "@/components/ManagerPinDialog.vue";
 import CouponDialog from "@/components/order/CouponDialog.vue";
 import DiscountDialog from "@/components/order/DiscountDialog.vue";
@@ -32,10 +31,15 @@ import { useTypeFieldsStore } from "@/stores/typeFields";
  * with no dishes on it. Now it is the working column, the way the orders list
  * and the floor are, and the bill stays where it was — as on Foodics.
  *
- * **The left is the bill, the right is the money** (`D-456`). The methods and
- * what was taken stand here; what reduces the bill and the one button that ends
- * the sale stand at the foot of the bill itself, where Pay was pressed. Below a
- * landscape tablet the bill is folded away (`D-193`), so its foot is drawn here.
+ * **The bill, then a column for each question** (`D-457`): how it is paid,
+ * beside the bill and widest because every sale taps it; the discount; the
+ * offers and cards; and the guest's points with the split, furthest away. What
+ * is due, received and to hand back stands under them all. Every figure's one
+ * button, Confirm, is at the foot of the bill, where Pay was pressed (`D-456`).
+ *
+ * On a narrower till the points and the offers share a column, and on a phone
+ * the columns stand under each other. Where the bill is folded away (`D-193`)
+ * its foot is drawn here.
  *
  * A card or an app takes what is owed on one tap; cash asks how much was
  * handed over; Confirm is the second tap, and a mistaken tender comes off
@@ -48,6 +52,8 @@ import { useTypeFieldsStore } from "@/stores/typeFields";
 //: Party sizes a table actually asks to split between. Beyond six the guests
 //: are usually paying by item, which is a different feature.
 const SPLIT_WAYS = [2, 3, 4, 5, 6];
+
+const QUICK_DISCOUNTS = [10, 20, 30, 50];
 
 const props = defineProps<{ orderName: string }>();
 
@@ -184,7 +190,14 @@ function taken(method: PaymentMethodOption): boolean {
 function icon(method: PaymentMethodOption): IconName {
   if (method.is_cash) return "cash";
   if (method.is_gift_card) return "gift";
-  return method.is_credit ? "receipt" : "card";
+  return method.is_credit ? "bag" : "card";
+}
+
+/** The icons differ in colour too, so a method is found before it is read. */
+function iconColor(method: PaymentMethodOption): string {
+  if (taken(method)) return "";
+  if (method.is_cash) return "text-status-available";
+  return method.is_credit ? "text-accent-gold" : "text-status-cleaning";
 }
 
 /**
@@ -196,6 +209,10 @@ function icon(method: PaymentMethodOption): IconName {
 const shownMethods = computed(() =>
   (summary.value?.payment_methods ?? []).filter((method) => !isForbidden(method)),
 );
+
+/** A gift card is a tender, but the cashier looks for it with the coupon (`D-457`). */
+const giftMethods = computed(() => shownMethods.value.filter((method) => method.is_gift_card));
+const mainMethods = computed(() => shownMethods.value.filter((method) => !method.is_gift_card));
 
 /**
  * The tenders worth sending. A row of zero is not a payment (`D-123`).
@@ -551,51 +568,40 @@ function choosePromotion(name: string): void {
   chosenPromotion.value = chosenPromotion.value === name ? null : name;
 }
 
+/** Chosen or not, drawn one way in every column. */
+function choiceClass(on: boolean): string {
+  return on ? "border-primary bg-primary text-primary-contrast" : "border-line bg-surface hover:bg-background";
+}
+
 function setDiscount(kind: DiscountKind | null, value: number): void {
   discountType.value = kind;
   discountValue.value = value;
 }
 
-/** Which of the bill's three tools is open. The coupon keeps its own dialog. */
+/** A ready percentage, or the chosen one again to drop it. */
+function quickDiscount(percentage: number): void {
+  if (isQuick(percentage)) setDiscount(null, 0);
+  else setDiscount("percentage", percentage);
+}
+
+function isQuick(percentage: number): boolean {
+  return discountType.value === "percentage" && discountValue.value === percentage;
+}
+
+/** The keyed discount's popup; the ready percentages need none. */
 const discounting = ref(false);
-const askingSplit = ref(false);
 
-/** The discount as its button says it, so a set one is seen without opening it. */
-const discountLabel = computed(() => {
-  if (!discountValue.value) return t("pay.discount");
-  return discountType.value === "percentage"
-    ? `−${formatNumber(discountValue.value, 0)}%`
-    : `−${money(discountValue.value)}`;
-});
-
-/** Offers the cashier could still give, counted on the button that hides them. */
-const offersWaiting = computed(() =>
-  offers.value.some((offer) => offer.name === chosenPromotion.value) ? 0 : offers.value.length,
+const keyedDiscount = computed(
+  () => discountValue.value > 0 && !QUICK_DISCOUNTS.some((percentage) => isQuick(percentage)),
 );
 
-const tools = computed(() => [
-  {
-    key: "discount",
-    label: discountLabel.value,
-    on: discountValue.value > 0,
-    waiting: offersWaiting.value,
-    open: () => (discounting.value = true),
-  },
-  {
-    key: "coupon",
-    label: summary.value?.coupon?.code ?? t("pay.coupon"),
-    on: Boolean(summary.value?.coupon),
-    waiting: 0,
-    open: () => (enteringCoupon.value = true),
-  },
-  {
-    key: "split",
-    label: shares.value.length ? `${t("pay.splitTool")} ${shares.value.length}` : t("pay.splitTool"),
-    on: shares.value.length > 0,
-    waiting: 0,
-    open: () => (askingSplit.value = true),
-  },
-]);
+/** A keyed discount is said on its button, so it is seen without opening it. */
+const discountLabel = computed(() => {
+  if (!keyedDiscount.value) return t("pay.discountOther");
+  return discountType.value === "percentage"
+    ? `−${formatNumber(discountValue.value, Number.isInteger(discountValue.value) ? 0 : 2)}%`
+    : `−${money(discountValue.value)}`;
+});
 
 /** Whether the bill stands beside this column, and its foot can hold the end of the sale. */
 const beside = window.matchMedia?.("(min-width: 1024px)");
@@ -719,7 +725,6 @@ function splitInto(ways: number): void {
 }
 
 function chooseSplit(ways: number): void {
-  askingSplit.value = false;
   if (ways === shares.value.length) clearSplit();
   else splitInto(ways);
 }
@@ -989,67 +994,262 @@ async function askAgain(): Promise<void> {
         {{ blocker }}
       </p>
 
-      <!-- The money, and nothing else. It scrolls; the end of the sale never does (`D-124`). -->
+      <!-- The columns scroll if they must; the figures under them never do (`D-124`). -->
       <div
-        class="flex min-h-0 flex-col gap-4 overflow-y-auto"
+        class="grid min-h-0 flex-1 content-start gap-x-3.5 gap-y-5 overflow-y-auto sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1.6fr)] xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.05fr)_minmax(0,1fr)_minmax(0,1.75fr)]"
         :inert="busy"
       >
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <!-- First here and last across: beside the bill, and first on a phone. -->
+        <section
+          data-column="methods"
+          class="flex flex-col gap-2.5 sm:order-last"
+        >
+          <h2 class="text-sm font-medium text-subtle">
+            {{ t("pay.methods") }}
+          </h2>
           <button
-            v-for="method in shownMethods"
+            v-for="method in mainMethods"
             :key="method.payment_method"
             type="button"
-            class="flex flex-col items-center justify-center gap-3 rounded-xl border px-3 text-center transition duration-100 ease-rpos max-sm:min-h-24"
-            :class="[
-              shownMethods.length > 3 ? 'min-h-[7.5rem]' : 'sm:min-h-[clamp(7.5rem,26dvh,14rem)]',
+            class="flex min-h-[5.25rem] items-center gap-4 rounded-[10px] border px-5 text-start transition duration-100 ease-rpos"
+            :class="
               taken(method)
                 ? 'border-primary bg-primary text-primary-contrast'
-                : 'border-line bg-surface hover:bg-background disabled:opacity-40',
-            ]"
+                : 'border-line bg-surface hover:bg-background disabled:opacity-40'
+            "
             :disabled="blocked || !canTakeMore || mixesSettlement(method)"
             @click="chooseMethod(method)"
           >
             <AppIcon
               :name="icon(method)"
-              :size="38"
+              :size="30"
+              class="shrink-0"
+              :class="iconColor(method)"
             />
             <span
               data-method-label
-              class="line-clamp-2 text-[17px]"
+              class="line-clamp-2 min-w-0 text-lg font-medium"
             >{{ methodName(method.payment_method) }}</span>
           </button>
-        </div>
-
-        <!-- Why half the list went quiet (`D-029`). -->
-        <p
-          v-if="canTakeMore && settlementKind && shownMethods.some(mixesSettlement)"
-          class="text-sm text-muted"
-        >
-          {{ settlementKind === "credit" ? t("pay.creditOnly") : t("pay.tillOnly") }}
-        </p>
+          <!-- Why half the list went quiet (`D-029`). -->
+          <p
+            v-if="canTakeMore && settlementKind && shownMethods.some(mixesSettlement)"
+            class="text-sm text-muted"
+          >
+            {{ settlementKind === "credit" ? t("pay.creditOnly") : t("pay.tillOnly") }}
+          </p>
+        </section>
 
         <section
-          v-if="lines.length || shares.length"
-          data-taken
-          class="rounded-xl border border-line bg-surface p-5"
+          data-column="discount"
+          class="flex flex-col gap-2.5 sm:order-3"
         >
-          <!-- Each tender, with its own way out (`D-123`). -->
+          <h2 class="text-sm font-medium text-subtle">
+            {{ t("pay.discount") }}
+          </h2>
+          <div class="grid grid-cols-4 gap-2.5 sm:grid-cols-1">
+            <button
+              v-for="percentage in QUICK_DISCOUNTS"
+              :key="percentage"
+              type="button"
+              class="rpos-numeric min-h-14 rounded-[10px] border text-lg font-medium"
+              :class="choiceClass(isQuick(percentage))"
+              :aria-pressed="isQuick(percentage)"
+              @click="quickDiscount(percentage)"
+            >
+              {{ percentage }}%
+            </button>
+          </div>
+          <button
+            type="button"
+            data-discount-other
+            class="min-h-14 rounded-[10px] border px-2 text-[15px]"
+            :class="[choiceClass(keyedDiscount), keyedDiscount ? 'rpos-numeric' : '']"
+            @click="discounting = true"
+          >
+            {{ discountLabel }}
+          </button>
+        </section>
+
+        <!-- One column on a narrower till, two where there is room. -->
+        <div class="flex min-w-0 flex-col gap-5 sm:order-1 xl:contents">
+          <section
+            data-column="guest"
+            class="flex flex-col gap-2.5 xl:order-1"
+          >
+            <!-- **The customer's own points** (`FR-10.5`, `D-189`): a free
+                 coffee nobody sees is one nobody is told about (`D-454`). -->
+            <template v-if="loyalty">
+              <h2 class="text-sm font-medium text-subtle">
+                {{ t("pay.loyalty") }} · {{ t("pay.loyaltyPoints", { points: formatNumber(loyalty.balance, 0) }) }}
+              </h2>
+              <button
+                v-for="reward in readyRewards"
+                :key="reward.name"
+                type="button"
+                data-reward
+                class="flex min-h-12 xl:min-h-14 items-center justify-between gap-2 rounded-[10px] border px-3.5 py-1.5 text-start"
+                :class="
+                  chosenPromotion === reward.name
+                    ? 'border-primary bg-primary text-primary-contrast'
+                    : 'border-status-available/40 bg-status-available/10'
+                "
+                :aria-pressed="chosenPromotion === reward.name"
+                @click="chooseReward(reward.name)"
+              >
+                <span class="min-w-0">
+                  <span class="line-clamp-2 text-[15px] leading-snug">{{ pick(reward.title_ar, reward.title) }}</span>
+                  <span class="block text-xs opacity-70">{{
+                    t("pay.loyaltyPoints", { points: formatNumber(reward.points, 0) })
+                  }}</span>
+                </span>
+                <span class="rpos-numeric shrink-0 text-sm">−{{ money(reward.benefit) }}</span>
+              </button>
+              <p
+                v-for="reward in laterRewards"
+                :key="reward.name"
+                data-reward-later
+                class="text-xs text-muted"
+              >
+                {{ pick(reward.title_ar, reward.title) }}: {{ whyNotYet(reward) }}
+              </p>
+              <button
+                v-if="loyalty.max_points > 0"
+                type="button"
+                data-loyalty
+                class="flex min-h-12 xl:min-h-14 items-center justify-between gap-2 rounded-[10px] border px-3.5 py-1.5 text-start"
+                :class="choiceClass(loyaltyPoints > 0)"
+                :aria-pressed="loyaltyPoints > 0"
+                @click="toggleLoyalty"
+              >
+                <span class="text-[15px] leading-snug">
+                  {{ t("pay.loyaltyUse", { points: formatNumber(loyaltyPoints || loyalty.max_points, 0) }) }}
+                </span>
+                <span class="rpos-numeric shrink-0 text-sm">−{{
+                  money(loyaltyPoints ? (preview?.loyalty_amount ?? loyalty.max_amount) : loyalty.max_amount)
+                }}</span>
+              </button>
+              <p
+                v-else-if="loyalty.as_money !== 0"
+                class="text-xs text-muted"
+              >
+                {{
+                  loyalty.balance < loyalty.min_points
+                    ? t("pay.loyaltyBelowMinimum", { points: formatNumber(loyalty.min_points, 0) })
+                    : t("pay.loyaltyNothingFits")
+                }}
+              </p>
+            </template>
+
+            <!-- An even split between the table (`FR-10.3`). -->
+            <h2
+              class="text-sm font-medium text-subtle"
+              :class="loyalty ? 'mt-2.5' : ''"
+            >
+              {{ t("pay.split") }}
+            </h2>
+            <div class="grid grid-cols-5 gap-2.5 sm:grid-cols-3">
+              <button
+                v-for="ways in SPLIT_WAYS"
+                :key="ways"
+                type="button"
+                data-split
+                class="rpos-numeric min-h-12 xl:min-h-14 rounded-[10px] border text-lg"
+                :class="choiceClass(shares.length === ways)"
+                :aria-pressed="shares.length === ways"
+                @click="chooseSplit(ways)"
+              >
+                {{ ways }}
+              </button>
+            </div>
+          </section>
+
+          <section
+            data-column="offers"
+            class="flex flex-col gap-2.5 xl:order-2"
+          >
+            <h2 class="text-sm font-medium text-subtle">
+              {{ t("pay.offersCards") }}
+            </h2>
+            <button
+              v-for="offer in offers"
+              :key="offer.name"
+              type="button"
+              data-offer
+              :disabled="!mayChoosePromotion"
+              class="flex min-h-12 xl:min-h-14 items-center justify-between gap-2 rounded-[10px] border px-3.5 py-1.5 text-start disabled:cursor-not-allowed disabled:opacity-50"
+              :class="choiceClass(chosenPromotion === offer.name)"
+              :aria-pressed="chosenPromotion === offer.name"
+              @click="choosePromotion(offer.name)"
+            >
+              <span class="line-clamp-2 min-w-0 text-[15px] leading-snug">{{ pick(offer.title_ar, offer.title) }}</span>
+              <span class="rpos-numeric shrink-0 text-sm">−{{ money(offer.benefit) }}</span>
+            </button>
+            <p
+              v-if="offers.length && !mayChoosePromotion"
+              class="text-xs text-muted"
+            >
+              {{ t("pay.promotionNeedsRight") }}
+            </p>
+            <button
+              type="button"
+              data-coupon
+              class="flex min-h-12 xl:min-h-14 items-center gap-3 rounded-[10px] border px-3.5 text-start"
+              :class="choiceClass(Boolean(summary.coupon))"
+              @click="enteringCoupon = true"
+            >
+              <AppIcon
+                name="tag"
+                :size="22"
+                class="shrink-0"
+              />
+              <span class="min-w-0 truncate text-[15px]">{{ summary.coupon?.code ?? t("pay.coupon") }}</span>
+            </button>
+            <button
+              v-for="method in giftMethods"
+              :key="method.payment_method"
+              type="button"
+              class="flex min-h-12 xl:min-h-14 items-center gap-3 rounded-[10px] border px-3.5 text-start disabled:opacity-40"
+              :class="choiceClass(taken(method))"
+              :disabled="blocked || !canTakeMore || mixesSettlement(method)"
+              @click="chooseMethod(method)"
+            >
+              <AppIcon
+                :name="icon(method)"
+                :size="22"
+                class="shrink-0"
+              />
+              <span
+                data-method-label
+                class="line-clamp-2 min-w-0 text-[15px] leading-snug"
+              >{{ methodName(method.payment_method) }}</span>
+            </button>
+          </section>
+        </div>
+      </div>
+
+      <!-- What is due, what came in, and what goes back. It grows upwards, so a
+           tender appearing here moves no button. -->
+      <section
+        data-taken
+        class="shrink-0 overflow-hidden rounded-xl border border-line bg-surface"
+        :inert="busy"
+      >
+        <!-- Each tender, with its own way out (`D-123`). -->
+        <div
+          v-if="lines.length"
+          class="flex max-h-32 flex-wrap gap-2 overflow-y-auto border-b border-line p-2.5"
+        >
           <div
             v-for="(line, index) in lines"
             :key="line.method + index"
-            class="flex items-center gap-3 py-1"
+            class="flex items-center gap-2.5 rounded-[10px] bg-background ps-4"
           >
-            <span class="min-w-0 flex-1 truncate">
-              {{ methodName(line.method) }}
-              <span
-                v-if="(line.tendered ?? line.amount) > line.amount + 0.005"
-                class="text-sm text-muted"
-              >({{ t("pay.handed", { amount: money(line.tendered ?? 0) }) }})</span>
-            </span>
-            <span class="rpos-numeric">{{ money(line.amount) }}</span>
+            <span>{{ methodName(line.method) }}</span>
+            <span class="rpos-numeric font-medium">{{ money(line.tendered ?? line.amount) }}</span>
             <button
               type="button"
-              class="grid h-11 w-11 place-items-center rounded-[10px] border border-line text-muted hover:bg-danger/10 hover:text-danger"
+              class="grid h-12 w-12 place-items-center text-muted hover:text-danger"
               :aria-label="t('action.remove')"
               @click="removeMethod(index)"
             >
@@ -1059,39 +1259,52 @@ async function askAgain(): Promise<void> {
               />
             </button>
           </div>
+        </div>
 
-          <p
-            v-if="shares.length"
-            class="py-1 text-sm text-subtle"
-          >
-            {{
-              splitting
-                ? t("pay.splitProgress", {
-                  done: settled,
-                  ways: shares.length,
-                  amount: money(shares[settled]),
-                })
-                : t("pay.splitSettled", { ways: shares.length })
-            }}
-          </p>
+        <p
+          v-if="shares.length"
+          class="border-b border-line px-5 py-2.5 text-sm text-subtle"
+        >
+          {{
+            splitting
+              ? t("pay.splitProgress", {
+                done: settled,
+                ways: shares.length,
+                amount: money(shares[settled]),
+              })
+              : t("pay.splitSettled", { ways: shares.length })
+          }}
+        </p>
 
-          <div
-            v-if="remaining > 0"
-            class="flex items-baseline justify-between gap-3 pt-2"
-          >
-            <span class="text-muted">{{ t("pay.remaining") }}</span>
-            <span class="rpos-numeric text-3xl font-semibold text-accent-gold">{{ money(remaining) }}</span>
+        <div class="grid min-h-24 grid-cols-[1fr_1fr_1.3fr] divide-x divide-line text-center rtl:divide-x-reverse">
+          <div class="grid content-center gap-1 px-1 py-3">
+            <span class="text-sm text-muted">{{ t("pay.due") }}</span>
+            <span class="rpos-numeric text-xl font-semibold sm:text-3xl">{{ money(due) }}</span>
+          </div>
+          <div class="grid content-center gap-1 px-1 py-3">
+            <span class="text-sm text-muted">{{ t("pay.received") }}</span>
+            <span class="rpos-numeric text-xl font-semibold sm:text-3xl">{{ money(tendered) }}</span>
           </div>
           <div
-            v-else-if="change > 0"
+            v-if="change > 0"
             data-pay-change
-            class="mt-2 flex items-center justify-between gap-3 rounded-[10px] bg-status-available/10 px-5 py-4 text-status-available"
+            class="grid content-center gap-1 bg-status-available/10 px-1 py-3 text-status-available"
           >
-            <span class="text-lg">{{ t("pay.change") }}</span>
-            <span class="rpos-numeric text-5xl font-semibold leading-none">{{ money(change) }}</span>
+            <span class="text-sm">{{ t("pay.change") }}</span>
+            <span class="rpos-numeric text-3xl font-semibold leading-none sm:text-[2.75rem]">{{ money(change) }}</span>
           </div>
-        </section>
-      </div>
+          <div
+            v-else
+            class="grid content-center gap-1 px-1 py-3"
+          >
+            <span class="text-sm text-muted">{{ t("pay.remaining") }}</span>
+            <span
+              class="rpos-numeric text-xl font-semibold sm:text-3xl"
+              :class="remaining > 0 ? 'text-accent-gold' : ''"
+            >{{ money(Math.max(remaining, 0)) }}</span>
+          </div>
+        </div>
+      </section>
     </template>
 
     <!-- `D-074` — never a blank column while the bill is on its way. -->
@@ -1102,7 +1315,7 @@ async function askAgain(): Promise<void> {
       {{ t("common.loading") }}
     </p>
 
-    <!-- The foot of the bill (`D-456`): what reduces it, what it comes to, and
+    <!-- The foot of the bill (`D-456`): what came off it, what it comes to, and
          the one button that ends the sale — where Pay was pressed. -->
     <Teleport
       v-if="summary && !loadFailure"
@@ -1166,97 +1379,6 @@ async function askAgain(): Promise<void> {
           >{{ t("pay.authorized") }} ✓</span>
         </p>
 
-        <div
-          v-if="!done"
-          class="flex flex-col gap-2.5 border-t border-line px-[22px] py-3"
-          :inert="busy"
-        >
-          <!-- **The customer's own points** (`FR-10.5`, `D-189`), first: a
-               free coffee nobody sees is one nobody is told about (`D-454`). -->
-          <template v-if="loyalty">
-            <p class="text-sm text-muted">
-              {{ t("pay.loyalty") }} ·
-              {{
-                loyalty.as_money === 0
-                  ? t("pay.loyaltyPoints", { points: formatNumber(loyalty.balance, 0) })
-                  : t("pay.loyaltyBalance", { points: formatNumber(loyalty.balance, 0), worth: money(loyalty.worth) })
-              }}
-            </p>
-            <button
-              v-for="reward in readyRewards"
-              :key="reward.name"
-              type="button"
-              data-reward
-              class="flex min-h-12 items-center justify-between gap-3 rounded-[10px] border px-4 text-start"
-              :class="
-                chosenPromotion === reward.name
-                  ? 'border-primary bg-primary text-primary-contrast'
-                  : 'border-status-available/40 bg-status-available/10'
-              "
-              :aria-pressed="chosenPromotion === reward.name"
-              @click="chooseReward(reward.name)"
-            >
-              <span class="min-w-0 truncate text-sm">
-                {{ pick(reward.title_ar, reward.title) }} ·
-                {{ t("pay.loyaltyPoints", { points: formatNumber(reward.points, 0) }) }}
-              </span>
-              <span class="rpos-numeric shrink-0 text-sm">−{{ money(reward.benefit) }}</span>
-            </button>
-            <p
-              v-for="reward in laterRewards"
-              :key="reward.name"
-              data-reward-later
-              class="truncate text-xs text-muted"
-            >
-              {{ pick(reward.title_ar, reward.title) }}: {{ whyNotYet(reward) }}
-            </p>
-            <button
-              v-if="loyalty.max_points > 0"
-              type="button"
-              data-loyalty
-              class="flex min-h-12 items-center justify-between gap-3 rounded-[10px] border px-4 text-start"
-              :class="loyaltyPoints ? 'border-primary bg-primary text-primary-contrast' : 'border-line bg-surface'"
-              :aria-pressed="loyaltyPoints > 0"
-              @click="toggleLoyalty"
-            >
-              <span class="text-sm">
-                {{ t("pay.loyaltyUse", { points: formatNumber(loyaltyPoints || loyalty.max_points, 0) }) }}
-              </span>
-              <span class="rpos-numeric shrink-0 text-sm">−{{
-                money(loyaltyPoints ? (preview?.loyalty_amount ?? loyalty.max_amount) : loyalty.max_amount)
-              }}</span>
-            </button>
-            <p
-              v-else-if="loyalty.as_money !== 0"
-              class="text-xs text-muted"
-            >
-              {{
-                loyalty.balance < loyalty.min_points
-                  ? t("pay.loyaltyBelowMinimum", { points: formatNumber(loyalty.min_points, 0) })
-                  : t("pay.loyaltyNothingFits")
-              }}
-            </p>
-          </template>
-
-          <div class="grid grid-cols-3 gap-2">
-            <button
-              v-for="tool in tools"
-              :key="tool.key"
-              type="button"
-              :data-tool="tool.key"
-              class="relative min-h-12 min-w-0 truncate rounded-[10px] border px-2 text-sm"
-              :class="tool.on ? 'border-primary bg-primary text-primary-contrast' : 'border-line bg-surface hover:bg-background'"
-              @click="tool.open()"
-            >
-              <span :class="tool.key === 'discount' && tool.on ? 'rpos-numeric' : ''">{{ tool.label }}</span>
-              <span
-                v-if="tool.waiting"
-                class="rpos-numeric ms-1 inline-grid h-5 min-w-5 place-items-center rounded-full bg-status-available/15 px-1 text-xs text-status-available"
-              >{{ tool.waiting }}</span>
-            </button>
-          </div>
-        </div>
-
         <!-- Paid: the figure stays and the button is gone. -->
         <div
           v-if="done"
@@ -1291,42 +1413,9 @@ async function askAgain(): Promise<void> {
       :open="discounting"
       :kind="discountType"
       :value="discountValue"
-      :offers="offers"
-      :may-choose="mayChoosePromotion"
-      :chosen="chosenPromotion"
       @discount="setDiscount"
-      @offer="choosePromotion"
       @close="discounting = false"
     />
-
-    <!-- An even split between the table (`FR-10.3`). -->
-    <BaseDialog
-      :open="askingSplit"
-      :title="t('pay.split')"
-      pad
-      @close="askingSplit = false"
-    >
-      <div class="grid grid-cols-3 gap-3 pt-2">
-        <button
-          v-for="ways in SPLIT_WAYS"
-          :key="ways"
-          type="button"
-          class="rpos-numeric min-h-16 rounded text-2xl font-medium"
-          :class="shares.length === ways ? 'bg-primary text-primary-contrast' : 'bg-surface'"
-          @click="chooseSplit(ways)"
-        >
-          {{ ways }}
-        </button>
-      </div>
-      <button
-        v-if="shares.length"
-        type="button"
-        class="rpos-pad-done mt-3"
-        @click="chooseSplit(shares.length)"
-      >
-        {{ t("pay.splitClear") }}
-      </button>
-    </BaseDialog>
 
     <TenderSheet
       :method="tendering?.is_cash || heldCard ? (tendering?.payment_method ?? null) : null"

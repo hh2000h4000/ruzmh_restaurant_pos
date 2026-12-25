@@ -1699,10 +1699,12 @@ async function send(): Promise<void> {
 
           <!-- Under the working column, so the bill beside it keeps the full
                height of the screen (06 Screen 3). -->
-          <!-- `relative` anchors the menu sheet above the bar. -->
+          <!-- `relative` anchors the menu sheet above the bar. While paying the
+               bar is away, and the empty box must not leave its gap behind. -->
           <div
             ref="menuAnchor"
             class="relative"
+            :class="{ '-mt-4': pane === 'pay' }"
           >
             <ShiftMenu
               :open="menuOpen"

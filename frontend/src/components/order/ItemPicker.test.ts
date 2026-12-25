@@ -66,10 +66,19 @@ describe("the size of a tile", () => {
     expect(grid.attributes("style")).toBeUndefined();
   });
 
+  it("takes the size the terminal was given (`D-460`)", async () => {
+    const wrapper = withTiles(6);
+    const session = useSessionStore();
+    session.data = { ...session.data, pos_profile: { rpos_tile_size: "large" } } as unknown as PosSession;
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find("[data-tile-size=large] .rpos-tiles").exists()).toBe(true);
+  });
+
   it("keeps a drawn grid's columns, and stops each at a tile's width", () => {
     const style = withTiles(8, "grid").get(".rpos-tiles").attributes("style") ?? "";
 
-    expect(style).toContain("repeat(4, minmax(0, 12.5rem))");
+    expect(style).toContain("repeat(4, minmax(0, calc(var(--tile-width) + 1.5rem)))");
   });
 });
 
@@ -164,7 +173,7 @@ describe("the pictures on the menu", () => {
     const wrapper = mount(ItemPicker, { props: { orderType: null } });
     const style = wrapper.find("[style*='grid-template-columns']").attributes("style");
 
-    expect(style).toContain("grid-template-rows: repeat(6, minmax(min-content, 10.5rem))");
+    expect(style).toContain("grid-template-rows: repeat(6, minmax(min-content, var(--tile-height)))");
   });
 
   it("gives a layout button its group's picture, and its colour to the strip", () => {

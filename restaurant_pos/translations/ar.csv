@@ -191,6 +191,11 @@ Hidden Item Groups,مجموعات ما تظهر في هذا النوع
 Additional Fields,خانات إضافية,Restaurant Order Type
 Screen Layout,ترتيب شاشة الكاشير
 Default Printer,طابعة الكاشير,POS Profile
+Tile Size,مقاس البطاقات
+"How big the group and item tiles are on this device's screen. Small shows more of them at once, large is easier to read and to tap.",مقاس بطاقات المجموعات والأصناف على شاشة هذا الجهاز. الصغير يعرض أكثر في نفس الشاشة، والكبير أوضح وأسهل للضغط.
+small,صغير,POS Profile
+medium,وسط,POS Profile
+large,كبير,POS Profile
 "The printer this terminal prints the customer's receipt on.",الطابعة اللي تطبع فاتورة العميل من هذا الجهاز.
 Receipt Template,نموذج فاتورة العميل
 "The customer receipt this terminal prints, as chosen — Preview it on the template. Empty uses the branch's template, then the default (D-214).",شكل فاتورة العميل اللي يطبعها هذا الجهاز. تقدر تشوف شكله من شاشة النموذج. إذا تركتها فاضية يستخدم نموذج الفرع أو النموذج الافتراضي.

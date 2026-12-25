@@ -766,6 +766,17 @@ CUSTOM_FIELDS = {
 			"label": "Screen Layout",
 			"insert_after": "rpos_device_number",
 		},
+		# `D-460` — on the terminal, not the layout: it answers this screen's size,
+		# and two screens may share one layout.
+		{
+			"fieldname": "rpos_tile_size",
+			"fieldtype": "Select",
+			"options": "small\nmedium\nlarge",
+			"default": "medium",
+			"label": "Tile Size",
+			"description": "How big the group and item tiles are on this device's screen. Small shows more of them at once, large is easier to read and to tap.",
+			"insert_after": "screen_layout",
+		},
 		# `D-440` — off until a manager ticks it: selling without a connection has
 		# known defects (`docs/16` §2.2), and a till must not slip into it by itself.
 		{
@@ -774,7 +785,7 @@ CUSTOM_FIELDS = {
 			"default": "0",
 			"label": "Allow Selling Offline",
 			"description": "Off: when the connection drops this device stops selling and says so. On: it keeps selling and sends the bills when the connection returns. Not ready for daily use yet — leave it off.",
-			"insert_after": "screen_layout",
+			"insert_after": "rpos_tile_size",
 		},
 		{
 			"fieldname": "rpos_section_cb",

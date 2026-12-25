@@ -68,6 +68,14 @@ class TestLoadPosSession(OrderTestBase):
 		self.addCleanup(frappe.db.set_value, "POS Profile", self.profile, "rpos_allow_offline", 0)
 		self.assertTrue(self._load()["pos_profile"].rpos_allow_offline)
 
+	def test_the_till_is_told_how_big_its_tiles_are(self):
+		"""`D-460` — medium until the terminal says otherwise."""
+		self.assertEqual(self._load()["pos_profile"].rpos_tile_size, "medium")
+
+		frappe.db.set_value("POS Profile", self.profile, "rpos_tile_size", "large")
+		self.addCleanup(frappe.db.set_value, "POS Profile", self.profile, "rpos_tile_size", "medium")
+		self.assertEqual(self._load()["pos_profile"].rpos_tile_size, "large")
+
 	def test_permissions_never_include_a_credential(self):
 		payload = self._load()
 		self.assertNotIn("manager_pin", payload["permissions"])

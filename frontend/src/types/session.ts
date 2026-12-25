@@ -44,6 +44,8 @@ export interface PosProfile {
   rpos_alert_volume?: number | null;
   /** May sell without a connection (`D-440`). */
   rpos_allow_offline?: 0 | 1;
+  /** How big the menu's tiles are on this screen (`D-460`). */
+  rpos_tile_size?: "small" | "medium" | "large";
 }
 
 export interface RestaurantSection {

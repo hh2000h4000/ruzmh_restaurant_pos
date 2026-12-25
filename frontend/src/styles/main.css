@@ -137,8 +137,25 @@
      scrolls, never the whole picture. */
   .rpos-tiles {
     @apply grid content-start gap-3.5 overflow-y-auto;
-    grid-template-columns: repeat(auto-fill, minmax(min(11rem, calc((100% - 0.875rem) / 2)), 1fr));
-    grid-auto-rows: minmax(7.5rem, 10.5rem);
+    --tile-width: 11rem;
+    --tile-height: 10.5rem;
+    --tile-least: 7.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--tile-width), calc((100% - 0.875rem) / 2)), 1fr));
+    grid-auto-rows: minmax(var(--tile-least), var(--tile-height));
+  }
+
+  /* The terminal's own choice (`D-460`); medium is the size above. */
+  [data-tile-size="small"] .rpos-tiles {
+    --tile-width: 8rem;
+    --tile-height: 8.5rem;
+    --tile-least: 6.75rem;
+  }
+
+  [data-tile-size="large"] .rpos-tiles {
+    @apply text-lg;
+    --tile-width: 13.5rem;
+    --tile-height: 13rem;
+    --tile-least: 11rem;
   }
 
   /* The one button a keypad dialog ends on: white, the brand colour in the text. */

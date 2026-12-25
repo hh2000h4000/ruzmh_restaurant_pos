@@ -337,6 +337,10 @@ def _profile(pos_profile: str) -> frappe._dict:
 		frappe.throw(_("POS Profile {0} does not exist.").format(pos_profile))
 
 	profile.branch = branch_of_profile(pos_profile)
+	# `D-460` — read off the document, which has no value before the site migrates:
+	# a menu drawn at its usual size is better than a till that will not open.
+	terminal = frappe.get_cached_doc("POS Profile", pos_profile)
+	profile.rpos_tile_size = terminal.get("rpos_tile_size") or "medium"
 	return profile
 
 

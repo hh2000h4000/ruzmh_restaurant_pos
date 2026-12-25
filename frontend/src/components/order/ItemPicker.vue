@@ -260,8 +260,8 @@ const layoutStyle = computed(() => {
   if (layout.value?.layout_mode !== "grid") return undefined;
 
   return {
-    gridTemplateColumns: `repeat(${layout.value.grid_columns}, minmax(0, 12.5rem))`,
-    gridTemplateRows: `repeat(${layout.value.grid_rows}, minmax(min-content, 10.5rem))`,
+    gridTemplateColumns: `repeat(${layout.value.grid_columns}, minmax(0, calc(var(--tile-width) + 1.5rem)))`,
+    gridTemplateRows: `repeat(${layout.value.grid_rows}, minmax(min-content, var(--tile-height)))`,
   };
 });
 
@@ -343,7 +343,10 @@ function priceOf(item: CatalogItem): number | null {
 <template>
   <!-- A search field over one scrolling grid: whichever grid the state calls
        for, it is the only thing on this panel that moves. -->
-  <div class="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2">
+  <div
+    class="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2"
+    :data-tile-size="session.data?.pos_profile?.rpos_tile_size"
+  >
     <div class="flex flex-col gap-2.5">
       <!-- `D-322` — said for as long as a tap means something else. -->
       <div

@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 // `pick` is already this component's "add this item" handler, so the i18n
 // helper comes in under a name that says what it does here.
 import AppIcon from "@/components/AppIcon.vue";
+import BackButton from "@/components/BackButton.vue";
 import BaseDialog from "@/components/BaseDialog.vue";
 import MenuTile from "@/components/order/MenuTile.vue";
 import AmountKeypad from "@/components/shift/AmountKeypad.vue";
@@ -380,21 +381,11 @@ function priceOf(item: CatalogItem): number | null {
       </div>
       <div class="flex flex-wrap items-center gap-2.5">
         <!-- On the row that never scrolls, so it is in one place however long
-             the group is, and covers no dish (`D-464`). A phone keeps the arrow. -->
-        <button
+             the group is, and covers no dish (`D-464`). -->
+        <BackButton
           v-if="activeGroup"
-          type="button"
-          data-back
-          class="flex h-14 min-w-14 shrink-0 items-center justify-center gap-3 rounded-lg bg-primary text-lg font-semibold text-primary-contrast transition duration-100 ease-rpos active:scale-[0.97] sm:px-8"
           @click="home"
-        >
-          <AppIcon
-            name="back"
-            class="rpos-flip"
-            :size="28"
-          />
-          <span class="max-sm:sr-only">{{ t("action.back") }}</span>
-        </button>
+        />
         <label
           class="sr-only"
           for="item-search"

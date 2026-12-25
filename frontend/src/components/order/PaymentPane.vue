@@ -12,6 +12,7 @@ import type {
   TotalsPreview,
 } from "@/api/payment";
 import AppIcon from "@/components/AppIcon.vue";
+import BackButton from "@/components/BackButton.vue";
 import ManagerPinDialog from "@/components/ManagerPinDialog.vue";
 import ToneIcon from "@/components/ToneIcon.vue";
 import type { ToneIconName } from "@/components/ToneIcon.vue";
@@ -862,18 +863,7 @@ async function askAgain(): Promise<void> {
        It stays against the bill, and what is left over is empty. -->
   <section class="ms-auto flex min-h-0 w-full max-w-[60rem] flex-col gap-4">
     <header class="flex shrink-0 items-center gap-3">
-      <button
-        type="button"
-        class="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-line bg-surface"
-        :aria-label="t('action.back')"
-        @click="emit('back')"
-      >
-        <AppIcon
-          name="back"
-          class="rpos-flip"
-          :size="20"
-        />
-      </button>
+      <BackButton @click="emit('back')" />
       <h1 class="text-xl font-semibold leading-tight">
         {{ t("pay.title") }}
       </h1>

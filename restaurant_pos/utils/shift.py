@@ -37,7 +37,14 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, format_datetime, now_datetime, nowdate, nowtime
 
-from restaurant_pos.utils import availability, cash_movement, gift_card, printing, terminal_branch
+from restaurant_pos.utils import (
+	availability,
+	cash_movement,
+	gift_card,
+	printing,
+	report_email,
+	terminal_branch,
+)
 from restaurant_pos.utils.bulk import get_all_in
 from restaurant_pos.utils.order import branch_of_profile, profiles_in, table_section_branch
 from restaurant_pos.utils.payment import is_credit_method
@@ -272,6 +279,7 @@ def close_day(
 	closing_terminal = pos_profile or (terminals[0] if terminals else None)
 	if closing_terminal:
 		printing.queue_report(closing_terminal, shift=day.name)
+	report_email.queue(day.branch, shift=day.name)
 
 	# **And the day's sales go to the books** (`D-313`) — after this request has
 	# committed, and in the background: the person closing the day goes home, and
@@ -401,9 +409,8 @@ def close_till(
 			assert_permission("can_close_others_shift")
 
 	report = summarise_till(opening_entry)
-	settlement = _reconcile(
-		report, counted, wants_count=bool(profile.settlement_required) and not closing_the_day
-	)
+	wants_count = bool(profile.settlement_required) and not closing_the_day
+	settlement = _reconcile(report, counted, wants_count=wants_count)
 
 	# **Any method, not the sum of them** (`D-449`): a cash bill closed as card
 	# leaves the notes over and the slips short by the same figure.
@@ -421,6 +428,7 @@ def close_till(
 			"pos_profile": entry.pos_profile,
 			"user": entry.user,
 			"pos_opening_entry": entry.name,
+			"rpos_not_counted": cint(not wants_count),
 			"payment_reconciliation": [
 				{
 					"mode_of_payment": row["method"],
@@ -473,6 +481,7 @@ def close_till(
 	# counted it, and the day prints its own page.
 	if not closing_the_day:
 		printing.queue_report(entry.pos_profile, opening_entry=entry.name)
+	report_email.queue(profile.branch, opening_entry=entry.name, swept=closing_the_day)
 
 	return {
 		"closing_entry": closing.name,
@@ -1133,7 +1142,14 @@ def _counted_tills(closed: list[str]) -> list[dict]:
 	for closing in frappe.get_all(
 		"POS Closing Entry",
 		filters={"pos_opening_entry": ("in", closed), "docstatus": 1},
-		fields=["name", "user", "pos_profile", "period_start_date", "period_end_date"],
+		fields=[
+			"name",
+			"user",
+			"pos_profile",
+			"period_start_date",
+			"period_end_date",
+			"rpos_not_counted",
+		],
 		order_by="period_end_date asc",
 	):
 		rows = frappe.get_all(
@@ -1152,6 +1168,7 @@ def _counted_tills(closed: list[str]) -> list[dict]:
 				"expected": money(sum(flt(row.expected_amount) for row in rows)),
 				"counted": money(sum(flt(row.closing_amount) for row in rows)),
 				"difference": money(sum(flt(row.difference) for row in rows)),
+				"not_counted": bool(closing.rpos_not_counted),
 				# By method, because two can be out and add up to nothing (`D-449`).
 				"off": [
 					{"method": row.mode_of_payment, "difference": money(row.difference)}

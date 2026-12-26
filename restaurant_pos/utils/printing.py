@@ -823,7 +823,7 @@ def print_shift_report(
 
 
 def shift_report_context(
-	*, pos_profile: str, opening_entry: str | None = None, shift: str | None = None
+	*, pos_profile: str | None = None, opening_entry: str | None = None, shift: str | None = None
 ) -> dict:
 	"""Everything the financial report is drawn from, for a drawer or a day (`D-219`).
 
@@ -863,7 +863,12 @@ def shift_report_context(
 		opened, ended = day.opened_at, day.closed_at
 		drawers = report.get("tills") or []
 
-	company = frappe.get_cached_doc("Company", frappe.db.get_value("POS Profile", pos_profile, "company"))
+	company = frappe.get_cached_doc(
+		"Company",
+		frappe.db.get_value("POS Profile", pos_profile, "company")
+		if pos_profile
+		else frappe.db.get_value("Branch", report["branch"], "company"),
+	)
 	return {
 		"report": report,
 		"kind": "Z" if final else "X",

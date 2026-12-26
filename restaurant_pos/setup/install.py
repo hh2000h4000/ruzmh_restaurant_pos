@@ -82,6 +82,16 @@ CUSTOM_FIELDS = {
 			"label": "Variance Reason",
 			"insert_after": "user",
 		},
+		# D-471 — the expected figure stands as the count, and reads as a drawer
+		# that matched. Said here, so no report calls it one.
+		{
+			"fieldname": "rpos_not_counted",
+			"fieldtype": "Check",
+			"label": "Closed Without a Count",
+			"read_only": 1,
+			"allow_on_submit": 1,
+			"insert_after": "rpos_variance_reason",
+		},
 		# `D-357` — the entry the accountant booked the difference in, so it is
 		# never booked twice and the report can say which are done.
 		{
@@ -326,11 +336,46 @@ CUSTOM_FIELDS = {
 			"fieldtype": "HTML",
 			"insert_after": "rpos_enforce_stock",
 		},
+		# D-471 — the owner is not in the shop when the drawer is counted.
+		{
+			"fieldname": "rpos_email_section",
+			"fieldtype": "Section Break",
+			"label": "Financial Report by Email",
+			"insert_after": "rpos_stock_note",
+		},
+		{
+			"fieldname": "rpos_report_emails",
+			"fieldtype": "Small Text",
+			"label": "Send the report to",
+			"description": "One email address on each line.",
+			"insert_after": "rpos_email_section",
+		},
+		{
+			"fieldname": "rpos_email_cb",
+			"fieldtype": "Column Break",
+			"insert_after": "rpos_report_emails",
+		},
+		{
+			"fieldname": "rpos_email_drawer_report",
+			"fieldtype": "Check",
+			"default": "0",
+			"label": "When a drawer is closed",
+			"description": "The drawer's sales, payments and difference, as on its printed report.",
+			"insert_after": "rpos_email_cb",
+		},
+		{
+			"fieldname": "rpos_email_day_report",
+			"fieldtype": "Check",
+			"default": "0",
+			"label": "When the day is closed",
+			"description": "The whole day, with every drawer in it.",
+			"insert_after": "rpos_email_drawer_report",
+		},
 		{
 			"fieldname": "rpos_address_section",
 			"fieldtype": "Section Break",
 			"label": "Address",
-			"insert_after": "rpos_stock_note",
+			"insert_after": "rpos_email_day_report",
 		},
 		{
 			"fieldname": "branch_address",

@@ -1859,3 +1859,13 @@ Drawers closed without a count: {0}. Open orders carried over: {1}.,أدراج �
 Close open drawers without a count,أقفل الدرج المفتوح بدون عدّ
 "On: a drawer still open is closed at the amount the system expects, without a count. Off: a day with an open drawer stays open until somebody counts it, and the office is notified.",معلّمة: الدرج المفتوح ينقفل بالمبلغ اللي يتوقعه النظام، بدون عدّ. مو معلّمة: يبقى اليوم مفتوح لين أحد يعدّ الدرج ويقفله، ويجي الإدارة تنبيه.
 {0} drawers are still open. Count and close them.,فيه {0} درج لسه مفتوح. عدّه واقفله.
+Financial Report by Email,التقرير المالي بالإيميل
+Send the report to,أرسل التقرير إلى
+One email address on each line.,إيميل واحد في كل سطر.
+When a drawer is closed,عند إقفال الدرج
+"The drawer's sales, payments and difference, as on its printed report.",مبيعات الدرج وطرق الدفع والفرق، مثل التقرير المطبوع.
+When the day is closed,عند إقفال اليوم
+"The whole day, with every drawer in it.",اليوم كامل، ومعه كل الأدراج.
+Write the email address the financial report goes to.,اكتب الإيميل اللي يوصله التقرير المالي.
+"No outgoing email is set up on this system, so the report will not be sent. Add an Email Account and make it the default for outgoing.",ما فيه إيميل إرسال مضبوط في النظام، فالتقرير ما راح ينرسل. أضف حساب بريد إلكتروني وخله الافتراضي للإرسال.
+Closed Without a Count,انقفل بدون عدّ

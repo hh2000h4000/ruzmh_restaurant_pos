@@ -499,7 +499,7 @@ SHIFT_REPORT = """
 	<hr>
 	<div class="line head"><span class="name">الدرج</span><span class="col">متوقّع</span><span class="col">معدود</span><span class="col">الفرق</span></div>
 	{{% for drawer in drawers %}}
-	<div class="line"><span class="name">{{{{ drawer.name | rtl }}}}</span><span class="col">{{{{ "%.2f" | format(drawer.expected) }}}}</span><span class="col">{{{{ "%.2f" | format(drawer.counted) if drawer.counted is not none else "-" }}}}</span><span class="col">{{{{ "%.2f" | format(drawer.difference) if drawer.difference is not none else "-" }}}}</span></div>
+	<div class="line"><span class="name">{{{{ drawer.name | rtl }}}}</span><span class="col">{{{{ "%.2f" | format(drawer.expected) }}}}</span><span class="col">{{{{ "%.2f" | format(drawer.counted) if drawer.counted is not none and not drawer.not_counted else "-" }}}}</span><span class="col">{{{{ "%.2f" | format(drawer.difference) if drawer.difference is not none and not drawer.not_counted else "-" }}}}</span></div>
 	{{# `D-449` — which method was out: a cash bill closed as card adds up to nothing. #}}
 	{{% for row in drawer.off or [] %}}<div class="row muted"><span>{{{{ row.method | rtl }}}}</span><span class="amt">{{{{ "%+.2f" | format(row.difference) }}}}</span></div>{{% endfor %}}
 	{{% endfor %}}

@@ -116,6 +116,8 @@ doc_events = {
 			"restaurant_pos.utils.invoice_number.number_branch",
 			# D-337 — a branch refuses nothing only where negative stock is allowed.
 			"restaurant_pos.utils.stock_rules.keep_under_the_ceiling",
+			# D-471 — the addresses the financial report goes to.
+			"restaurant_pos.utils.report_email.check_branch",
 		],
 		"on_update": "restaurant_pos.utils.stock_rules.move_the_terminals_with_the_branch",
 		"onload": "restaurant_pos.utils.stock_rules.say_the_site_setting",

@@ -493,7 +493,7 @@ export const messages = {
   "method.cheque": "Cheque",
   "method.wireTransfer": "Wire Transfer",
   "order.paneItems": "Menu",
-  "order.more": "More",
+  "order.options": "Order options",
   "order.payWithTotal": "Pay {total}",
   "order.pendingSync": "Saved on this device — waiting for the connection to reach the server.",
 

@@ -136,7 +136,7 @@ function badge(row: BellItem): { mark: string; tone: string } {
   >
     <button
       type="button"
-      class="relative grid h-[3.375rem] w-[3.375rem] place-items-center rounded-rpos border transition duration-150 ease-rpos active:scale-[0.96]"
+      class="relative grid h-[3.375rem] w-[3.375rem] place-items-center rounded-lg sm:h-[4.75rem] sm:w-[4.25rem] border transition duration-150 ease-rpos active:scale-[0.96]"
       :class="
         open
           ? 'border-primary bg-primary text-primary-contrast'
@@ -149,7 +149,7 @@ function badge(row: BellItem): { mark: string; tone: string } {
       <AppIcon
         name="bell"
         :size="22"
-        class="text-secondary"
+        :class="{ 'text-secondary': !open }"
       />
       <span
         v-if="alerts.unread"
@@ -166,7 +166,7 @@ function badge(row: BellItem): { mark: string; tone: string } {
 
     <section
       v-if="open"
-      class="rpos-pop absolute end-0 top-[4.125rem] z-40 grid max-h-[calc(100vh-120px)] w-[min(420px,calc(100vw-36px))] grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden rounded-[20px] border border-line bg-surface shadow-lift"
+      class="rpos-pop absolute end-0 top-full z-40 mt-3 grid max-h-[calc(100vh-120px)] w-[min(420px,calc(100vw-36px))] grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden rounded-[20px] border border-line bg-surface shadow-lift"
     >
       <header class="flex items-center justify-between gap-3 whitespace-nowrap px-[22px] pb-3.5 pt-5">
         <h2 class="flex items-baseline gap-2.5">

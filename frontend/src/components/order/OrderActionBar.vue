@@ -27,6 +27,10 @@ import { t, type MessageKey } from "@/i18n";
  * **The order never changes.** A cashier learns positions by hand, not by eye;
  * sorting by recent use would move the target every shift. Permissions may
  * remove an entry, but the survivors keep their order.
+ *
+ * **Nor does the row come and go** (`D-467`). With no order in hand it stands
+ * grey: drawn only once there was one, it pushed the menu down under the
+ * finger on its way to the second dish.
  */
 export interface OrderAction {
   key: string;
@@ -42,7 +46,12 @@ export interface OrderAction {
   primary?: boolean;
 }
 
-defineProps<{ actions: OrderAction[]; more: OrderAction[] }>();
+const props = defineProps<{
+  actions: OrderAction[];
+  more: OrderAction[];
+  /** No order in hand: the whole row stands, and none of it answers. */
+  idle?: boolean;
+}>();
 const emit = defineEmits<{ select: [action: OrderAction] }>();
 
 const menuOpen = ref(false);
@@ -51,7 +60,7 @@ const menuOpen = ref(false);
 const menuAnchor = useDismiss(menuOpen);
 
 function choose(action: OrderAction): void {
-  if (action.disabled) return;
+  if (props.idle || action.disabled) return;
   menuOpen.value = false;
   emit("select", action);
 }
@@ -68,13 +77,13 @@ function choose(action: OrderAction): void {
       v-for="action in actions"
       :key="action.key"
       type="button"
-      class="flex min-h-[4.75rem] min-w-[5.5rem] flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-sm font-medium text-primary-contrast transition duration-100 ease-rpos active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 max-sm:min-h-[3.375rem] sm:flex-1"
+      class="flex min-h-[4.75rem] min-w-[5.5rem] flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-sm font-medium text-primary-contrast transition duration-100 ease-rpos active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-content/[0.06] disabled:text-muted max-sm:min-h-[3.375rem] sm:flex-1"
       :class="
         action.primary
           ? 'max-sm:min-w-0 max-sm:flex-1 max-sm:flex-row max-sm:px-4'
           : 'max-sm:w-[3.375rem] max-sm:min-w-0 max-sm:shrink-0 max-sm:px-0'
       "
-      :disabled="action.disabled"
+      :disabled="idle || action.disabled"
       @click="choose(action)"
     >
       <AppIcon
@@ -85,14 +94,16 @@ function choose(action: OrderAction): void {
       <span :class="action.primary ? 'truncate' : 'max-sm:sr-only'">{{ t(action.label) }}</span>
     </button>
 
+    <!-- `basis-6` is the padding its siblings start from, so all come out one width. -->
     <div
       v-if="more.length"
       ref="menuAnchor"
-      class="relative max-sm:shrink-0 sm:flex-1"
+      class="relative max-sm:shrink-0 sm:flex-1 sm:basis-6"
     >
       <button
         type="button"
-        class="flex h-full w-full min-h-[4.75rem] min-w-[5.5rem] flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-sm font-medium text-primary-contrast transition duration-100 ease-rpos active:scale-[0.97] max-sm:min-h-[3.375rem] max-sm:w-[3.375rem] max-sm:min-w-0 max-sm:px-0"
+        class="flex h-full w-full min-h-[4.75rem] min-w-[5.5rem] flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-sm font-medium text-primary-contrast transition duration-100 ease-rpos active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-content/[0.06] disabled:text-muted max-sm:min-h-[3.375rem] max-sm:w-[3.375rem] max-sm:min-w-0 max-sm:px-0"
+        :disabled="idle"
         :aria-expanded="menuOpen"
         @click="menuOpen = !menuOpen"
       >
@@ -101,7 +112,7 @@ function choose(action: OrderAction): void {
           :size="24"
           class="shrink-0"
         />
-        <span class="max-sm:sr-only">{{ t("order.more") }}</span>
+        <span class="max-sm:sr-only">{{ t("order.options") }}</span>
       </button>
 
       <!-- The trigger is always the row's last, so the sheet opens back across

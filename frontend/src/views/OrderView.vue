@@ -1549,8 +1549,8 @@ async function send(): Promise<void> {
         -->
         <div class="flex min-h-0 flex-col gap-4">
           <!-- What the order can do. Where the cashier goes is the bar along
-               the bottom; the two never mix (D-042). Nothing in hand, nothing
-               to act on — the row is not drawn rather than drawn all disabled. -->
+               the bottom; the two never mix (D-042). Nothing in hand and it
+               stands grey, so the menu under it never moves (`D-467`). -->
           <!-- D-299 — the bell sits at the row's far end, drawn whether a bill is
                in hand or not: the row is furniture, like the bill (D-059). The
                actions take what is left and wrap; the bell never leaves the screen. -->
@@ -1561,8 +1561,10 @@ async function send(): Promise<void> {
             class="flex items-start gap-2.5"
           >
             <div class="min-w-0 flex-1">
+              <!-- A phone has no room for a row that does nothing. -->
               <OrderActionBar
-                v-if="orders.order"
+                :class="{ 'max-sm:hidden': !orders.order }"
+                :idle="!orders.order"
                 :actions="rowActions"
                 :more="moreActions"
                 @select="onAction"

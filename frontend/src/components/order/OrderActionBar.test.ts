@@ -37,6 +37,20 @@ async function openBar() {
 }
 
 describe("OrderActionBar", () => {
+  it("stands with no order in hand, and answers no tap (D-467)", async () => {
+    const wrapper = mount(OrderActionBar, {
+      props: { actions: [{ key: "notes", label: "note.orderAction", icon: "note" }], more: MORE, idle: true },
+    });
+    const buttons = wrapper.findAll("button");
+
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(button.attributes("disabled")).toBeDefined();
+      await button.trigger("click");
+    }
+    expect(wrapper.emitted("select")).toBeUndefined();
+  });
+
   it("puts the sheet away when the tap lands elsewhere on the screen", async () => {
     const wrapper = await openBar();
 

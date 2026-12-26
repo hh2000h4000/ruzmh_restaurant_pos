@@ -467,7 +467,7 @@ const messages: Catalogue["messages"] = {
   "method.cheque": "شيك",
   "method.wireTransfer": "تحويل بنكي",
   "order.paneItems": "الأصناف",
-  "order.more": "المزيد",
+  "order.options": "خيارات الطلب",
   "order.payWithTotal": "دفع {total}",
   "order.pendingSync": "محفوظ على هذا الجهاز — بانتظار الاتصال ليصل الخادم.",
 

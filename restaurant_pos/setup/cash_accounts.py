@@ -21,6 +21,7 @@ Refs: D-245, D-246
 
 import frappe
 
+from restaurant_pos.setup import accounts
 from restaurant_pos.utils.company import site_company
 
 #: What each account is for, and where ERPNext's standard chart puts that kind.
@@ -33,23 +34,25 @@ ACCOUNTS = (
 	{
 		"key": "safe",
 		"account_name": "خزنة المطعم",
-		"parent": "Cash In Hand",
+		"under": ("Cash In Hand",),
+		"beside": "Cash",
 		"root_type": "Asset",
 		"account_type": "Cash",
 	},
 	{
 		"key": "running_costs",
 		"account_name": "مصروفات تشغيل المطعم",
-		"parent": "Indirect Expenses",
+		"under": accounts.INDIRECT_EXPENSES,
+		"beside": "Cost of Goods Sold",
 		"root_type": "Expense",
 		"account_type": "Expense Account",
 	},
 	{
 		"key": "staff_advances",
 		"account_name": "عهد الموظفين",
-		"parent": "Loans and Advances (Assets)",
+		"under": ("Loans and Advances (Assets)",),
+		"branch_of": "Receivable",
 		"root_type": "Asset",
-		"account_type": "",
 	},
 )
 
@@ -68,46 +71,18 @@ def setup(company: str | None = None) -> dict[str, str]:
 	if not company:
 		return {}
 
-	created = {spec["key"]: _ensure_account(spec, company) for spec in ACCOUNTS}
+	created = {
+		spec["key"]: accounts.ensure(company, **{key: value for key, value in spec.items() if key != "key"})
+		for spec in ACCOUNTS
+	}
 	_point_reasons_at(created)
 	return created
 
 
-def _ensure_account(spec: dict, company: str) -> str | None:
-	"""The account, made under its standard parent — or whatever is already there."""
-	abbr = frappe.db.get_value("Company", company, "abbr")
-	name = f"{spec['account_name']} - {abbr}"
-	if frappe.db.exists("Account", name):
-		return name
-
-	parent = frappe.db.get_value(
-		"Account", {"company": company, "account_name": spec["parent"], "is_group": 1}, "name"
-	)
-	if not parent:
-		# A chart that does not carry ERPNext's standard groups is one somebody
-		# built deliberately; guessing a parent in it would be worse than not
-		# creating the account at all.
-		return None
-
-	account = frappe.get_doc(
-		{
-			"doctype": "Account",
-			"account_name": spec["account_name"],
-			"parent_account": parent,
-			"company": company,
-			"root_type": spec["root_type"],
-			"account_type": spec["account_type"] or None,
-			"is_group": 0,
-		}
-	).insert(ignore_permissions=True)
-
-	return account.name
-
-
-def _point_reasons_at(accounts: dict[str, str | None]) -> None:
+def _point_reasons_at(created: dict[str, str | None]) -> None:
 	"""Give each shipped reason its account, unless it already names one."""
 	for title, key in REASON_ACCOUNTS.items():
-		account = accounts.get(key)
+		account = created.get(key)
 		if not account or not frappe.db.exists("POS Quick Note", title):
 			continue
 

@@ -1167,7 +1167,10 @@ There is no such page in the guide.,ما فيه صفحة بهذا الاسم ف�
 Gift Card,بطاقة هدايا,Mode of Payment
 Ask for the Amount,اسأل الكاشير عن المبلغ
 On: the cashier picks the whole bill or types a part of it. Off: one tap takes all that is owed.,إذا مفعّلة، الكاشير يختار المبلغ كامل أو يكتب جزء منه. وإذا مقفولة، ضغطة وحدة تنزل كل المتبقي.
-The cashier is asked for the card's number and its balance pays. One method only; its account is the gift card liability.,الكاشير يطلب رقم البطاقة، والدفع من رصيدها. طريقة وحدة بس، وحسابها هو حساب بطاقات الهدايا.
+"The cashier is asked for the card's number and its balance pays. One method only. Save, and its two accounts are made and filled in for you.",الكاشير يطلب رقم البطاقة، والدفع من رصيدها. طريقة وحدة بس. احفظ، والنظام ينشئ حساباتها ويعبيها لك.
+Gift Card Liability,التزام بطاقات الهدايا
+"The gift card accounts of {0} could not be made. Ask the accountant for two: a liability for unused cards, and a clearing account of type Bank.","ما قدر النظام ينشئ حسابات بطاقات الهدايا لـ{0}. اطلب من المحاسب حسابين: التزام للبطاقات غير المستخدمة، وحساب تسوية نوعه بنك."
+What the restaurant owes card holders. Spent cards are taken off it at posting.,اللي على المطعم لأصحاب البطاقات. اللي ينصرف منها ينخصم منه عند الترحيل.
 {0} is not a liability. A gift card method's account is what the restaurant owes the card's holder.,{0} مو حساب التزام. حساب طريقة بطاقة الهدايا هو اللي يدين فيه المطعم لصاحب البطاقة.
 "{0} has no account on {1}, so the card's money has nowhere to go.",{0} ما له حساب في {1}، فمبلغ البطاقة ما له مكان يروح له.
 Which company? This site has more than one and none is the default.,أي شركة؟ الموقع فيه أكثر من شركة وما فيه شركة افتراضية.

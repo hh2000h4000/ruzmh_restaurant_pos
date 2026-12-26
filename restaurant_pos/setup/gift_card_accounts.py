@@ -31,7 +31,9 @@ Refs: FR-11.5, D-246, D-256
 """
 
 import frappe
+from frappe import _
 
+from restaurant_pos.setup import accounts
 from restaurant_pos.setup.defaults import ZATCA_MEANS_UNDEFINED, fill_zatca_means
 from restaurant_pos.utils.company import site_company
 
@@ -39,9 +41,9 @@ from restaurant_pos.utils.company import site_company
 #: money owed within the year — which is what an unspent card is.
 ACCOUNT = {
 	"account_name": "بطاقات هدايا غير مستخدمة",
-	"parent": "Current Liabilities",
+	"under": accounts.CURRENT_LIABILITIES,
+	"branch_of": "Payable",
 	"root_type": "Liability",
-	"account_type": "",
 }
 
 #: Where a spent card's money passes through on the day it is posted: debited by
@@ -49,7 +51,9 @@ ACCOUNT = {
 #: because ERPNext 16 accepts nothing else that is not cash or a receivable.
 CLEARING = {
 	"account_name": "تسوية بطاقات الهدايا",
-	"parent": "Current Assets",
+	"under": ("Current Assets",),
+	"beside": "Bank",
+	"branch_of": "Cash",
 	"root_type": "Asset",
 	"account_type": "Bank",
 }
@@ -66,8 +70,7 @@ def setup(company: str | None = None) -> dict[str, str | None]:
 	if not company:
 		return {}
 
-	account = _ensure_account(company)
-	clearing = _ensure_account(company, CLEARING)
+	account, clearing = both(company)
 	try:
 		mode = _ensure_mode(company, account, clearing)
 	except frappe.MandatoryError as error:
@@ -91,35 +94,46 @@ def setup(company: str | None = None) -> dict[str, str | None]:
 	return {"account": account, "mode_of_payment": mode}
 
 
-def _ensure_account(company: str, spec: dict = ACCOUNT) -> str | None:
-	abbr = frappe.db.get_value("Company", company, "abbr")
-	name = f"{spec['account_name']} - {abbr}"
-	if frappe.db.exists("Account", name):
-		return name
+def both(company: str) -> tuple[str | None, str | None]:
+	"""(what is owed to the holders, the clearing account), made if missing.
 
-	parent = frappe.db.get_value(
-		"Account", {"company": company, "account_name": spec["parent"], "is_group": 1}, "name"
-	)
-	if not parent:
-		# A chart without ERPNext's standard groups was built by somebody on
-		# purpose; guessing a parent inside it is worse than creating nothing.
-		return None
+	One made by hand under the same name is used only if it is the right kind: a
+	liability under Assets would be refused on the method, not repaired.
+	"""
+	owed = accounts.ensure(company, **ACCOUNT)
+	clearing = accounts.ensure(company, **CLEARING)
+	if _root_type(owed) != "Liability":
+		owed = None
+	if clearing and frappe.db.get_value("Account", clearing, "account_type") != "Bank":
+		clearing = None
+	return owed, clearing
 
-	return (
-		frappe.get_doc(
-			{
-				"doctype": "Account",
-				"account_name": spec["account_name"],
-				"parent_account": parent,
-				"company": company,
-				"root_type": spec["root_type"],
-				"account_type": spec["account_type"],
-				"is_group": 0,
-			}
-		)
-		.insert(ignore_permissions=True)
-		.name
-	)
+
+def fill(doc, method=None) -> None:
+	"""`Mode of Payment.before_validate` — tick «Gift Card», save, and the accounts are there (`D-478`).
+
+	An accountant cannot guess that a card needs a clearing account and a liability,
+	nor where they go. Only what is empty is filled: a choice made stays.
+	"""
+	if not doc.get("rpos_is_gift_card"):
+		return
+
+	if not doc.accounts and (company := site_company()):
+		doc.append("accounts", {"company": company})
+
+	for row in doc.accounts:
+		if not row.company or (row.default_account and row.rpos_liability_account):
+			continue
+		owed, clearing = both(row.company)
+		row.default_account = row.default_account or clearing
+		row.rpos_liability_account = row.rpos_liability_account or owed
+		if not row.default_account or not row.rpos_liability_account:
+			frappe.throw(
+				_(
+					"The gift card accounts of {0} could not be made. Ask the accountant for two: "
+					"a liability for unused cards, and a clearing account of type Bank."
+				).format(row.company)
+			)
 
 
 def _ensure_mode(company: str, account: str | None, clearing: str | None = None) -> str | None:

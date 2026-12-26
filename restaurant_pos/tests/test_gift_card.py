@@ -17,7 +17,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import flt
 
-from restaurant_pos.setup import gift_card_accounts
+from restaurant_pos.setup import accounts, gift_card_accounts
 from restaurant_pos.setup.gift_card_accounts import MODE_OF_PAYMENT
 from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import ITEM
@@ -922,3 +922,73 @@ class FromSaleToTheLastRiyal(GiftCardTestBase):
 		)
 		check("spent out")
 		self.assertAlmostEqual(cards.balance_of(card), 0, places=2)
+
+
+class TestAccountsOnAnArabicNumberedChart(RPOSTestCase):
+	"""`D-478` — ERPNext's English groups are not there, and nothing was made or said."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		from restaurant_pos.utils.company import site_company
+
+		cls.company = site_company()
+		abbr = frappe.db.get_value("Company", cls.company, "abbr")
+		cls.bank = cls._account("RPOS بنك", "9901", "Bank Accounts", abbr, account_type="Bank")
+
+	@classmethod
+	def _account(cls, name, number, parent, abbr, **kwargs):
+		return (
+			frappe.get_doc(
+				{
+					"doctype": "Account",
+					"account_name": name,
+					"account_number": number,
+					"parent_account": f"{parent} - {abbr}",
+					"company": cls.company,
+					**kwargs,
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
+
+	def test_it_goes_beside_the_bank_with_the_next_number(self):
+		made = accounts.ensure(
+			self.company,
+			"RPOS تسوية",
+			root_type="Asset",
+			account_type="Bank",
+			under=("لا أحد",),
+			beside="Bank",
+		)
+		row = frappe.db.get_value("Account", made, ["account_number", "parent_account"], as_dict=True)
+		self.assertEqual(row.account_number, "9902")
+		self.assertEqual(row.parent_account, frappe.db.get_value("Account", self.bank, "parent_account"))
+		again = accounts.ensure(self.company, "RPOS تسوية", root_type="Asset", beside="Bank")
+		self.assertEqual(again, made, "a numbered account is found, never made twice")
+
+	def test_what_is_owed_goes_in_the_payables_main_branch(self):
+		made = accounts.ensure(self.company, "RPOS التزام", root_type="Liability", branch_of="Payable")
+		parent = frappe.db.get_value("Account", made, "parent_account")
+		self.assertEqual(frappe.db.get_value("Account", parent, "account_name"), "Current Liabilities")
+
+	def test_ticking_gift_card_and_saving_fills_both_accounts(self):
+		mode = frappe.new_doc("Mode of Payment")
+		mode.rpos_is_gift_card = 1
+		gift_card_accounts.fill(mode)
+		self.assertEqual(mode.accounts[0].company, self.company)
+		self.assertEqual(
+			frappe.db.get_value("Account", mode.accounts[0].rpos_liability_account, "root_type"), "Liability"
+		)
+		self.assertEqual(
+			frappe.db.get_value("Account", mode.accounts[0].default_account, "account_type"), "Bank"
+		)
+
+	def test_an_account_somebody_chose_stays(self):
+		mode = frappe.new_doc("Mode of Payment")
+		mode.rpos_is_gift_card = 1
+		mode.append("accounts", {"company": self.company, "default_account": self.bank})
+		gift_card_accounts.fill(mode)
+		self.assertEqual(mode.accounts[0].default_account, self.bank)
+		self.assertTrue(mode.accounts[0].rpos_liability_account)

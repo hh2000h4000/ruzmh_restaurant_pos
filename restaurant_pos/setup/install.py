@@ -748,7 +748,7 @@ CUSTOM_FIELDS = {
 			"label": "Gift Card",
 			"description": (
 				"The cashier is asked for the card's number and its balance pays. "
-				"One method only; its account is a clearing account, and the liability is named beside it."
+				"One method only. Save, and its two accounts are made and filled in for you."
 			),
 			"insert_after": "rpos_is_credit",
 		},
@@ -778,6 +778,8 @@ CUSTOM_FIELDS = {
 			"options": "Account",
 			"label": "Gift Card Liability",
 			"depends_on": "eval:parent.rpos_is_gift_card",
+			# A column, and only on the gift card method (`mode_of_payment.js`).
+			"in_list_view": 1,
 			"description": "What the restaurant owes card holders. Spent cards are taken off it at posting.",
 			"insert_after": "default_account",
 		},

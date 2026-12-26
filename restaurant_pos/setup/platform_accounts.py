@@ -28,6 +28,7 @@ Mode of Payment form, like any other.
 
 import frappe
 
+from restaurant_pos.setup import accounts
 from restaurant_pos.setup.defaults import DELIVERY_APPS, ZATCA_MEANS_CREDIT, fill_zatca_means
 from restaurant_pos.utils.company import site_company
 
@@ -50,7 +51,14 @@ def setup(company: str | None = None) -> None:
 			_make_receivable(row.default_account, ACCOUNT_NAME.format(app["title_ar"]))
 			continue
 
-		account = _ensure_account(company, ACCOUNT_NAME.format(app["title_ar"]))
+		# Beside the customers' receivable, wherever this chart keeps it.
+		account = accounts.ensure(
+			company,
+			ACCOUNT_NAME.format(app["title_ar"]),
+			root_type="Asset",
+			account_type="Receivable",
+			beside="Receivable",
+		)
 		if not account:
 			continue
 
@@ -59,36 +67,6 @@ def setup(company: str | None = None) -> None:
 		# it would be refused for the field that app made mandatory (`D-306`).
 		fill_zatca_means(mode, ZATCA_MEANS_CREDIT)
 		mode.save(ignore_permissions=True)
-
-
-def _ensure_account(company: str, account_name: str) -> str | None:
-	abbr = frappe.db.get_value("Company", company, "abbr")
-	name = f"{account_name} - {abbr}"
-	if frappe.db.exists("Account", name):
-		return name
-
-	# Beside the customers' receivable, wherever this chart keeps it.
-	beside = frappe.get_cached_value("Company", company, "default_receivable_account")
-	parent = frappe.db.get_value("Account", beside, "parent_account") if beside else None
-	if not parent:
-		# A chart set up by hand: guessing a place in it is worse than making nothing.
-		return None
-
-	return (
-		frappe.get_doc(
-			{
-				"doctype": "Account",
-				"account_name": account_name,
-				"parent_account": parent,
-				"company": company,
-				"root_type": "Asset",
-				"account_type": "Receivable",
-				"is_group": 0,
-			}
-		)
-		.insert(ignore_permissions=True)
-		.name
-	)
 
 
 def _make_receivable(account: str | None, shipped_name: str) -> None:

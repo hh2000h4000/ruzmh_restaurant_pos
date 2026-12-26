@@ -21,4 +21,15 @@ frappe.ui.form.on("Mode of Payment", {
 			of_company(locals[cdt][cdn], ["Account", "root_type", "=", "Liability"]),
 		);
 	},
+	refresh: show_liability_column,
+	rpos_is_gift_card: show_liability_column,
 });
+
+// Beside the default account, not behind the row's pencil (D-478): on the gift
+// card method alone, where the column means something.
+function show_liability_column(frm) {
+	frm.fields_dict.accounts.grid.set_column_disp_in_list_view(
+		"rpos_liability_account",
+		Boolean(frm.doc.rpos_is_gift_card),
+	);
+}

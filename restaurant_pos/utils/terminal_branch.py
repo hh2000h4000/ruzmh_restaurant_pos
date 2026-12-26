@@ -108,6 +108,10 @@ def _stay_where_it_sold(doc) -> None:
 	Its invoices are numbered branch, device, count (`D-309`), and its days,
 	drawers and stock were all that branch's. Moved, the next invoice would
 	start another branch's sequence and the history would read as two tills.
+
+	Nor does one move with its drawer open (`D-476`): the drawer is the old
+	branch's, and closing that branch's day would close it uncounted. With no
+	drawer it moves, and leaves the old branch's day behind.
 	"""
 	before = doc.get_doc_before_save()
 	if not before:
@@ -121,6 +125,11 @@ def _stay_where_it_sold(doc) -> None:
 				"{0} has sold in {1}, and its invoices are numbered there. It cannot move to another branch."
 			).format(doc.name, was)
 		)
+	if frappe.db.exists("POS Opening Entry", {"pos_profile": doc.name, "status": "Open", "docstatus": 1}):
+		frappe.throw(
+			_("The drawer of {0} is open in {1}. Close it before moving the device.").format(doc.name, was)
+		)
+	doc.restaurant_shift = None
 
 
 def _match_the_hall(doc, section: str) -> None:

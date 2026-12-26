@@ -151,10 +151,11 @@ export default defineConfig({
    * version?" is a real question with no way to answer it from the screen.
    * Half an afternoon went into a sign-in that worked on the server and failed
    * in a browser holding an older bundle. A date under the logo settles it in
-   * one glance, from across the counter.
+   * one glance, from across the counter. An instant, so the till can say it on
+   * its own clock: written in UTC it was read as a clock running slow (`D-476`).
    */
   define: {
-    __RPOS_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace("T", " ")),
+    __RPOS_BUILD__: JSON.stringify(new Date().toISOString()),
   },
   plugins: [vue(), publishToFrappe()],
   resolve: {

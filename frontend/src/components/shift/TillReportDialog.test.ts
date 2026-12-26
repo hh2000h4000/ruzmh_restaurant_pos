@@ -35,6 +35,7 @@ const REPORT = {
     { item: "SOUP", item_name: "شوربة", qty: 4, amount: 28 },
   ],
   sales: 420,
+  tax_amount: 54.78,
   discounts: 15,
   void_amount: 53,
   till_expected: 420,

@@ -1352,6 +1352,46 @@ def cancel_order(order, *, reason: str, override_token: str | None = None) -> di
 	return {"cancelled": order.name, "void_kots": void_kots}
 
 
+#: What somebody put on a bill, any one of which keeps it.
+TYPED_ON_A_BILL = (
+	"items",
+	"table",
+	"call_name",
+	"delivery_address",
+	"reservation",
+	"notes",
+	"coupon",
+)
+
+
+def discard_empty(order) -> bool:
+	"""Let go of a bill nothing was ever left on (`D-477`).
+
+	Tapping a dish opens the bill before its options are answered, so walking away
+	left an empty one among the open orders. No right is asked, as none is for
+	taking an unsent line off. A voided line is still a line, and a table, a guest
+	or a note is somebody's: any of them keeps the bill.
+	"""
+	if order.status in FINAL_STATES or any(order.get(field) for field in TYPED_ON_A_BILL):
+		return False
+	# An app's type sets its own customer, which nobody chose; the type's fields
+	# are stored as an empty object, not as nothing.
+	if order.customer and order.customer != frappe.get_cached_value(
+		"Restaurant Order Type", order.order_type, "pre_set_customer"
+	):
+		return False
+	if frappe.parse_json(order.order_type_data or "{}"):
+		return False
+
+	order.status = "cancelled"
+	order.cancel_reason = _("Nothing was ordered")
+	order.cancelled_by = frappe.session.user
+	order.closed_at = now_datetime()
+	order.save(ignore_permissions=True)
+	release_tables_of(order)
+	return True
+
+
 # --------------------------------------------------------------------------- #
 # Tables
 # --------------------------------------------------------------------------- #

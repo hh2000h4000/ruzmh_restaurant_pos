@@ -577,6 +577,35 @@ class TestPaymentDiscount(PaymentTestBase):
 		self.assertAlmostEqual(invoice.grand_total, due, places=2)
 		self.assertAlmostEqual(invoice.outstanding_amount, 0, places=2)
 
+	def _pay_when_the_screen_is_off_by(self, amount):
+		"""The screen's figure ``amount`` above the invoice's, as half a halala can make it."""
+		real = totals.compute
+
+		def apart(*args, **kwargs):
+			figures = real(*args, **kwargs)
+			return {**figures, "total_amount": flt(figures["total_amount"] + amount, 2)}
+
+		order = self._payable_order(qty=2)
+		posted = flt(order.total_amount)
+		with patch.object(totals, "compute", apart):
+			result = service.process_payment(
+				order, payments=[{"method": CASH, "amount": flt(posted + amount, 2)}]
+			)
+		return order, posted, frappe.get_doc(SALE, result["sales_invoice"])
+
+	def test_a_halala_between_the_screen_and_the_invoice_does_not_stop_the_sale(self):
+		"""`D-477` — the invoice's figure stands, and nothing is left owing on it."""
+		for amount in (0.01, -0.01):
+			with self.subTest(amount=amount):
+				order, posted, invoice = self._pay_when_the_screen_is_off_by(amount)
+				self.assertAlmostEqual(flt(order.total_amount), posted, places=2)
+				self.assertAlmostEqual(invoice.payments[0].amount, posted, places=2)
+				self.assertAlmostEqual(invoice.outstanding_amount, 0, places=2)
+
+	def test_more_than_a_step_apart_is_still_refused(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "prices differently|مختلف|يختلف"):
+			self._pay_when_the_screen_is_off_by(0.5)
+
 	def test_discount_within_the_limit_is_applied_and_audited(self):
 		"""FR-10.4 — the invoice discounts the net, so ERPNext recomputes VAT."""
 		order = self._payable_order(qty=4)

@@ -23,6 +23,7 @@ Refs: 08_Security.md §4, FR-12.2, FR-12.8, D-094
 
 import hashlib
 import hmac
+from itertools import pairwise
 
 import frappe
 from frappe import _
@@ -138,6 +139,11 @@ def _write(user: str, pin: str) -> None:
 def validate_format(pin: str) -> None:
 	if not pin.isdigit() or len(pin) != PIN_LENGTH:
 		frappe.throw(_("The PIN must be exactly {0} digits.").format(PIN_LENGTH))
+
+	# The first ones anybody tries (`D-477`): one digit over and over, or a run.
+	steps = {int(after) - int(before) for before, after in pairwise(pin)}
+	if steps in ({0}, {1}, {-1}):
+		frappe.throw(_("This PIN is easy to guess. Choose one that is not a run or one repeated digit."))
 
 
 def assert_pin_is_unique(pin: str, user: str | None = None) -> None:

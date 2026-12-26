@@ -31,6 +31,7 @@ const ORDER = "RO-2026-09-00001";
 
 vi.mock("@/api/order", () => ({
   addItem: vi.fn(),
+  discardEmptyOrder: vi.fn(),
   getOrder: vi.fn(),
   setCallName: vi.fn(),
 }));
@@ -83,6 +84,17 @@ describe("putting a bill down", () => {
   it("leaves a manual type to the cashier", async () => {
     await onType("manual").putDown();
 
+    expect(kitchenApi.sendToKitchen).not.toHaveBeenCalled();
+  });
+
+  it("lets go of a bill nothing was put on", async () => {
+    const orders = onType("save");
+    orders.order = { ...bill(), items: [] } as unknown as OrderDetail;
+    vi.mocked(orderApi.discardEmptyOrder).mockResolvedValue({ discarded: true });
+
+    await orders.putDown();
+
+    expect(orderApi.discardEmptyOrder).toHaveBeenCalledWith(ORDER);
     expect(kitchenApi.sendToKitchen).not.toHaveBeenCalled();
   });
 

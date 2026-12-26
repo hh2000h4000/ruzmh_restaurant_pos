@@ -34,7 +34,7 @@ export default defineConfig({
   // The build stamp the sign-in screen prints (`D-100`). Vite supplies it at
   // build time; without it here, mounting that view throws a ReferenceError and
   // the failure reads as nothing to do with the test that hit it.
-  define: { __RPOS_BUILD__: JSON.stringify("test") },
+  define: { __RPOS_BUILD__: JSON.stringify("2026-01-02T09:00:00.000Z") },
   test: {
     environment: "node",
     setupFiles: ["./src/offline/testing/setup.ts"],

@@ -768,6 +768,17 @@ def _report(
 	sales = sum(flt(row.total_amount) for row in closed)
 	discounts = sum(flt(row.discount_amount) for row in closed)
 	cancelled = [row.name for row in orders if row.status == "cancelled"]
+	# One put down with nothing ever on it is not a cancelled sale (`D-477`).
+	with_lines = set(
+		get_all_in(
+			"Restaurant Order Item",
+			filters={"parent": ("in", cancelled), "parenttype": "Restaurant Order"},
+			pluck="parent",
+		)
+		if cancelled
+		else []
+	)
+	taxes = _by_tax_rate(sold + refunds)
 	voids, void_amount = _voids([row.name for row in closed], cancelled)
 	till_expected = sum(row["expected"] for row in methods if row["kind"] == "till")
 	cash_expected = sum(row["expected"] for row in methods if row["cash"])
@@ -783,7 +794,7 @@ def _report(
 		"orders": {
 			"total": len(orders),
 			"closed": len(closed),
-			"cancelled": len(cancelled),
+			"cancelled": len(with_lines),
 			"still_open": len(still_open),
 		},
 		"by_order_type": _by_order_type(closed),
@@ -806,7 +817,8 @@ def _report(
 		# 1000 and refunded 200 is a different day from one that sold 800.
 		"returns": money(sum(row.paid_back for row in refund_rows)),
 		"by_cashier": _by_cashier(closed, refund_rows),
-		"taxes": _by_tax_rate(sold + refunds),
+		"taxes": taxes,
+		"tax_amount": money(sum(row["tax"] for row in taxes)),
 		"open_amount": money(sum(flt(row.total_amount) for row in still_open)),
 		"discounts": money(discounts),
 		# D-029 — what the drawer should hold, credit deliberately absent.
@@ -1339,8 +1351,9 @@ def _profile(pos_profile: str) -> frappe._dict:
 def _open_day(profile) -> frappe._dict | None:
 	"""The day this terminal sells under.
 
-	Its own if it still points at an open one; otherwise the branch's, which is
-	what lets a second terminal join the morning's day without opening a rival.
+	Its own if it still points at an open one **of its branch** (`D-476`);
+	otherwise the branch's, which is what lets a second terminal join the
+	morning's day without opening a rival.
 	"""
 	if profile.restaurant_shift:
 		current = frappe.db.get_value(
@@ -1349,7 +1362,7 @@ def _open_day(profile) -> frappe._dict | None:
 			["name", "title", "status", "opened_by", "opened_at", "branch"],
 			as_dict=True,
 		)
-		if current and current.status == "open":
+		if current and current.status == "open" and current.branch == profile.branch:
 			return current
 
 	return frappe.db.get_value(

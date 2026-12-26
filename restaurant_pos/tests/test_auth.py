@@ -58,6 +58,13 @@ class TestFindingSomebodyByPin(RPOSTestCase):
 	def test_a_wrong_pin_finds_nobody(self):
 		self.assertIsNone(pins.find_user_by_pin("99999"))
 
+	def test_the_pins_anybody_tries_first_are_refused(self):
+		"""`D-477` — one digit over and over, or a run either way."""
+		for easy in ("11111", "00000", "12345", "98765"):
+			with self.subTest(easy=easy), self.assertRaises(frappe.ValidationError):
+				pins.validate_format(easy)
+		pins.validate_format("11112")
+
 	def test_setting_a_pin_writes_the_lookup_index(self):
 		"""Without it the sign-in falls back to hashing every member of staff."""
 		self.assertEqual(

@@ -122,6 +122,12 @@ function money(value: number): string {
           {{ money(report.sales) }}
         </dd>
         <dt class="text-muted">
+          {{ t("totals.tax") }}
+        </dt>
+        <dd class="rpos-numeric text-end">
+          {{ money(report.tax_amount) }}
+        </dd>
+        <dt class="text-muted">
           {{ t("totals.discount") }}
         </dt>
         <dd class="rpos-numeric text-end">

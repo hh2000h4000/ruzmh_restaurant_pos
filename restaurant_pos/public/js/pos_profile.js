@@ -29,6 +29,8 @@ frappe.ui.form.on("POS Profile", {
 	},
 
 	refresh(frm) {
+		// The till closes a bill paid in full or not at all: ERPNext's tick does nothing here.
+		frm.toggle_display("allow_partial_payment", !frm.doc.rpos_branch);
 		if (frm.is_new()) return;
 
 		frm.add_custom_button(__("Pair a Till"), () => pair_till(frm));

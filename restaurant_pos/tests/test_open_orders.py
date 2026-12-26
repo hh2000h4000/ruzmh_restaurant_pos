@@ -46,6 +46,23 @@ class TestOpenOrders(OrderTestBase):
 		service.cancel_order(order, reason="RPOS test")
 		self.assertNotIn(order.name, self._names())
 
+	def test_a_bill_nothing_was_put_on_is_let_go(self):
+		"""`D-477` — a dish tapped, its options closed, and an empty bill stayed open."""
+		blank = self._order()
+		self.assertTrue(api.discard_empty_order(blank.name)["discarded"])
+		self.assertNotIn(blank.name, self._names())
+		self.assertFalse(api.discard_empty_order(blank.name)["discarded"], "and only once")
+
+	def test_a_bill_with_a_line_or_a_note_stays(self):
+		sold = self._order()
+		service.add_item(sold, item=ITEM, qty=1)
+		self.assertFalse(api.discard_empty_order(sold.name)["discarded"])
+
+		noted = self._order()
+		noted.db_set("notes", "بدون بصل")
+		self.assertFalse(api.discard_empty_order(noted.name)["discarded"])
+		self.assertTrue({sold.name, noted.name} <= self._names())
+
 	def test_a_card_carries_what_the_screen_draws(self):
 		"""06 Screen 1 — type, when it opened, item count and status."""
 		order = self._order()

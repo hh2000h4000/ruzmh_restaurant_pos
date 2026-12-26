@@ -5,7 +5,7 @@ import { useRouter } from "vue-router";
 import DigitPad from "@/components/DigitPad.vue";
 import LocaleToggle from "@/components/LocaleToggle.vue";
 import { pairedDevice } from "@/device";
-import { sinceWhen, t } from "@/i18n";
+import { dateOnly, sinceWhen, t, timeOnly } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { useSessionStore } from "@/stores/session";
 
@@ -162,8 +162,8 @@ async function punch(): Promise<void> {
           new one — and this is the only place the answer is visible without
           opening devtools.
         -->
-        <p class="rpos-numeric mt-2 text-xs text-muted/70">
-          {{ build }}
+        <p class="mt-2 text-xs text-muted/70">
+          {{ t("setup.build", { when: `${dateOnly(build)} ${timeOnly(build)}` }) }}
         </p>
         <p
           v-if="storageSafe === false"

@@ -37,6 +37,7 @@ function report(extra: Partial<ShiftReport> = {}): ShiftReport {
     by_method: [],
     voids: 0,
     sales: 0,
+    tax_amount: 54.78,
     discounts: 0,
     void_amount: 0,
     till_expected: 0,

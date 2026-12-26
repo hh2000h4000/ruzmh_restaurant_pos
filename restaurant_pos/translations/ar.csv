@@ -411,6 +411,10 @@ This coupon does not start until {0}.,هذا الكوبون يبدأ من {0}.
 This coupon expired on {0}.,هذا الكوبون انتهى في {0}.
 This coupon has been used already.,هذا الكوبون استُخدم من قبل.
 The offer behind this coupon is not running.,العرض اللي وراء هذا الكوبون موقوف.
+This PIN is easy to guess. Choose one that is not a run or one repeated digit.,هذا الرقم سهل ينعرف. اختر رقماً مو متسلسل ولا مكرر.
+Nothing was ordered,ما انطلب شي
+Collection Factor (=1 LP),كم ريال يصرف العميل عشان ياخذ نقطة وحدة
+The drawer of {0} is open in {1}. Close it before moving the device.,درج {0} مفتوح في {1}. أقفله قبل ما تنقل الجهاز.
 The offer behind this coupon ended on {0}.,العرض اللي وراء هذا الكوبون انتهى في {0}.
 The offer behind this coupon starts on {0}.,العرض اللي وراء هذا الكوبون يبدأ من {0}.
 The offer behind this coupon does not run at this day or hour.,العرض اللي وراء هذا الكوبون ما يشتغل في هذا اليوم أو هذي الساعة.

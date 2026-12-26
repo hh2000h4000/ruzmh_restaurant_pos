@@ -282,6 +282,72 @@ class TestOneSource(TerminalBranchTestBase):
 		frappe.db.set_value("POS Profile", self.second, terminal_branch.FIELD, BRANCH, update_modified=False)
 
 
+class TestMovingATerminal(TerminalBranchTestBase):
+	"""`D-476` — closing one branch's day closed a drawer in another."""
+
+	def setUp(self):
+		super().setUp()
+		self.till = _terminal(f"RPOS Moving Till {frappe.generate_hash(length=6)}", self.other_hall)
+
+	def _day(self, branch: str) -> str:
+		return (
+			frappe.get_doc(
+				{
+					"doctype": "Restaurant Shift",
+					"title": "RPOS moving day",
+					"branch": branch,
+					"shift_date": frappe.utils.nowdate(),
+					"shift_type": "full_day",
+					"status": "open",
+					"opened_by": frappe.session.user,
+					"opened_at": frappe.utils.now_datetime(),
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
+
+	def _move(self):
+		doc = frappe.get_doc("POS Profile", self.till)
+		doc.update({"restaurant_section": self.hall, "rpos_branch": BRANCH})
+		doc.save(ignore_permissions=True)
+		return doc
+
+	def test_it_does_not_move_with_its_drawer_open(self):
+		doc = frappe.get_doc("POS Profile", self.till)
+		# ERPNext holds a person to one drawer, and the suite's own may be open.
+		frappe.db.set_value(
+			"POS Opening Entry", {"user": frappe.session.user, "status": "Open"}, "status", "Closed"
+		)
+		frappe.get_doc(
+			{
+				"doctype": "POS Opening Entry",
+				"period_start_date": frappe.utils.now_datetime(),
+				"posting_date": frappe.utils.nowdate(),
+				"company": doc.company,
+				"pos_profile": self.till,
+				"user": frappe.session.user,
+				"balance_details": [
+					{"mode_of_payment": doc.payments[0].mode_of_payment, "opening_amount": 0}
+				],
+			}
+		).insert(ignore_permissions=True).submit()
+
+		with self.assertRaisesRegex(frappe.ValidationError, "drawer"):
+			self._move()
+
+	def test_moved_it_leaves_the_old_branchs_day(self):
+		frappe.db.set_value("POS Profile", self.till, "restaurant_shift", self._day(OTHER_BRANCH))
+		self.assertFalse(self._move().restaurant_shift)
+
+	def test_a_terminal_never_joins_another_branchs_day(self):
+		from restaurant_pos.utils import shift
+
+		frappe.db.set_value("POS Profile", self.till, "restaurant_shift", self._day(BRANCH))
+		day = shift._open_day(shift._profile(self.till))
+		self.assertTrue(day is None or day.branch == OTHER_BRANCH)
+
+
 class TestDuplicatingATerminal(TerminalBranchTestBase):
 	"""What the desk's Duplicate makes of a till (`D-393`).
 

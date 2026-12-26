@@ -902,8 +902,32 @@ def _create_sales_invoice(order, payments):
 
 	invoice.flags.ignore_permissions = True
 	invoice.insert()
+	_take_the_invoices_figure(order, invoice, payments)
 	invoice.submit()
 	return invoice
+
+
+def _take_the_invoices_figure(order, invoice, payments: list[dict]) -> None:
+	"""One step apart, the invoice's figure is the bill's (`D-477`).
+
+	ERPNext shares a discount over the lines and adds their VAT back up; the
+	screen takes VAT off the whole. On half a halala the two round apart, and the
+	sale was refused in front of the guest for 0.01. Within one rounding step the
+	invoice wins, and the largest tender moves with it. Anything wider is a real
+	disagreement and is still refused by `_assert_invoice_matches_order`.
+	"""
+	posted = flt(invoice.rounded_total or invoice.grand_total)
+	apart = flt(posted - flt(order.total_amount), 2)
+	if not apart or not payments or abs(apart) > totals.rounding_step(invoice.currency) + TOLERANCE:
+		return
+
+	largest = max(range(len(payments)), key=lambda index: flt(payments[index]["amount"]))
+	payments[largest]["amount"] = flt(flt(payments[largest]["amount"]) + apart, 2)
+	invoice.payments[largest].amount = payments[largest]["amount"]
+	invoice.save()
+
+	order.total_amount = posted
+	order.tax_amount = flt(invoice.total_taxes_and_charges)
 
 
 def _send_what_the_kitchen_lacks(order) -> list:

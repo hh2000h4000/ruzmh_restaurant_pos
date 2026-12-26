@@ -90,6 +90,8 @@ export interface ShiftReport {
   removals: number;
   removal_amount: number;
   sales: number;
+  /** VAT the period owes, its refunds taken off (`D-477`). */
+  tax_amount: number;
   discounts: number;
   till_expected: number;
   /** The notes in it, and what sits on the card terminal and the like (`D-473`). */

@@ -23,6 +23,7 @@ import type { DiscountKind } from "@/components/order/DiscountDialog.vue";
 import GiftCardPayDialog from "@/components/order/GiftCardPayDialog.vue";
 import TenderSheet from "@/components/order/TenderSheet.vue";
 import { formatNumber, methodName, pick, t } from "@/i18n";
+import { useNoticeStore } from "@/stores/notice";
 import { useOrderStore } from "@/stores/order";
 import { useSessionStore } from "@/stores/session";
 import { useTypeFieldsStore } from "@/stores/typeFields";
@@ -405,8 +406,7 @@ watch(
       if (orders.order) summary.value = onDevice(orders.order);
       return;
     }
-    lines.value = [];
-    clearSplit();
+    clearTenders();
     void refresh();
   },
 );
@@ -509,9 +509,15 @@ watch([discountType, discountValue], () => {
  */
 watch(due, () => {
   if (done.value) return;
+  clearTenders();
+});
+
+/** Said out loud: a cashier who had typed the cash is looking at the bill, not at the rows (`D-477`). */
+function clearTenders(): void {
+  if (lines.value.length) useNoticeStore().info(t("pay.tendersCleared"));
   lines.value = [];
   clearSplit();
-});
+}
 
 watch(chosenPromotion, () => void reprice());
 watch(loyaltyPoints, () => void reprice());

@@ -5,7 +5,7 @@
  * retry safe (09 §8). Nothing here computes money — the server returns the
  * totals and the store stores what it is given (CLAUDE.md §5.1).
  */
-import { mutate, query } from "./client";
+import { command, mutate, query } from "./client";
 
 import { pick, t } from "@/i18n";
 import { mutateOrQueue, type Queued } from "@/offline/queue";
@@ -490,6 +490,11 @@ export function cancelOrder(payload: {
   manager_override_token?: string | null;
 }): Promise<OrderSummary | Queued> {
   return mutateOrQueue("order.cancel_order", payload);
+}
+
+/** Put down a bill with nothing on it (`D-477`). */
+export function discardEmptyOrder(orderName: string): Promise<{ discarded: boolean }> {
+  return command("order.discard_empty_order", { order_name: orderName });
 }
 
 /** What the bill would become under another type — read-only (D-038). */

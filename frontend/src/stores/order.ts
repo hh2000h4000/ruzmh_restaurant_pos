@@ -547,6 +547,11 @@ export const useOrderStore = defineStore("order", () => {
    */
   async function putDown(): Promise<void> {
     const current = order.value;
+    if (current && !busy.value && !lines.value.length && !local.isLocalOrder(current.order_name)) {
+      // The server decides whether it is truly blank; nobody waits on the answer.
+      void orderApi.discardEmptyOrder(current.order_name).catch(() => {});
+      return;
+    }
     if (!current || !hasUnsent.value) return;
 
     const type = useSessionStore().orderTypes.find((row) => row.name === current.order_type);

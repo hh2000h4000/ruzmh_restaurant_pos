@@ -458,6 +458,13 @@ def cancel_order(
 	return result
 
 
+@frappe.whitelist(methods=["POST"])
+@retried
+def discard_empty_order(order_name: str) -> dict:
+	"""Put down a bill with nothing on it (`D-477`). No `queue_id`: a second call finds it gone."""
+	return {"discarded": service.discard_empty(_load(order_name))}
+
+
 @frappe.whitelist()
 def preview_split(order_name: str, rows: list | str) -> dict:
 	"""What the two bills would come to, before anything moves (FR-2.12).

@@ -36,6 +36,9 @@ export interface Identity {
  * nobody signed in to authorise the unlocking (`D-094`).
  */
 export async function signIn(pin: string, posProfile: string | null): Promise<Identity> {
+  // The desk may have signed somebody in or out in this browser meanwhile, and
+  // the token in hand is refused with a bare 400 until a reload (`D-477`).
+  resetCsrfToken();
   const identity = await command<Identity>("auth.sign_in", { pin_secret: pin, pos_profile: posProfile });
 
   // The session is a different one now, and a CSRF token minted for the old

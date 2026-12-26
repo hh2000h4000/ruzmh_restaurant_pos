@@ -15,12 +15,16 @@ total row has to say the first, so it is computed there rather than summed.
 **The dating is `D-217`'s**, through `utils/reporting`: the same walk the item
 report makes, so the two cannot disagree about the same fortnight.
 
-Refs: FR-11.2, D-217, D-244
+**And the day is the branch's own**, from opening to close (`D-468`): what a café
+sells at two in the morning is last evening's, as its Z report says. «By
+Date» reads it the way the books do.
+
+Refs: FR-11.2, D-217, D-244, D-468
 """
 
 import frappe
 from frappe import _
-from frappe.utils import flt, getdate
+from frappe.utils import flt, formatdate
 
 from restaurant_pos.utils import reporting
 from restaurant_pos.utils.bulk import get_all_in
@@ -40,31 +44,45 @@ ARABIC_WEEKDAY = {
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
-	orders = reporting.settled_orders(filters, from_date, to_date, ["sales_invoice", "closed_at"])
+	orders = reporting.settled_orders(filters, period, ["sales_invoice"])
 	invoices = money_of([row.sales_invoice for row in orders])
-	refunds = money_of(reporting.credit_notes(filters, from_date, to_date))
+	refunds = reporting.refunds(filters, period)
+	credits = money_of([row.name for row in refunds])
 
 	days: dict[str, dict] = {}
+
+	def line(on) -> dict:
+		return days.setdefault(str(on), _day(on))
+
 	for order in orders:
 		money = invoices.get(order.sales_invoice)
 		if money:
-			add_sale(days.setdefault(str(getdate(order.closed_at)), _day(order.closed_at)), money)
+			add_sale(line(period.day_of(order.branch, order.closed_at)), money)
 
-	for credit in refunds.values():
-		day = days.setdefault(str(getdate(credit.posting_date)), _day(credit.posting_date))
-		day["returns"] += abs(flt(credit.grand_total))
+	for refund in refunds:
+		line(period.day_of(refund.branch, refund.at))["returns"] += abs(flt(credits[refund.name].grand_total))
 
 	rows = sorted(days.values(), key=lambda row: row["day"])
 	for row in rows:
 		finish(row)
 
-	return _columns(), ([*rows, _total(rows)] if rows else rows)
+	return _columns(), ([*rows, _total(rows)] if rows else rows), _forgotten(period)
 
 
-def _day(on) -> dict:
-	date = getdate(on)
+def _forgotten(period: reporting.Period) -> str | None:
+	"""Why a line here may differ from its Z, and where to read it whole."""
+	days = [on for on in period.forgotten if period.first <= on <= period.last]
+	if not days:
+		return None
+	return _(
+		"Left open past the next date: {0}. Here their sales are counted by date after 24 hours; "
+		"Business Days shows each one whole."
+	).format("، ".join(formatdate(on) for on in days))
+
+
+def _day(date) -> dict:
 	return {
 		"day": str(date),
 		"weekday": ARABIC_WEEKDAY[date.weekday()],
@@ -90,7 +108,7 @@ def money_of(invoices: list[str]) -> dict[str, frappe._dict]:
 	rows = get_all_in(
 		SALE,
 		filters={"name": ("in", invoices), "docstatus": 1},
-		fields=["name", "posting_date", "net_total", "total_taxes_and_charges", "grand_total"],
+		fields=["name", "net_total", "total_taxes_and_charges", "grand_total"],
 	)
 	return {row.name: row for row in rows}
 

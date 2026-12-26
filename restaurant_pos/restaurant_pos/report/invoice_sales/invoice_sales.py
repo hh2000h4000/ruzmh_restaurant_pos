@@ -56,10 +56,10 @@ ORDER_FIELDS = [
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
-	orders = reporting.settled_orders(filters, from_date, to_date, ORDER_FIELDS)
-	credits = reporting.credit_notes(filters, from_date, to_date)
+	orders = reporting.settled_orders(filters, period, ORDER_FIELDS)
+	credits = reporting.credit_notes(filters, period)
 	bills = _bills(orders, credits)
 	if filters.discounted_only:
 		bills = {name: bill for name, bill in bills.items() if bill["discount"]}

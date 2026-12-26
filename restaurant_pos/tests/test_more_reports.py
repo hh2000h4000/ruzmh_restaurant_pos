@@ -144,8 +144,9 @@ class TestTheRestOfTheList(PaymentTestBase):
 		closed = get_datetime(f"{today()} 23:59:59.500000")
 		frappe.db.set_value("Restaurant Order", order.name, "closed_at", closed)
 
-		window = reporting.window(frappe._dict(PERIOD))
-		listed = reporting.settled_orders(frappe._dict(), *window, ["name"])
+		# The calendar's day: a business day may be open across this one's midnight.
+		period = reporting.window(frappe._dict(PERIOD, count_day_by="date"))
+		listed = reporting.settled_orders(frappe._dict(), period, ["name"])
 
 		self.assertIn(order.name, [row.name for row in listed])
 

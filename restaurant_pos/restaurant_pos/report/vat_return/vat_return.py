@@ -69,7 +69,9 @@ def execute(filters=None):
 	filters.company = site_company(filters.company)
 	if not filters.company:
 		frappe.throw(_("Choose the company."))
-	from_date, to_date = (value[:10] for value in reporting.window(filters))
+	# By the date on each invoice, never by the business day: that is how the
+	# authority and the books read it (`D-468`).
+	from_date, to_date = (str(day) for day in reporting.dates(filters))
 
 	accounts = vat_accounts(filters.company)
 	sales = _side("sales", filters.company, from_date, to_date, accounts)

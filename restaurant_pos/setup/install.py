@@ -221,6 +221,41 @@ CUSTOM_FIELDS = {
 			),
 			"insert_after": "close_open_orders_with_day",
 		},
+		# D-469 — a day nobody closed. Off until the owner names an hour.
+		{
+			"fieldname": "rpos_auto_close_day",
+			"fieldtype": "Check",
+			"default": "0",
+			"label": "Close the day automatically",
+			"description": (
+				"If nobody has closed the day by the hour below, the system closes it: "
+				"drawers still open are closed without a count, the day's report prints, "
+				"and the sales go to the accounts."
+			),
+			"insert_after": "carried_orders_warning_at",
+		},
+		{
+			"fieldname": "rpos_auto_close_at",
+			"fieldtype": "Time",
+			"default": "04:00:00",
+			"label": "Close it at",
+			"description": "Choose an hour when the branch is always shut, even on its latest night.",
+			"depends_on": "rpos_auto_close_day",
+			"mandatory_depends_on": "rpos_auto_close_day",
+			"insert_after": "rpos_auto_close_day",
+		},
+		{
+			"fieldname": "rpos_auto_close_over_orders",
+			"fieldtype": "Check",
+			"default": "0",
+			"label": "Close it even with open orders",
+			"description": (
+				"On: the day closes and the open orders carry over to the next day, unpaid and "
+				"editable. Off: a day with open orders stays open, and the office is notified."
+			),
+			"depends_on": "eval:doc.rpos_auto_close_day && doc.close_open_orders_with_day",
+			"insert_after": "rpos_auto_close_at",
+		},
 		{
 			# BR-066 — whether a table may carry more than one bill at a time.
 			"fieldname": "allow_multiple_orders_per_table",
@@ -234,7 +269,7 @@ CUSTOM_FIELDS = {
 				"a till that quietly opens a second bill on table four turns one party into "
 				"two, and the mistake surfaces when somebody pays half of it."
 			),
-			"insert_after": "carried_orders_warning_at",
+			"insert_after": "rpos_auto_close_over_orders",
 		},
 		{
 			"fieldname": "is_active",

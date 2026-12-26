@@ -193,6 +193,8 @@ scheduler_events = {
 		# D-405 — a print job nobody reported on rings the bell within the
 		# minute, and is never handed out a second time.
 		"* * * * *": ["restaurant_pos.utils.printing.sweep_jobs"],
+		# D-469 — a day nobody closed, at the hour its branch chose.
+		"*/5 * * * *": ["restaurant_pos.utils.day_end.close_due"],
 	},
 }
 

@@ -26,11 +26,11 @@ from restaurant_pos.utils import reporting
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	filters.pop("order_type", None)
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
 	tables: dict[str, dict] = {}
 	for order in reporting.settled_orders(
-		filters, from_date, to_date, ["table", "cover_count", "total_amount", "opened_at", "closed_at"]
+		filters, period, ["table", "cover_count", "total_amount", "opened_at", "closed_at"]
 	):
 		if not order.table:
 			continue

@@ -21,6 +21,8 @@
   "open_cb",
   "closed_by",
   "closed_at",
+  "closed_automatically",
+  "auto_close_tried_at",
   "z_number",
   "totals_section",
   "total_sales",
@@ -133,6 +135,22 @@
    "read_only": 1
   },
   {
+   "default": "0",
+   "depends_on": "closed_automatically",
+   "fieldname": "closed_automatically",
+   "fieldtype": "Check",
+   "label": "Closed Automatically",
+   "read_only": 1
+  },
+  {
+   "fieldname": "auto_close_tried_at",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Automatic Close Tried At",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "description": "The branch's own counter, given when the day is closed. Gaps and repeats are both faults.",
    "fieldname": "z_number",
    "fieldtype": "Int",
@@ -204,7 +222,7 @@
  "index_web_pages_for_search": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-26 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "Restaurant Shift",

@@ -36,17 +36,17 @@ from restaurant_pos.utils.bulk import get_all_in
 VOIDED = "voided_after_kitchen"
 FREE = "free"
 
-LINE = ["parent", "item", "qty", "modifiers", "void_reason"]
+LINE = ["parent", "item", "qty", "modifiers", "void_reason", "voided_at"]
 
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
 	rows: dict[tuple, dict] = {}
 	for kind, item, reason, qty, cost in [
-		*_voids(filters, from_date, to_date),
-		*_comps(filters, from_date, to_date),
+		*_voids(filters, period),
+		*_comps(filters, period),
 	]:
 		row = rows.setdefault(
 			(kind, item, reason),
@@ -74,48 +74,49 @@ def _kind_label(kind: str) -> str:
 # --------------------------------------------------------------------------- #
 
 
-def _voids(filters, from_date: str, to_date: str) -> list[tuple]:
+def _voids(filters, period: reporting.Period) -> list[tuple]:
 	lines = frappe.get_all(
 		"Restaurant Order Item",
 		filters={
 			"parenttype": "Restaurant Order",
 			"status": "void",
 			"sent_at": ("is", "set"),
-			"voided_at": ("between", [from_date, to_date]),
+			"voided_at": ("between", period.reach),
 		},
 		fields=LINE,
 	)
-	lines += _on_cancelled_bills(from_date, to_date)
+	lines += _on_cancelled_bills(period)
 	if not lines:
 		return []
 
 	orders = {
-		row.name: row.pos_profile
+		row.name: row
 		for row in get_all_in(
 			"Restaurant Order",
 			filters={**reporting.scope(filters), "name": ("in", list({line.parent for line in lines}))},
-			fields=["name", "pos_profile"],
+			fields=["name", "branch", "pos_profile"],
 		)
 	}
 	found = []
 	for line in lines:
-		if line.parent not in orders:
+		order = orders.get(line.parent)
+		if not order or not period.holds(order.branch, line.voided_at):
 			continue
-		warehouse = frappe.db.get_value("POS Profile", orders[line.parent], "warehouse")
+		warehouse = frappe.db.get_value("POS Profile", order.pos_profile, "warehouse")
 		found.append((VOIDED, line.item, line.void_reason or "", line.qty, _line_cost(line, warehouse)))
 	return found
 
 
-def _on_cancelled_bills(from_date: str, to_date: str) -> list:
+def _on_cancelled_bills(period: reporting.Period) -> list:
 	"""What the kitchen had been given on bills cancelled whole."""
-	cancelled = dict(
-		frappe.get_all(
+	cancelled = {
+		row.name: row
+		for row in frappe.get_all(
 			"Restaurant Order",
-			filters={"status": "cancelled", "closed_at": ("between", [from_date, to_date])},
-			fields=["name", "cancel_reason"],
-			as_list=True,
+			filters={"status": "cancelled", "closed_at": ("between", period.reach)},
+			fields=["name", "cancel_reason", "closed_at"],
 		)
-	)
+	}
 	if not cancelled:
 		return []
 
@@ -130,7 +131,8 @@ def _on_cancelled_bills(from_date: str, to_date: str) -> list:
 		fields=LINE,
 	)
 	for line in lines:
-		line.void_reason = cancelled[line.parent]
+		line.void_reason = cancelled[line.parent].cancel_reason
+		line.voided_at = cancelled[line.parent].closed_at
 	return lines
 
 
@@ -185,13 +187,11 @@ def _rate(item: str, warehouse: str | None) -> float:
 # --------------------------------------------------------------------------- #
 
 
-def _comps(filters, from_date: str, to_date: str) -> list[tuple]:
-	invoices = [
-		row.sales_invoice for row in reporting.settled_orders(filters, from_date, to_date, ["sales_invoice"])
-	]
+def _comps(filters, period: reporting.Period) -> list[tuple]:
+	invoices = [row.sales_invoice for row in reporting.settled_orders(filters, period, ["sales_invoice"])]
 	# A free item that came back with a refund went back to stock: its credit
 	# note's line is negative in quantity and cost, and takes it off again.
-	returned = reporting.credit_notes(filters, from_date, to_date)
+	returned = reporting.credit_notes(filters, period)
 	found = []
 	for line in [*item_sales._lines_of(invoices, None), *item_sales._lines_of(returned, None)]:
 		if not flt(line.qty) or flt(line.net_amount):

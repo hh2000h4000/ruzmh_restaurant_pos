@@ -11,7 +11,7 @@ scheduler that stopped, and a cashier is not shown any of it.
 from unittest.mock import patch
 
 import frappe
-from frappe.utils import add_days, add_to_date, now_datetime, today
+from frappe.utils import add_to_date, now_datetime
 
 from restaurant_pos.api import posting_watch as api
 from restaurant_pos.tests.integration import RPOSTestCase
@@ -24,25 +24,28 @@ class TheAccountantsCards(RPOSTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 
-	def test_a_day_left_open_from_before_today_is_counted_and_today_s_is_not(self):
+	def test_a_day_open_over_a_day_is_counted_and_a_long_evening_is_not(self):
 		before = posting_watch.days_left_open()["value"]
-		for day in (add_days(today(), -1), today()):
+		for hours in (25, 20):
+			opened = add_to_date(now_datetime(), hours=-hours)
 			frappe.get_doc(
 				{
 					"doctype": "Restaurant Shift",
-					"title": f"Watch {day}",
+					"title": f"Watch {hours}",
 					"branch": BRANCH,
-					"shift_date": day,
+					"shift_date": opened.date(),
 					"shift_type": "full_day",
 					"status": "open",
 					"opened_by": "Administrator",
-					"opened_at": now_datetime(),
+					"opened_at": opened,
 				}
 			).insert(ignore_permissions=True)
 
 		card = posting_watch.days_left_open()
 
-		self.assertEqual(card["value"], before + 1, "yesterday's open day; today's is a day at work")
+		self.assertEqual(
+			card["value"], before + 1, "the forgotten day; an evening past midnight is a day at work"
+		)
 		self.assertEqual(card["route"], ["List", "Restaurant Shift"])
 		self.assertEqual(card["route_options"]["status"], "open")
 

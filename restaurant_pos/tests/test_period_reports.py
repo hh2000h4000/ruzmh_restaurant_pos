@@ -30,7 +30,7 @@ REASON = "goods_returned"
 
 def _today_row(**filters) -> dict:
 	filters = {"from_date": today(), "to_date": today(), **filters}
-	_columns, rows = daily.execute(filters)
+	_columns, rows, _message = daily.execute(filters)
 	for row in rows:
 		if row["day"] == today():
 			return row
@@ -87,7 +87,7 @@ class TestTheDay(PaymentTestBase):
 		order = self._payable_order(qty=1)
 		self._pay(order)
 
-		_columns, rows = daily.execute({"from_date": add_days(today(), -30), "to_date": today()})
+		_columns, rows, _message = daily.execute({"from_date": add_days(today(), -30), "to_date": today()})
 		total = rows[-1]
 		days = rows[:-1]
 

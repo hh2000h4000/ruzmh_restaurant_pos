@@ -41,14 +41,14 @@ from restaurant_pos.utils.sale_doc import LINE_COST, SALE, SALE_ITEM, WASTED
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 	by_group = bool(filters.group_by_item_group)
 	costed = bool(filters.show_cost)
 	meals = bool(filters.combos_as_meals)
 
-	orders = reporting.settled_orders(filters, from_date, to_date, ["sales_invoice"])
+	orders = reporting.settled_orders(filters, period, ["sales_invoice"])
 	sold = _lines_of([row.sales_invoice for row in orders], filters.item_group)
-	returned = _lines_of(reporting.credit_notes(filters, from_date, to_date), filters.item_group)
+	returned = _lines_of(reporting.credit_notes(filters, period), filters.item_group)
 
 	rows = _tally(sold, returned, by_group=by_group, meals=meals)
 	rows = [row for row in rows if row["qty"] or row["returned_qty"]]

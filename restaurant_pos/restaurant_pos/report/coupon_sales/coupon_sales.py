@@ -32,18 +32,16 @@ from restaurant_pos.utils import reporting
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
 	orders = reporting.settled_orders(
-		filters, from_date, to_date, ["coupon", "total_amount", "sales_invoice", *reporting.OFFER_FIELDS]
+		filters, period, ["coupon", "total_amount", "sales_invoice", *reporting.OFFER_FIELDS]
 	)
 	used = [row for row in orders if row.coupon]
 	if filters.campaign or filters.coupon:
 		used = _narrowed(used, filters)
 
-	rows = _tally(
-		used, reporting.paid_back(filters, from_date, to_date), by_campaign=not filters.group_by_coupon
-	)
+	rows = _tally(used, reporting.paid_back(filters, period), by_campaign=not filters.group_by_coupon)
 	takings = sum(row["sales"] for row in rows)
 	for row in rows:
 		row["share"] = flt(row["sales"] / takings * 100, 2) if takings else 0.0

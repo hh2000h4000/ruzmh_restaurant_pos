@@ -31,11 +31,11 @@ from restaurant_pos.utils.sale_doc import SALE
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
-	orders = reporting.settled_orders(filters, from_date, to_date, ["sales_invoice"])
+	orders = reporting.settled_orders(filters, period, ["sales_invoice"])
 	sold = _submitted([row.sales_invoice for row in orders])
-	refunds = reporting.credit_notes(filters, from_date, to_date)
+	refunds = reporting.credit_notes(filters, period)
 
 	rows = _tally(sold + refunds)
 	takings = sum(row["net"] for row in rows)

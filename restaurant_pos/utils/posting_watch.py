@@ -17,7 +17,7 @@ is the server's and the gate is the batches' own read permission.
 
 import frappe
 from frappe import _
-from frappe.utils import add_to_date, now_datetime, pretty_date, today
+from frappe.utils import add_to_date, now_datetime, pretty_date
 
 #: A scheduler that has run nothing for this long is stopped: `sweep_jobs` runs every minute.
 SCHEDULER_SILENT_MINUTES = 15
@@ -34,9 +34,14 @@ def failed_batches() -> dict:
 
 
 def days_left_open() -> dict:
-	"""Days still open from before today: their sales are not posted until they close."""
-	filters = {"status": "open", "shift_date": ["<", today()]}
-	count = frappe.db.count("Restaurant Shift", {"status": "open", "shift_date": ("<", today())})
+	"""Days open for over a day: their sales are not posted until they close.
+
+	By the hours, not the date: an evening still serving at one in the morning is
+	a day at work, not one somebody forgot (`D-468`).
+	"""
+	since = str(add_to_date(now_datetime(), days=-1, as_datetime=True))
+	filters = {"status": "open", "opened_at": ["<", since]}
+	count = frappe.db.count("Restaurant Shift", {"status": "open", "opened_at": ("<", since)})
 	return _card(count, "Restaurant Shift", filters)
 
 

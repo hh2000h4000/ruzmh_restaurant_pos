@@ -32,13 +32,13 @@ from restaurant_pos.utils import reporting
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
-	back = reporting.paid_back(filters, from_date, to_date)
+	back = reporting.paid_back(filters, period)
 	offers: dict[str, dict] = {}
 	total = _row(None)
 	for order in reporting.settled_orders(
-		filters, from_date, to_date, [*reporting.OFFER_FIELDS, "total_amount", "sales_invoice"]
+		filters, period, [*reporting.OFFER_FIELDS, "total_amount", "sales_invoice"]
 	):
 		taken = reporting.offers_on(order)
 		for name, amount in taken.items():

@@ -31,6 +31,8 @@ from restaurant_pos.api import payment as payment_api
 from restaurant_pos.api import permissions as permissions_api
 from restaurant_pos.api import returns as returns_api
 from restaurant_pos.api import shift as shift_api
+from restaurant_pos.restaurant_pos.report.business_days import business_days
+from restaurant_pos.restaurant_pos.report.daily_sales import daily_sales
 from restaurant_pos.setup.defaults import create_default_data
 from restaurant_pos.tests.test_discount_override import _user as _user_with_pin
 from restaurant_pos.tests.test_loyalty import LoyaltyTestBase
@@ -219,6 +221,9 @@ class TestADayAtTheTill(ShiftTestBase, PaymentTestBase):
 			# the test site also takes in what earlier runs sold on this terminal then.
 			drawer_before = shift_api.get_till_summary(till["entry"])["till_expected"]
 			day_before = shift_api.get_day_summary(till["shift"])["sales"]
+			reported_before = self._reported(yesterday)
+			today_before = self._reported(nowdate())
+			by_date_before = self._reported(yesterday, count_day_by="date")
 
 			# Five to midnight: a takeaway is rung up and paid **before** midnight —
 			# the bill a count from midnight would lose. Paid now, then dated where
@@ -285,10 +290,33 @@ class TestADayAtTheTill(ShiftTestBase, PaymentTestBase):
 			self.assertAlmostEqual(day["sales"] - day_before, totals_paid, places=2)
 			self.assertEqual(day["orders"]["still_open"], 0)
 
+		with self.subTest("Daily Sales gives the evening to the day it opened, as the Z does (D-468)"):
+			self.assertAlmostEqual(self._reported(yesterday) - reported_before, totals_paid, places=2)
+			self.assertAlmostEqual(self._reported(nowdate()), today_before, places=2)
+
+		with self.subTest("Business Days has it as one row, with its Z's own figures"):
+			_columns, rows = business_days.execute({"from_date": yesterday, "to_date": yesterday})
+			row = next(row for row in rows if row["day"] == till["shift"])
+			self.assertAlmostEqual(row["sales"], day["sales"], places=2)
+			self.assertAlmostEqual(row["returns"], day["returns"], places=2)
+			self.assertEqual(row["bills"], day["orders"]["closed"])
+			self.assertTrue(row["z_number"])
+
+		with self.subTest("by calendar date it is cut at midnight, as the books cut it"):
+			by_date = self._reported(yesterday, count_day_by="date")
+			self.assertAlmostEqual(by_date - by_date_before, early_total, places=2)
+
 		with self.subTest("each invoice is dated the day it was paid"):
 			self.assertEqual(str(frappe.db.get_value(SALE, early_invoice, "posting_date")), yesterday)
 			for invoice in invoices:
 				self.assertEqual(str(frappe.db.get_value(SALE, invoice, "posting_date")), nowdate())
+
+	def _reported(self, on: str, **filters) -> float:
+		"""What `Daily Sales` says one day of this branch took."""
+		_columns, rows, _message = daily_sales.execute(
+			{"from_date": on, "to_date": on, "branch": BRANCH, **filters}
+		)
+		return rows[-1]["total"] if rows else 0.0
 
 	def _as(self, user: str) -> None:
 		frappe.set_user(user)

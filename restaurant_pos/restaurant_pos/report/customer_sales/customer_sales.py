@@ -29,14 +29,12 @@ from restaurant_pos.utils.sale_doc import SALE
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	filters.pop("order_type", None)
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
 	walk_ins = set(frappe.get_all("POS Profile", filters={"customer": ("is", "set")}, pluck="customer"))
 
 	people: dict[str, dict] = {}
-	for order in reporting.settled_orders(
-		filters, from_date, to_date, ["customer", "total_amount", "closed_at"]
-	):
+	for order in reporting.settled_orders(filters, period, ["customer", "total_amount", "closed_at"]):
 		if not order.customer or order.customer in walk_ins:
 			continue
 		row = people.setdefault(
@@ -55,7 +53,7 @@ def execute(filters=None):
 		row["first"] = min(row["first"], order.closed_at)
 		row["last"] = max(row["last"], order.closed_at)
 
-	back = reporting.credit_notes(filters, from_date, to_date)
+	back = reporting.credit_notes(filters, period)
 	for note in (
 		get_all_in(SALE, filters={"name": ("in", back)}, fields=["customer", "rounded_total", "grand_total"])
 		if back

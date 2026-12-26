@@ -574,7 +574,7 @@
    "dependencies": "",
    "hidden": 0,
    "is_query_report": 0,
-   "link_count": 22,
+   "link_count": 23,
    "onboard": 0,
    "label": "Reports",
    "icon": "rpos-chart",
@@ -621,6 +621,17 @@
    "onboard": 0,
    "label": "Daily Sales",
    "link_to": "Daily Sales",
+   "link_type": "Report",
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "link_count": 0,
+   "onboard": 0,
+   "label": "Business Days",
+   "link_to": "Business Days",
    "link_type": "Report",
    "type": "Link"
   },
@@ -866,7 +877,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-24 12:00:00.000000",
+ "modified": "2026-12-26 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "Restaurant POS",

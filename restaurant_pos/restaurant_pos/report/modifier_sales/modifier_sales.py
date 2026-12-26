@@ -27,9 +27,9 @@ from restaurant_pos.utils.bulk import get_all_in
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
-	orders = [row.name for row in reporting.settled_orders(filters, from_date, to_date, ["name"])]
+	orders = [row.name for row in reporting.settled_orders(filters, period, ["name"])]
 	if not orders:
 		return _columns(), []
 

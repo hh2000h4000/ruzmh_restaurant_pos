@@ -29,12 +29,10 @@ from restaurant_pos.utils.sale_doc import SALE
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
-	orders = reporting.settled_orders(
-		filters, from_date, to_date, ["cashier", "total_amount", "sales_invoice"]
-	)
-	refunds = _refunds(reporting.credit_notes(filters, from_date, to_date))
+	orders = reporting.settled_orders(filters, period, ["cashier", "total_amount", "sales_invoice"])
+	refunds = _refunds(reporting.credit_notes(filters, period))
 
 	people: dict[str, dict] = {}
 	for order in orders:

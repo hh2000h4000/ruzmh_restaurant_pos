@@ -1455,7 +1455,7 @@ class TwoOffersOnOneBill(BuyTwoGetTheThirdFree):
 		bills = {
 			row.name
 			for row in reporting.settled_orders(
-				frappe._dict(), today["from_date"], today["to_date"], ["name", *reporting.OFFER_FIELDS]
+				frappe._dict(), reporting.window(frappe._dict(today)), ["name", *reporting.OFFER_FIELDS]
 			)
 			if reporting.offers_on(row)
 		}

@@ -42,10 +42,10 @@ MINUTES_IN_DAY = 24 * 60
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 	slot = _slot(filters)
 
-	orders = reporting.settled_orders(filters, from_date, to_date, ["sales_invoice", "closed_at"])
+	orders = reporting.settled_orders(filters, period, ["sales_invoice", "closed_at"])
 	money = money_of([row.sales_invoice for row in orders])
 
 	rows = {start: _slot_row(start, slot) for start in range(0, MINUTES_IN_DAY, slot)}
@@ -59,7 +59,7 @@ def execute(filters=None):
 		row["bills"] += 1
 		row["total"] += flt(taken.grand_total)
 
-	for refund in _refunds(filters, from_date, to_date):
+	for refund in _refunds(filters, period):
 		paid_out = get_time(refund.posting_time)
 		rows[(paid_out.hour * 60 + paid_out.minute) // slot * slot]["returns"] += abs(flt(refund.grand_total))
 
@@ -77,8 +77,8 @@ def execute(filters=None):
 	return _columns(), ([*listed, _total(listed)] if busy else listed)
 
 
-def _refunds(filters, from_date: str, to_date: str) -> list:
-	credits = reporting.credit_notes(filters, from_date, to_date)
+def _refunds(filters, period: reporting.Period) -> list:
+	credits = reporting.credit_notes(filters, period)
 	if not credits:
 		return []
 	return get_all_in(SALE, filters={"name": ("in", credits)}, fields=["posting_time", "grand_total"])

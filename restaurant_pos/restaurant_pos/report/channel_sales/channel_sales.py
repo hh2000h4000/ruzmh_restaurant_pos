@@ -29,9 +29,9 @@ from restaurant_pos.utils.sale_doc import SALE
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	filters.pop("order_type", None)
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
-	orders = reporting.settled_orders(filters, from_date, to_date, ["sales_invoice", "order_type"])
+	orders = reporting.settled_orders(filters, period, ["sales_invoice", "order_type"])
 	invoices = money_of([row.sales_invoice for row in orders])
 
 	channels: dict[str, dict] = {}
@@ -40,7 +40,7 @@ def execute(filters=None):
 		if money:
 			add_sale(_channel_in(channels, order.order_type), money)
 
-	for order_type, total in _refunds_by_channel(filters, from_date, to_date).items():
+	for order_type, total in _refunds_by_channel(filters, period).items():
 		_channel_in(channels, order_type)["returns"] += total
 
 	rows = sorted(channels.values(), key=lambda row: -row["total"])
@@ -80,8 +80,8 @@ def _channel(order_type: str | None) -> dict:
 	}
 
 
-def _refunds_by_channel(filters, from_date: str, to_date: str) -> dict[str, float]:
-	credits = reporting.credit_notes(filters, from_date, to_date)
+def _refunds_by_channel(filters, period: reporting.Period) -> dict[str, float]:
+	credits = reporting.credit_notes(filters, period)
 	if not credits:
 		return {}
 

@@ -40,9 +40,9 @@ from restaurant_pos.utils.order import branch_of_profile
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
-	rows = closings(filters, from_date, to_date)
+	rows = closings(filters, period)
 	if filters.only_differences:
 		rows = [row for row in rows if row["methods"]]
 
@@ -51,9 +51,9 @@ def execute(filters=None):
 	return _columns(), ([*rows, _total(rows)] if rows else rows)
 
 
-def closings(filters, from_date: str, to_date: str) -> list[dict]:
+def closings(filters, period: reporting.Period) -> list[dict]:
 	"""One line per submitted closing in the period, summed over its methods."""
-	conditions = {"docstatus": 1, "period_end_date": ("between", [from_date, to_date])}
+	conditions = {"docstatus": 1, "period_end_date": ("between", period.reach)}
 	if filters.cashier:
 		conditions["user"] = filters.cashier
 
@@ -89,6 +89,8 @@ def closings(filters, from_date: str, to_date: str) -> list[dict]:
 			continue
 		branch = branch_of_profile(entry.pos_profile)
 		if filters.branch and branch != filters.branch:
+			continue
+		if not period.holds(branch, entry.period_end_date):
 			continue
 		lines = details.get(entry.name, [])
 		if entry.user not in names:

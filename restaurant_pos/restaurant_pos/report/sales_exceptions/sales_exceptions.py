@@ -47,10 +47,10 @@ AMOUNT_KEYS = {
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
-	rows = _events(filters, from_date, to_date)
-	takings = _takings(filters, from_date, to_date)
+	rows = _events(filters, period)
+	takings = _takings(filters, period)
 
 	if filters.group_by_staff:
 		rows = _by_staff(rows)
@@ -73,10 +73,10 @@ def execute(filters=None):
 # --------------------------------------------------------------------------- #
 
 
-def _events(filters, from_date: str, to_date: str) -> list[dict]:
+def _events(filters, period: reporting.Period) -> list[dict]:
 	wanted = [filters.action_type] if filters.action_type else list(AMOUNT_KEYS)
 
-	scope = {"action_type": ("in", wanted), "timestamp": ("between", [from_date, to_date])}
+	scope = {"action_type": ("in", wanted), "timestamp": ("between", period.reach)}
 	if filters.branch:
 		scope["branch"] = filters.branch
 	if filters.pos_profile:
@@ -89,6 +89,7 @@ def _events(filters, from_date: str, to_date: str) -> list[dict]:
 		filters=scope,
 		fields=[
 			"name",
+			"branch",
 			"timestamp",
 			"action_type",
 			"cashier",
@@ -99,6 +100,7 @@ def _events(filters, from_date: str, to_date: str) -> list[dict]:
 		],
 		order_by="timestamp desc",
 	)
+	rows = [row for row in rows if period.holds(row.branch, row.timestamp)]
 
 	people = _names([row.cashier for row in rows] + [row.approved_by for row in rows])
 	for row in rows:
@@ -138,13 +140,13 @@ def _names(users: list[str | None]) -> dict[str, str]:
 	)
 
 
-def _takings(filters, from_date: str, to_date: str) -> float:
+def _takings(filters, period: reporting.Period) -> float:
 	"""The period's settled bills, so a figure can be read against the trade.
 
 	Toast prints a void percentage for exactly this reason: ten cancellations in
 	a thousand covers is a different restaurant from ten in forty.
 	"""
-	orders = reporting.settled_orders(filters, from_date, to_date, ["total_amount"])
+	orders = reporting.settled_orders(filters, period, ["total_amount"])
 	return sum(flt(row.total_amount) for row in orders)
 
 

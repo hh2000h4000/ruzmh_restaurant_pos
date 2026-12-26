@@ -20,6 +20,17 @@ frappe.query_reports["Channel Sales"] = {
 			reqd: 1,
 		},
 		{
+			// `D-468` — opening to close, as the Z reads it; or cut at midnight, as the books do.
+			fieldname: "count_day_by",
+			label: __("Count the Day"),
+			fieldtype: "Select",
+			options: [
+				{ value: "business_day", label: __("By Business Day") },
+				{ value: "date", label: __("By Date") },
+			],
+			default: "business_day",
+		},
+		{
 			fieldname: "branch",
 			label: __("Branch"),
 			fieldtype: "Link",

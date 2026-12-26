@@ -1833,3 +1833,26 @@ Quantity must be between {0} and {1}.,الكمية لازم تكون بين {0} 
 That quantity is too small to have a price.,الكمية صغيرة جداً وما يطلع لها سعر.,
 A bill is split between {0} people at most.,الفاتورة تنقسم على {0} شخص كحد أقصى.,
 "Bill #{0} carries a coupon. Remove it, merge, then enter it on bill #{1}.",الفاتورة رقم {0} عليها كوبون. شيله وادمج ثم أدخله على الفاتورة رقم {1}.,
+Count the Day,اليوم محسوب
+By Business Day,حسب يوم العمل
+Z Number,رقم Z
+Opened At,وقت الفتح
+Closed By,أقفله
+Closed,مقفول,RPOS report
+Drawer Difference,فرق الأدراج
+Still open,مفتوح
+Left open past the next date: {0}. Here their sales are counted by date after 24 hours; Business Days shows each one whole.,أيام انتركت مفتوحة بعد اليوم اللي يليها: {0}. مبيعاتها هنا تنحسب بالتاريخ بعد 24 ساعة، وتقرير «أيام العمل» يعرض كل يوم كامل.
+By Date,حسب التاريخ
+Close the day automatically,إقفال اليوم تلقائياً
+"If nobody has closed the day by the hour below, the system closes it: drawers still open are closed without a count, the day's report prints, and the sales go to the accounts.",إذا ما أحد أقفل اليوم لين الوقت اللي تحت، النظام يقفله: الدرج المفتوح ينقفل بدون عدّ، وينطبع تقرير اليوم، وتترحّل المبيعات للحسابات.
+Close it at,وقت الإقفال التلقائي
+"Choose an hour when the branch is always shut, even on its latest night.",اختر وقت يكون الفرع فيه مقفول دائماً، حتى في أطول ليلة.
+Close it even with open orders,أقفله حتى لو فيه طلبات مفتوحة
+"On: the day closes and the open orders carry over to the next day, unpaid and editable. Off: a day with open orders stays open, and the office is notified.",معلّمة: ينقفل اليوم وتترحّل الطلبات المفتوحة لليوم اللي بعده، غير مدفوعة وتقدر تعدّلها. مو معلّمة: يبقى اليوم مفتوح إذا فيه طلبات مفتوحة، ويجي الإدارة تنبيه.
+Closed Automatically,انقفل تلقائياً
+Automatic Close Tried At,وقت محاولة الإقفال التلقائي
+Automatic,تلقائي
+The branch was still selling after the closing hour.,الفرع كان لسه يبيع بعد وقت الإقفال.
+The day of {0} was not closed automatically,ما انقفل يوم {0} تلقائياً
+The day of {0} was closed automatically,انقفل يوم {0} تلقائياً
+Drawers closed without a count: {0}. Open orders carried over: {1}.,أدراج انقفلت بدون عدّ: {0}. طلبات مفتوحة ترحّلت: {1}.

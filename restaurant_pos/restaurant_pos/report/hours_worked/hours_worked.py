@@ -21,7 +21,7 @@ from datetime import timedelta
 
 import frappe
 from frappe import _
-from frappe.utils import flt, get_datetime, now_datetime
+from frappe.utils import flt, now_datetime
 
 from restaurant_pos.utils import attendance, reporting
 
@@ -29,7 +29,7 @@ from restaurant_pos.utils import attendance, reporting
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	filters.pop("order_type", None)
-	from_date, to_date = reporting.window(filters)
+	period = reporting.window(filters)
 
 	if not attendance.is_available():
 		return _columns(), []
@@ -42,7 +42,7 @@ def execute(filters=None):
 		attendance.CHECKIN,
 		filters={
 			"employee": ("in", [row.name for row in employees]),
-			"time": ("between", [from_date, to_date]),
+			"time": ("between", period.reach),
 		},
 		fields=["employee", "log_type", "time"],
 		order_by="employee asc, time asc",
@@ -50,12 +50,17 @@ def execute(filters=None):
 	)
 	# The period's last moment is a microsecond short of midnight; a shift that runs
 	# past it is counted to midnight, not to the minute before (`D-452`).
-	until = min(get_datetime(to_date) + timedelta(microseconds=1), now_datetime())
 	by_employee = {row.name: row for row in employees}
-	worked = {
-		name: attendance._worked(by_employee[name], _from_the_start(rows, from_date), until=until)["minutes"]
-		for name, rows in attendance._by_employee(punches).items()
-	}
+	worked = {}
+	for name, rows in attendance._by_employee(punches).items():
+		start, end = period.span(by_employee[name].branch or filters.branch)
+		rows = [row for row in rows if start <= row.time <= end]
+		if not rows:
+			continue
+		until = min(end + timedelta(microseconds=1), now_datetime())
+		worked[name] = attendance._worked(by_employee[name], _from_the_start(rows, start), until=until)[
+			"minutes"
+		]
 
 	users = (
 		dict(
@@ -67,7 +72,7 @@ def execute(filters=None):
 		else {}
 	)
 	sold: dict[str, float] = {}
-	for order in reporting.settled_orders(filters, from_date, to_date, ["cashier", "total_amount"]):
+	for order in reporting.settled_orders(filters, period, ["cashier", "total_amount"]):
 		sold[order.cashier] = sold.get(order.cashier, 0.0) + flt(order.total_amount)
 
 	rows = []
@@ -96,7 +101,7 @@ def execute(filters=None):
 	return _columns(), ([*rows, total] if rows else rows)
 
 
-def _from_the_start(punches: list, from_date: str) -> list:
+def _from_the_start(punches: list, start) -> list:
 	"""A shift that began before the period counts from the period's first minute (`D-452`).
 
 	Its «out» stood alone here and was skipped, so an evening that ran past
@@ -107,14 +112,14 @@ def _from_the_start(punches: list, from_date: str) -> list:
 		return punches
 	before = frappe.get_all(
 		attendance.CHECKIN,
-		filters={"employee": first.employee, "time": ("<", from_date)},
+		filters={"employee": first.employee, "time": ("<", start)},
 		fields=["log_type"],
 		order_by="time desc",
 		limit=1,
 	)
 	if not before or before[0].log_type != attendance.IN:
 		return punches
-	return [frappe._dict(log_type=attendance.IN, time=get_datetime(from_date)), *punches]
+	return [frappe._dict(log_type=attendance.IN, time=start), *punches]
 
 
 def _columns() -> list[dict]:

@@ -158,12 +158,16 @@ def open_day(*, pos_profile: str, title: str | None = None) -> dict:
 	return {"shift": day.name, "joined": False}
 
 
-def close_day(*, shift_name: str, force: bool = False, pos_profile: str | None = None) -> dict:
+def close_day(
+	*, shift_name: str, force: bool = False, pos_profile: str | None = None, automatic: bool = False
+) -> dict:
 	"""End of day (FR-8.2, BR-043, BR-045).
 
 	Any till still open under it is closed first, at its expected figures. A day
 	that ended while a drawer was open would leave a count nobody ever made, and
 	the cashier who left is not coming back to make it.
+
+	``automatic`` is the branch's own hour closing it (`D-469`), never a request.
 	"""
 	day = frappe.get_doc("Restaurant Shift", shift_name)
 	validate_branch_access(day.branch)
@@ -216,6 +220,7 @@ def close_day(*, shift_name: str, force: bool = False, pos_profile: str | None =
 	day.status = "closed"
 	day.closed_by = frappe.session.user
 	day.closed_at = now_datetime()
+	day.closed_automatically = cint(automatic)
 	day.z_number = _next_z_number(day.branch)
 	day.total_sales = report["sales"]
 	day.total_orders = report["orders"]["closed"]
@@ -490,6 +495,12 @@ def summarise(shift_name: str) -> dict:
 	"""
 	day = frappe.get_doc("Restaurant Shift", shift_name)
 	validate_branch_access(day.branch)
+	return day_report(day)
+
+
+def day_report(day) -> dict:
+	"""The same figures behind a caller's own guard: the desk's `Business Days` (`D-468`)."""
+	shift_name = day.name
 
 	# **Money counts in the day it moved** (`D-217`). A bill counts where it was
 	# paid or cancelled and a refund where it was made — not in the day that

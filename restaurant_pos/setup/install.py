@@ -229,8 +229,7 @@ CUSTOM_FIELDS = {
 			"label": "Close the day automatically",
 			"description": (
 				"If nobody has closed the day by the hour below, the system closes it: "
-				"drawers still open are closed without a count, the day's report prints, "
-				"and the sales go to the accounts."
+				"the day's report prints and the sales go to the accounts."
 			),
 			"insert_after": "carried_orders_warning_at",
 		},
@@ -245,6 +244,19 @@ CUSTOM_FIELDS = {
 			"insert_after": "rpos_auto_close_day",
 		},
 		{
+			"fieldname": "rpos_auto_close_drawers",
+			"fieldtype": "Check",
+			"default": "0",
+			"label": "Close open drawers without a count",
+			"description": (
+				"On: a drawer still open is closed at the amount the system expects, without a "
+				"count. Off: a day with an open drawer stays open until somebody counts it, and "
+				"the office is notified."
+			),
+			"depends_on": "rpos_auto_close_day",
+			"insert_after": "rpos_auto_close_at",
+		},
+		{
 			"fieldname": "rpos_auto_close_over_orders",
 			"fieldtype": "Check",
 			"default": "0",
@@ -254,7 +266,7 @@ CUSTOM_FIELDS = {
 				"editable. Off: a day with open orders stays open, and the office is notified."
 			),
 			"depends_on": "eval:doc.rpos_auto_close_day && doc.close_open_orders_with_day",
-			"insert_after": "rpos_auto_close_at",
+			"insert_after": "rpos_auto_close_drawers",
 		},
 		{
 			# BR-066 — whether a table may carry more than one bill at a time.
@@ -1103,6 +1115,12 @@ REPORT_FILTERS = {
 }
 
 
+#: ERPNext's forms a till role edits in the office (`D-470`). A branch carries our
+#: own settings — its hours, its drawers — and ERPNext opens it to HR alone, so
+#: the restaurant's owner could change none of them.
+OFFICE_FORMS = {"Branch": ("Restaurant Admin",)}
+
+
 def grant_erpnext_permissions() -> None:
 	"""Give the POS roles the ERPNext rights their work requires.
 
@@ -1112,6 +1130,10 @@ def grant_erpnext_permissions() -> None:
 	from frappe.permissions import add_permission, update_permission_property
 
 	grants = [(doctype, rights, INVOICING_ROLES) for doctype, rights in ERPNEXT_PERMISSIONS.items()]
+	# Before the narrower line below, which a role that has this one is not given.
+	grants += [
+		(doctype, {"select": 1, "read": 1, "write": 1}, roles) for doctype, roles in OFFICE_FORMS.items()
+	]
 	grants += [(doctype, {"select": 1}, roles) for doctype, roles in REPORT_FILTERS.items()]
 
 	for doctype, rights, roles in grants:

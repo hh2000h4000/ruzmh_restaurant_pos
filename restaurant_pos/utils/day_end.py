@@ -12,7 +12,7 @@ bills over, settles the drawers uncounted, prints the Z and posts the sales.
 Only who asked is different, and the record says so.
 
 **One try for each time the clock passes the hour.** A day refused for its open
-bills at four must not close itself at eleven, mid-service, the moment the last
+drawer or bills at four must not close itself at eleven, mid-service, the moment the last
 of them is paid. The office is told, and the next try is the next night.
 
 Refs: FR-8.2, D-105, D-156, D-178, D-469
@@ -37,7 +37,12 @@ def close_due() -> None:
 	for branch in frappe.get_all(
 		"Branch",
 		filters={"rpos_auto_close_day": 1},
-		fields=["name", "rpos_auto_close_at", "rpos_auto_close_over_orders"],
+		fields=[
+			"name",
+			"rpos_auto_close_at",
+			"rpos_auto_close_drawers",
+			"rpos_auto_close_over_orders",
+		],
 	):
 		# Midnight is a time of its own; only an empty one is none.
 		if branch.rpos_auto_close_at is None:
@@ -66,6 +71,10 @@ def _close(day: str, branch, hour: datetime, now: datetime) -> None:
 			return
 		if now - hour > LATE and _sold_since(day, hour):
 			frappe.throw(_("The branch was still selling after the closing hour."))
+		# A count nobody made is the owner's to accept, not ours (`D-470`).
+		drawers = shift._tills_of(day, status="Open")
+		if drawers and not branch.rpos_auto_close_drawers:
+			frappe.throw(_("{0} drawers are still open. Count and close them.").format(len(drawers)))
 		done = shift.close_day(shift_name=day, force=bool(branch.rpos_auto_close_over_orders), automatic=True)
 	except Exception as error:
 		frappe.db.rollback()

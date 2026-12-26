@@ -14,7 +14,12 @@ from restaurant_pos.utils import day_end
 from restaurant_pos.utils import shift as service
 
 FOUR = timedelta(hours=4)
-FIELDS = ("rpos_auto_close_day", "rpos_auto_close_at", "rpos_auto_close_over_orders")
+FIELDS = (
+	"rpos_auto_close_day",
+	"rpos_auto_close_at",
+	"rpos_auto_close_over_orders",
+	"rpos_auto_close_drawers",
+)
 
 
 class TestTheDayThatClosesItself(ShiftTestBase):
@@ -32,8 +37,9 @@ class TestTheDayThatClosesItself(ShiftTestBase):
 		frappe.db.set_value("Branch", BRANCH, self.kept)
 		super().tearDown()
 
-	def _set(self, on, at, over_orders):
-		frappe.db.set_value("Branch", BRANCH, dict(zip(FIELDS, (on, at, over_orders), strict=True)))
+	def _set(self, on, at, over_orders, drawers=1):
+		values = (on, at, over_orders, drawers)
+		frappe.db.set_value("Branch", BRANCH, dict(zip(FIELDS, values, strict=True)))
 
 	def _opened_at(self, moment):
 		frappe.db.set_value("Restaurant Shift", self.day, "opened_at", moment)
@@ -61,6 +67,18 @@ class TestTheDayThatClosesItself(ShiftTestBase):
 		self.assertTrue(day.z_number)
 		self.assertFalse(service._tills_of(self.day, status="Open"))
 		self.assertEqual(len(told), 1)
+
+	def test_an_open_drawer_waits_for_its_count_unless_the_branch_says_otherwise(self):
+		self._set(1, "04:00:00", 1, drawers=0)
+
+		self.assertEqual(len(self._run()), 1)
+		self.assertEqual(self._status(), "open")
+		self.assertTrue(service._tills_of(self.day, status="Open"), "nobody counted it, so nobody closed it")
+
+		# Handed back in the morning: the next night closes the day.
+		service.close_till(opening_entry=service._tills_of(self.day, status="Open")[0])
+		self._run(self.now + timedelta(days=1))
+		self.assertEqual(self._status(), "closed")
 
 	def test_an_open_bill_holds_it_for_the_night_and_the_office_hears_once(self):
 		order = self._order()

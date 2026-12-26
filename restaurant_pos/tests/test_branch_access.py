@@ -124,3 +124,17 @@ class TheCashierReadsTheirTerminal(RPOSTestCase):
 		frappe.clear_cache(user=CASHIER)
 
 		self.assertFalse(frappe.has_permission("POS Profile", "read", doc=profile, user=self.cashier))
+
+
+class TheOwnerEditsTheBranch(RPOSTestCase):
+	"""`D-470` — the branch form holds our settings, and ERPNext opened it to HR alone."""
+
+	def test_the_owner_reads_and_writes_it_and_nobody_below_does(self):
+		rights = {
+			line.role: (line.read, line.write, line.create, line.delete)
+			for line in frappe.get_meta("Branch").permissions
+			if line.permlevel == 0
+		}
+
+		self.assertEqual(rights["Restaurant Admin"], (1, 1, 0, 0))
+		self.assertEqual(rights["Restaurant Manager"], (0, 0, 0, 0))

@@ -195,8 +195,9 @@ export const messages = {
   "tables.seatBody": "You have an order open. What should this table take?",
   "tables.seatCurrent": "Seat the order I have here",
   "tables.seatNew": "Start another order for this table",
-  "tables.noSection": "This device is not linked to a section.",
-  "tables.empty": "No tables in this section.",
+  "tables.noHall":
+    "This branch has no hall with tables. Add a hall and its tables from the office, or untick Requires Table on the order type.",
+  "tables.empty": "No tables in this hall.",
   "tables.covers": "Number of guests",
   // BR-063 — one party across more than one table. Not the same act as
   // merging two bills, and the wording keeps them apart.
@@ -453,11 +454,12 @@ export const messages = {
   "giftCard.payBody": "Enter the number on the card. What is left on it is shown before anything is taken.",
   "giftCard.balance": "Balance",
   "giftCard.check": "Check",
-  "shift.tillExpected": "Expected in the till",
-  "shift.dayTillNet": "Taken into the tills today, net",
-  "shift.drawerTitle": "How the till adds up",
+  "shift.cashExpected": "Cash expected in the drawer",
+  "shift.nonCashExpected": "Card and other",
+  "shift.dayTillNet": "Cash into the drawers today, net",
+  "shift.drawerTitle": "How the expected cash adds up",
   "shift.drawerOpening": "Opening float",
-  "shift.drawerTaken": "Taken in the till",
+  "shift.drawerTaken": "Cash sales",
   "shift.drawerRefunded": "Refunded",
   "shift.drawerIn": "Cash put in",
   "shift.drawerOut": "Cash taken out",
@@ -481,7 +483,7 @@ export const messages = {
     "{count} orders have been left open. The day still closes, but the till reads all of them every time it refreshes — worth clearing.",
   "shift.heldBy": "{name} has the shift open",
   "keypad.decimal": "Decimal point",
-  /** The compact row label; `shift.tillExpected` is the summary line's. */
+  /** The compact row label; `shift.cashExpected` is the summary line's. */
   "shift.expected": "Expected",
   "shift.countBlind": "Count the drawer and type what is in it. What it should hold shows once you are done.",
   "shift.recount": "Count again",

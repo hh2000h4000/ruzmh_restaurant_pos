@@ -118,7 +118,7 @@ function money(value: number): string {
           {{ t("shift.voids") }}
         </dt>
         <dd class="rpos-numeric text-end">
-          {{ formatNumber(report.voids) }}
+          {{ formatNumber(report.voids) }} · {{ money(report.void_amount) }}
         </dd>
         <dt class="text-muted">
           {{ t("shift.removals") }}
@@ -127,11 +127,19 @@ function money(value: number): string {
           {{ formatNumber(report.removals) }}
         </dd>
         <dt class="font-semibold">
-          {{ t("shift.expected") }}
+          {{ t("shift.cashExpected") }}
         </dt>
         <dd class="rpos-numeric text-end font-semibold">
-          {{ money(report.till_expected) }}
+          {{ money(report.cash_expected) }}
         </dd>
+        <template v-if="report.non_cash_expected">
+          <dt class="text-muted">
+            {{ t("shift.nonCashExpected") }}
+          </dt>
+          <dd class="rpos-numeric text-end">
+            {{ money(report.non_cash_expected) }}
+          </dd>
+        </template>
       </dl>
 
       <!-- How the expected figure was reached. Only the lines that moved: a
@@ -152,8 +160,8 @@ function money(value: number): string {
           <span class="rpos-numeric shrink-0">{{ line.sign }}{{ money(line.amount) }}</span>
         </div>
         <div class="mt-1 flex items-center justify-between gap-3 border-t border-line pt-1 text-sm font-semibold">
-          <span>{{ t("shift.tillExpected") }}</span>
-          <span class="rpos-numeric">{{ money(report.till_expected) }}</span>
+          <span>{{ t("shift.cashExpected") }}</span>
+          <span class="rpos-numeric">{{ money(report.cash_expected) }}</span>
         </div>
       </div>
 

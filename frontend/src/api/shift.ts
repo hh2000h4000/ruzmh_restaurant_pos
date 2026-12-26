@@ -80,6 +80,8 @@ export interface ShiftReport {
   by_cashier: { user: string; name: string; count: number; sales: number; returns: number }[];
   by_method: MethodLine[];
   voids: number;
+  /** What the withdrawn lines were worth, a bill cancelled whole included (`D-473`). */
+  void_amount: number;
   /**
    * Lines taken off before the ticket printed (`D-253`) — a count of taps, not a
    * loss: nothing was cooked and no money moved. Kept apart from `voids` for
@@ -90,8 +92,11 @@ export interface ShiftReport {
   sales: number;
   discounts: number;
   till_expected: number;
+  /** The notes in it, and what sits on the card terminal and the like (`D-473`). */
+  cash_expected: number;
+  non_cash_expected: number;
   /**
-   * How `till_expected` was reached, summed over the till methods — the float,
+   * How `cash_expected` was reached, over the cash methods alone — the float,
    * what came in and went out. Without it «expected 499» under «takings 399»
    * reads as a wrong figure. Absent on a payload older than the field.
    */

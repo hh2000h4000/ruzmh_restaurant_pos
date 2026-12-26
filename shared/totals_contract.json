@@ -459,6 +459,159 @@
           }
         }
       ]
+    },
+    {
+      "pricing": {
+        "currency": "SAR",
+        "precision": 2,
+        "tax_rate": 15.0,
+        "tax_inclusive": 0,
+        "rounding_step": 0.01,
+        "rounding_method": "Banker's Rounding"
+      },
+      "cases": [
+        {
+          "name": "nothing on the bill",
+          "lines": [],
+          "discount_type": null,
+          "discount_value": 0,
+          "expect": {
+            "subtotal": 0.0,
+            "discount_amount": 0.0,
+            "tax_amount": 0.0,
+            "total_amount": 0.0
+          }
+        },
+        {
+          "name": "one line",
+          "lines": [
+            25.0
+          ],
+          "discount_type": null,
+          "discount_value": 0,
+          "expect": {
+            "subtotal": 25.0,
+            "discount_amount": 0.0,
+            "tax_amount": 3.75,
+            "total_amount": 28.75
+          }
+        },
+        {
+          "name": "several lines",
+          "lines": [
+            25.0,
+            10.5,
+            3.25
+          ],
+          "discount_type": null,
+          "discount_value": 0,
+          "expect": {
+            "subtotal": 38.75,
+            "discount_amount": 0.0,
+            "tax_amount": 5.81,
+            "total_amount": 44.56
+          }
+        },
+        {
+          "name": "a percentage discount",
+          "lines": [
+            100.0
+          ],
+          "discount_type": "percentage",
+          "discount_value": 10,
+          "expect": {
+            "subtotal": 100.0,
+            "discount_amount": 10.0,
+            "tax_amount": 13.5,
+            "total_amount": 103.5
+          }
+        },
+        {
+          "name": "a percentage that makes a third decimal",
+          "lines": [
+            33.33
+          ],
+          "discount_type": "percentage",
+          "discount_value": 7,
+          "expect": {
+            "subtotal": 33.33,
+            "discount_amount": 2.33,
+            "tax_amount": 4.65,
+            "total_amount": 35.65
+          }
+        },
+        {
+          "name": "a flat discount",
+          "lines": [
+            50.0
+          ],
+          "discount_type": "amount",
+          "discount_value": 12.5,
+          "expect": {
+            "subtotal": 50.0,
+            "discount_amount": 12.5,
+            "tax_amount": 5.62,
+            "total_amount": 43.12
+          }
+        },
+        {
+          "name": "a discount larger than the bill",
+          "lines": [
+            10.0
+          ],
+          "discount_type": "amount",
+          "discount_value": 40,
+          "expect": {
+            "subtotal": 10.0,
+            "discount_amount": 10.0,
+            "tax_amount": 0.0,
+            "total_amount": 0.0
+          }
+        },
+        {
+          "name": "a full percentage discount",
+          "lines": [
+            80.0
+          ],
+          "discount_type": "percentage",
+          "discount_value": 100,
+          "expect": {
+            "subtotal": 80.0,
+            "discount_amount": 80.0,
+            "tax_amount": 0.0,
+            "total_amount": 0.0
+          }
+        },
+        {
+          "name": "a rounding tie",
+          "lines": [
+            8.7174
+          ],
+          "discount_type": null,
+          "discount_value": 0,
+          "expect": {
+            "subtotal": 8.72,
+            "discount_amount": 0.0,
+            "tax_amount": 1.31,
+            "total_amount": 10.03
+          }
+        },
+        {
+          "name": "halalas that survive",
+          "lines": [
+            12.34,
+            7.89
+          ],
+          "discount_type": null,
+          "discount_value": 0,
+          "expect": {
+            "subtotal": 20.23,
+            "discount_amount": 0.0,
+            "tax_amount": 3.03,
+            "total_amount": 23.26
+          }
+        }
+      ]
     }
   ]
 }

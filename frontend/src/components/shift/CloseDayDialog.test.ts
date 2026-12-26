@@ -38,7 +38,10 @@ function report(extra: Partial<ShiftReport> = {}): ShiftReport {
     voids: 0,
     sales: 0,
     discounts: 0,
+    void_amount: 0,
     till_expected: 0,
+    cash_expected: 0,
+    non_cash_expected: 0,
     credit_total: 0,
     ...extra,
   } as ShiftReport;

@@ -167,15 +167,28 @@ function unpair_till(frm) {
 		__("{0} stops being able to sell on this terminal until it is paired again. Continue?", [
 			frm.doc.rpos_device_name || __("The paired till"),
 		]),
-		() => {
-			frappe.call({
-				method: "restaurant_pos.api.session.unpair_device",
-				args: { pos_profile: frm.doc.name },
-				freeze: true,
-				callback: () => frm.reload_doc(),
-			});
-		},
+		() => free_till(frm),
 	);
+}
+
+// D-473 — the server answers with the drawer's cashier instead of freeing a
+// terminal whose drawer nobody has counted; saying yes to that frees it.
+function free_till(frm, leave_drawer_open = 0) {
+	frappe.call({
+		method: "restaurant_pos.api.session.unpair_device",
+		args: { pos_profile: frm.doc.name, leave_drawer_open },
+		freeze: true,
+		callback: ({ message }) => {
+			if (!message?.open_drawer) return frm.reload_doc();
+			frappe.confirm(
+				__(
+					"The drawer of {0} is still open on this terminal. It cannot be closed until a till is paired here again, and they cannot open another one. Close it from the till first. Unpair anyway?",
+					[frappe.utils.escape_html(message.open_drawer)],
+				),
+				() => free_till(frm, 1),
+			);
+		},
+	});
 }
 
 /**

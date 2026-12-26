@@ -54,7 +54,7 @@ watch(
 
     loading.value = true;
     try {
-      const section = props.order?.section ?? session.data?.restaurant_section?.name;
+      const section = props.order?.section ?? session.openingHall;
       tables.value = section ? (await getFloorPlan(section)).tables : [];
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : String(cause);

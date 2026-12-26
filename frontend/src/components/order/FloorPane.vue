@@ -66,7 +66,7 @@ const readying = ref<FloorTable | null>(null);
 const failure = ref<string | null>(null);
 
 const sections = computed(() => session.data?.sections ?? []);
-const activeSection = ref(session.data?.restaurant_section?.name ?? "");
+const activeSection = ref(session.openingHall);
 
 /** Computed, not a constant: the labels have to follow a language switch. */
 const statusLabel = computed<Record<FloorTable["status"], string>>(() => ({
@@ -89,9 +89,8 @@ onMounted(load);
 watch(activeSection, load);
 
 async function load(): Promise<void> {
-  const section = activeSection.value || session.data?.restaurant_section?.name;
+  const section = activeSection.value;
   if (!section) {
-    failure.value = t("tables.noSection");
     loading.value = false;
     return;
   }
@@ -267,7 +266,7 @@ defineExpose({ reload: load });
         v-if="!tables.length && !loading"
         class="rounded-rpos bg-background p-8 text-center text-muted"
       >
-        {{ t("tables.empty") }}
+        {{ activeSection ? t("tables.empty") : t("tables.noHall") }}
       </p>
     </div>
     <BillPicker

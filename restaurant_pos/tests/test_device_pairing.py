@@ -157,6 +157,19 @@ class TestFreeingIt(DeviceTestBase):
 		self.assertIn("device_paired", actions)
 		self.assertIn("device_unpaired", actions)
 
+	def test_an_open_drawer_is_said_before_the_till_is_freed(self):
+		"""`D-473` — nobody could count it afterwards, and nothing had said so."""
+		from restaurant_pos.utils import shift
+
+		shift.open_till(pos_profile=self.profile)
+		held = frappe.db.get_value("POS Profile", self.profile, "rpos_device_token_hash")
+
+		self.assertTrue(session.unpair_device(self.profile)["open_drawer"])
+		self.assertEqual(frappe.db.get_value("POS Profile", self.profile, "rpos_device_token_hash"), held)
+
+		session.unpair_device(self.profile, leave_drawer_open=1)
+		self.assertFalse(frappe.db.get_value("POS Profile", self.profile, "rpos_device_token_hash"))
+
 
 class ADisabledTerminalIsNotPaired(DeviceTestBase):
 	"""`D-302` — a code that could never work is refused where it is asked for."""

@@ -81,6 +81,25 @@ class ASaleReachesTheBooksWhenItIsPosted(PostingTestBase):
 		self.assertAlmostEqual(-ledger.get("Tax", 0), invoice.total_taxes_and_charges, places=2)
 		self.assertAlmostEqual(ledger.get("Receivable", 0), 0, places=2, msg="paid in full: nothing is owed")
 
+	def test_the_money_lands_on_a_site_that_does_not_round(self):
+		"""`D-473` — the exact figure reaches the books, and nothing is left owed."""
+		self.addCleanup(
+			frappe.db.set_single_value,
+			"Global Defaults",
+			"disable_rounded_total",
+			frappe.db.get_single_value("Global Defaults", "disable_rounded_total"),
+		)
+		frappe.db.set_single_value("Global Defaults", "disable_rounded_total", 1)
+		sold = [self._sold(qty=qty) for qty in (1, 3)]
+		paid = sum(flt(frappe.db.get_value(SALE, order.sales_invoice, "grand_total")) for order in sold)
+
+		(batch,) = self._post()
+
+		self.assertEqual(batch.status, "Posted", batch.error)
+		ledger = _ledger(frappe.get_doc(POSTED_ENTRY, batch.sales_invoice).name)
+		self.assertAlmostEqual(ledger.get("Cash", 0), paid, places=2)
+		self.assertAlmostEqual(ledger.get("Receivable", 0), 0, places=2)
+
 	def test_the_sale_keeps_its_recipe_and_moves_nothing_until_posted(self):
 		"""`docs/17` breaks 13 and 14 — ERPNext 16 wiped the recipe off a bill
 		whose `update_stock` was 0, so the posting found nothing to take."""

@@ -551,6 +551,32 @@ class TestPaymentSideEffects(PaymentTestBase):
 
 
 class TestPaymentDiscount(PaymentTestBase):
+	def test_a_site_that_does_not_round_bills_and_takes_the_exact_figure(self):
+		"""`D-473` — ERPNext's switch off, the till still rounded: every discount was refused."""
+		self.addCleanup(
+			frappe.db.set_single_value,
+			"Global Defaults",
+			"disable_rounded_total",
+			frappe.db.get_single_value("Global Defaults", "disable_rounded_total"),
+		)
+		frappe.db.set_single_value("Global Defaults", "disable_rounded_total", 1)
+		order = self._payable_order(qty=1)
+		order.discount_type = "amount"
+		order.discount_value = 0.03
+		totals.calculate(order)
+		due = flt(order.total_amount)
+		self.assertGreater(abs(due / 0.05 - round(due / 0.05)), 0.01, "must be off a 0.05 step")
+		order.discount_type = None
+		order.discount_value = 0
+
+		result = service.process_payment(
+			order, payments=[{"method": CASH, "amount": due}], discount_type="amount", discount_value=0.03
+		)
+
+		invoice = frappe.get_doc(SALE, result["sales_invoice"])
+		self.assertAlmostEqual(invoice.grand_total, due, places=2)
+		self.assertAlmostEqual(invoice.outstanding_amount, 0, places=2)
+
 	def test_discount_within_the_limit_is_applied_and_audited(self):
 		"""FR-10.4 — the invoice discounts the net, so ERPNext recomputes VAT."""
 		order = self._payable_order(qty=4)

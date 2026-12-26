@@ -43,14 +43,16 @@
 	{% endif %}
 
 	{% if made_of %}
-	{{ heading("كيف طلع المتوقع في الدرج") }}
+	{{ heading("كيف طلع النقد المتوقع في الدرج") }}
 	<table {{ table }}>
 		{% if made_of.opening %}{{ row("افتتاحي", sar(made_of.opening)) }}{% endif %}
-		{{ row("مبيعات نقد وبطاقة", sar(made_of.taken)) }}
+		{{ row("مبيعات نقدية", sar(made_of.taken)) }}
 		{% if made_of.refunded %}{{ row("مرتجعات منها", sar(-made_of.refunded)) }}{% endif %}
 		{% if made_of.cards_sold %}{{ row("بيع بطاقات هدايا", sar(made_of.cards_sold)) }}{% endif %}
 		{% if made_of.moved_in %}{{ row("إيداع في الدرج", sar(made_of.moved_in)) }}{% endif %}
 		{% if made_of.moved_out %}{{ row("سحب من الدرج", sar(-made_of.moved_out)) }}{% endif %}
+		{{ row("النقد في الدرج", sar(made_of.cash), True) }}
+		{% if made_of.non_cash %}{{ row("بطاقة وغيرها", sar(made_of.non_cash)) }}{% endif %}
 	</table>
 	{% for line in report.movements or [] %}<div style="color:#6b6b6b;">{{ line.reason | e }}: <span dir="ltr">{{ "-" if line.direction == "out" else "+" }}{{ "{:,.2f}".format(line.amount) }}</span></div>{% endfor %}
 	{% endif %}

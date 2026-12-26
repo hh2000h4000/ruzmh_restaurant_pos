@@ -725,6 +725,39 @@ class TestADiscountedBillComesBackInShares(ReturnTestBase):
 
 		self.assertAlmostEqual(result["refund_amount"], paid / 2, delta=0.05)
 
+	def _tax_the_terminal(self, template: str) -> None:
+		frappe.db.set_value("POS Profile", self.profile, "taxes_and_charges", template)
+		frappe.clear_document_cache("POS Profile", self.profile)
+
+	def test_with_vat_on_top_the_refund_is_never_more_than_was_paid(self):
+		"""`D-473` — 119.02 paid, 120.75 handed back: the discount came off another total."""
+		company, ours = frappe.db.get_value("POS Profile", self.profile, ["company", "taxes_and_charges"])
+		template = frappe.get_doc(
+			{
+				"doctype": "Sales Taxes and Charges Template",
+				"title": "RPOS Test VAT On Top",
+				"company": company,
+				"taxes": [
+					{
+						"charge_type": "On Net Total",
+						"account_head": frappe.db.get_value(
+							"Account", {"company": company, "account_type": "Tax", "is_group": 0}
+						),
+						"description": "VAT 15%",
+						"rate": 15,
+					}
+				],
+			}
+		).insert(ignore_permissions=True)
+		self.addCleanup(self._tax_the_terminal, ours)
+		self._tax_the_terminal(template.name)
+		order = self._discounted()
+
+		result = service.create_return(order, items=[{"row": self._row(order), "qty": 2}], reason_code=REASON)
+
+		self.assertGreater(order.tax_amount, 0, "the case is a taxed bill")
+		self.assertAlmostEqual(result["refund_amount"], self._paid_for(order), places=2)
+
 	def test_the_whole_bill_back_in_two_parts_is_every_riyal_paid(self):
 		order = self._discounted()
 		paid = self._paid_for(order)

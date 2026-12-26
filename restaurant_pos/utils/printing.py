@@ -885,14 +885,19 @@ def shift_report_context(
 
 
 def _made_of(report: dict, drawers: list[dict]) -> dict | None:
-	"""How the expected figure was reached, line by line, as the screen says it (`D-449`).
+	"""How the expected **cash** was reached, line by line, as the screen says it (`D-449`, `D-473`).
 
 	Only when the lines do add up to it: a day whose drawers were not all opened
 	inside it has money in one figure and not the other, and a sum that does not
 	come out on paper is worse than none.
 	"""
-	lines = {**report["drawer"], "opening": sum(flt(row["opening"]) for row in drawers)}
-	total = (
+	# A float is notes; one written against another method is in that method's figure.
+	elsewhere = sum(
+		row["opening"] for row in report["by_method"] if row["kind"] == "till" and not row["cash"]
+	)
+	lines = {**report["drawer"], "opening": sum(flt(row["opening"]) for row in drawers) - elsewhere}
+	lines["non_cash"] = report["non_cash_expected"]
+	lines["cash"] = (
 		lines["opening"]
 		+ lines["taken"]
 		- lines["refunded"]
@@ -900,7 +905,8 @@ def _made_of(report: dict, drawers: list[dict]) -> dict | None:
 		+ lines["moved_in"]
 		- lines["moved_out"]
 	)
-	return lines if abs(total - sum(flt(row["expected"]) for row in drawers)) < 0.005 else None
+	expected = sum(flt(row["expected"]) for row in drawers)
+	return lines if abs(lines["cash"] + lines["non_cash"] - expected) < 0.005 else None
 
 
 def _opening(report: dict) -> float:

@@ -36,7 +36,10 @@ const REPORT = {
   ],
   sales: 420,
   discounts: 15,
-  till_expected: 300,
+  void_amount: 53,
+  till_expected: 420,
+  cash_expected: 300,
+  non_cash_expected: 120.5,
   credit_total: 120,
 } as unknown as ShiftReport;
 
@@ -64,6 +67,17 @@ describe("the X report on screen", () => {
     expect(view.text()).toContain("300");
     expect(view.text()).toContain("نقد");
     expect(view.text()).toContain("محلي");
+  });
+
+  it("tells the notes in the drawer apart from the card (D-473)", async () => {
+    vi.spyOn(useShiftStore(), "tillSummary").mockResolvedValue(REPORT);
+
+    const view = dialog();
+    await flushPromises();
+
+    expect(view.text()).toMatch(/النقد المتوقَّع في الدرج\s*300/);
+    expect(view.text()).toMatch(/بطاقة وغيرها\s*120\.50/);
+    expect(view.text()).toMatch(/أصناف ملغاة\s*2 · 53/);
   });
 
   it("still draws a report that predates the best-seller list", async () => {

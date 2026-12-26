@@ -24,8 +24,8 @@ from frappe.utils import add_to_date, flt, now_datetime
 from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import BRANCH, ITEM, OrderTestBase
 from restaurant_pos.tests.test_payment import CASH, _ensure_fiscal_year
+from restaurant_pos.utils import kitchen, payment, printing, returns
 from restaurant_pos.utils import order as orders
-from restaurant_pos.utils import payment, returns
 from restaurant_pos.utils import shift as service
 from restaurant_pos.utils.sale_doc import SALE, SALE_ITEM
 
@@ -1227,3 +1227,85 @@ class TheDrawerOpensOnTheDefaultMethod(RPOSTestCase):
 
 		self.assertEqual(service._default_method(PROFILE), cash)
 		self.assertEqual(cash_movement._cash_method(PROFILE), cash)
+
+
+class TheReportToldApart(ShiftTestBase):
+	"""`D-473` — four figures a tester read wrong, or that were wrong."""
+
+	def _paid_by_card(self):
+		_ensure_fiscal_year()
+		order = self._order()
+		orders.add_item(order, item=ITEM, qty=1)
+		order.reload()
+		card = self._card()
+		payment.process_payment(order, payments=[{"method": card, "amount": order.total_amount}])
+		return frappe.get_doc("Restaurant Order", order.name)
+
+	def _card(self) -> str:
+		name = "RPOS Test Card"
+		company = frappe.db.get_value("POS Profile", self.profile, "company")
+		if not frappe.db.exists("Mode of Payment", name):
+			account = frappe.db.get_value("Company", company, "default_cash_account")
+			frappe.get_doc(
+				{
+					"doctype": "Mode of Payment",
+					"mode_of_payment": name,
+					"type": "Bank",
+					"accounts": [{"company": company, "default_account": account}],
+				}
+			).insert(ignore_permissions=True)
+		profile = frappe.get_doc("POS Profile", self.profile)
+		if name not in [row.mode_of_payment for row in profile.payments]:
+			profile.append("payments", {"mode_of_payment": name})
+			profile.save(ignore_permissions=True)
+		return name
+
+	def test_card_money_is_not_in_the_drawer(self):
+		entry = self._opened("multi")
+		cash = self._sold_by(frappe.session.user)
+		card = self._paid_by_card()
+
+		report = service.summarise_till(entry)
+
+		self.assertAlmostEqual(report["cash_expected"], 100 + flt(cash.total_amount), places=2)
+		self.assertAlmostEqual(report["non_cash_expected"], flt(card.total_amount), places=2)
+		self.assertAlmostEqual(report["drawer"]["taken"], flt(cash.total_amount), places=2)
+
+		made_of = printing.shift_report_context(opening_entry=entry, pos_profile=self.profile)["made_of"]
+		self.assertAlmostEqual(made_of["cash"], report["cash_expected"], places=2)
+		self.assertAlmostEqual(made_of["non_cash"], flt(card.total_amount), places=2)
+
+	def test_an_order_cancelled_after_the_kitchen_is_counted_by_what_it_was_worth(self):
+		entry = self._opened("multi")
+		before = service.summarise_till(entry)
+		order = self._order()
+		orders.add_item(order, item=ITEM, qty=1)
+		order.reload()
+		kitchen.send_to_kitchen(order)
+		order.reload()
+		worth = flt(order.items[0].amount)
+		orders.cancel_order(order, reason="left")
+
+		after = service.summarise_till(entry)
+
+		self.assertEqual(after["voids"] - before["voids"], 1)
+		self.assertAlmostEqual(after["void_amount"] - before["void_amount"], worth, places=2)
+
+	def test_the_closing_entry_carries_net_vat_and_quantity(self):
+		entry = self._opened("multi")
+		sold = [self._sold_by(frappe.session.user) for _ in range(2)]
+		self._refund_one(sold[0])
+		expected = service.summarise_till(entry)
+
+		closed = service.close_till(
+			opening_entry=entry, counted={row["method"]: row["expected"] for row in expected["by_method"]}
+		)
+
+		closing = frappe.get_doc("POS Closing Entry", closed["closing_entry"])
+		invoice = frappe.get_doc(SALE, sold[1].sales_invoice)
+		for field in ("net_total", "grand_total", "total_taxes_and_charges"):
+			self.assertAlmostEqual(closing.get(field), invoice.get(field), places=2, msg=field)
+		self.assertAlmostEqual(closing.total_quantity, 1, places=2)
+		self.assertAlmostEqual(
+			sum(row.amount for row in closing.taxes), invoice.total_taxes_and_charges, places=2
+		)

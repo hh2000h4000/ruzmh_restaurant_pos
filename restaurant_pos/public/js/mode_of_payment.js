@@ -1,23 +1,24 @@
 // Copyright (c) 2026, RPOS and contributors
 // For license information, please see license.txt
 
-// The gift card method's account is a liability (D-264, D-265). ERPNext's own
-// form offers only Bank, Cash and Receivable accounts, so the liability could
-// not be chosen at all: the first manager to try created a new account under
-// Cash In Hand to have something to pick, and every card spent from it counted
-// as cash in the box. With «Gift Card» ticked the list offers liabilities;
-// otherwise it is ERPNext's, unchanged.
+// The gift card method names two accounts (D-264, D-265, D-474). What the
+// restaurant owes the cards' holders is a liability, in its own column; the
+// method's own account is a clearing account, and ERPNext 16 takes only Bank,
+// Cash or Receivable there. This list offered liabilities for it, so every
+// account it showed was refused on save. Cash is left out: a card spent is
+// never cash in the box.
 frappe.ui.form.on("Mode of Payment", {
 	setup(frm) {
-		frm.set_query("default_account", "accounts", (doc, cdt, cdn) => {
-			const row = locals[cdt][cdn];
-			const kind = doc.rpos_is_gift_card
-				? ["Account", "root_type", "=", "Liability"]
-				: ["Account", "account_type", "in", ["Bank", "Cash", "Receivable"]];
-
-			return {
-				filters: [kind, ["Account", "is_group", "=", 0], ["Account", "company", "=", row.company]],
-			};
+		const of_company = (row, ...rest) => ({
+			filters: [...rest, ["Account", "is_group", "=", 0], ["Account", "company", "=", row.company]],
 		});
+
+		frm.set_query("default_account", "accounts", (doc, cdt, cdn) => {
+			const types = doc.rpos_is_gift_card ? ["Bank"] : ["Bank", "Cash", "Receivable"];
+			return of_company(locals[cdt][cdn], ["Account", "account_type", "in", types]);
+		});
+		frm.set_query("rpos_liability_account", "accounts", (doc, cdt, cdn) =>
+			of_company(locals[cdt][cdn], ["Account", "root_type", "=", "Liability"]),
+		);
 	},
 });

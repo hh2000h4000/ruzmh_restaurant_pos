@@ -81,6 +81,15 @@ frappe.pages["rpos-quick-setup"].on_page_load = function (wrapper) {
 	});
 	form.make();
 
+	// D-473 — a setting of the whole site, so it is said before the button.
+	const stock_note = $("<div>").appendTo(page.main);
+	frappe.db.get_single_value("Stock Settings", "allow_negative_stock").then((allowed) => {
+		if (cint(allowed)) return;
+		$(`<div class="alert alert-warning" style="max-width:640px">${__(
+			"Create also turns on Allow Negative Stock for the whole system, not only this branch: a sale is not stopped when a purchase was not entered yet. You can turn it off later in Stock Settings.",
+		)}</div>`).appendTo(stock_note);
+	});
+
 	const result = $("<div style='margin-top:24px'>").appendTo(page.main);
 
 	page.set_primary_action(__("Create"), () => {

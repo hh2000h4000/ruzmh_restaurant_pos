@@ -47,7 +47,7 @@ from restaurant_pos.utils import (
 )
 from restaurant_pos.utils.bulk import get_all_in
 from restaurant_pos.utils.order import branch_of_profile, profiles_in, table_section_branch
-from restaurant_pos.utils.payment import is_credit_method
+from restaurant_pos.utils.payment import is_cash, is_credit_method
 from restaurant_pos.utils.permissions import (
 	assert_permission,
 	server_rights,
@@ -444,9 +444,7 @@ def close_till(
 			# consolidate — they are submitted and settled already. Verified that
 			# ERPNext submits the entry without them.
 			"pos_transactions": [],
-			"grand_total": report["sales"],
-			"net_total": report["sales"],
-			"total_quantity": 0,
+			**_booked_totals(entry),
 		}
 	)
 	closing.insert(ignore_permissions=True)
@@ -580,6 +578,44 @@ def day_report(day) -> dict:
 	return report
 
 
+def _booked_totals(entry) -> dict:
+	"""The drawer's sales as ERPNext's own closing adds them up (`D-473`).
+
+	Sales and refunds together, net, VAT by account and quantity — read off the
+	invoices, before any rounding, exactly as `make_closing_entry_from_opening`
+	fills these fields.
+	"""
+	orders, refunds = _settled_by(entry)
+	names = [row.sales_invoice for row in orders if row.status == "closed" and row.sales_invoice] + refunds
+	booked = {"grand_total": 0.0, "net_total": 0.0, "total_taxes_and_charges": 0.0, "total_quantity": 0.0}
+	if not names:
+		return booked
+
+	submitted = {"docstatus": 1}
+	for row in get_all_in(
+		SALE,
+		filters={"name": ("in", names), **submitted},
+		fields=["grand_total", "net_total", "total_taxes_and_charges", "total_qty"],
+	):
+		booked["grand_total"] += flt(row.grand_total)
+		booked["net_total"] += flt(row.net_total)
+		booked["total_taxes_and_charges"] += flt(row.total_taxes_and_charges)
+		booked["total_quantity"] += flt(row.total_qty)
+
+	taxes: dict[str, float] = {}
+	for row in get_all_in(
+		"Sales Taxes and Charges",
+		filters={"parent": ("in", names), "parenttype": SALE, **submitted},
+		fields=["account_head", "tax_amount_after_discount_amount"],
+	):
+		taxes[row.account_head] = taxes.get(row.account_head, 0.0) + flt(row.tax_amount_after_discount_amount)
+
+	return {
+		**{field: money(value) for field, value in booked.items()},
+		"taxes": [{"account_head": head, "amount": money(amount)} for head, amount in taxes.items()],
+	}
+
+
 def summarise_till(opening_entry: str) -> dict:
 	"""One drawer's takings (FR-8.3).
 
@@ -608,6 +644,28 @@ def summarise_till(opening_entry: str) -> dict:
 	# day, so it still holds when the entry predates the shift link.
 	validate_branch_access(day.branch if day else _profile(entry.pos_profile).branch)
 
+	orders, refunds = _settled_by(entry)
+
+	opening = {row.mode_of_payment: flt(row.opening_amount) for row in entry.balance_details}
+	report = _report(
+		day or frappe._dict(name=None, branch=None, status=None),
+		orders,
+		opening,
+		refunds=refunds,
+		moved=cash_movement.totals_of(entry.name),
+		cards_sold=gift_card.takings_of(entry.name),
+	)
+	report["movements"] = _movements_of(entry.name)
+	report["entry"] = entry.name
+	report["user"] = entry.user
+	report["opened_at"] = entry.period_start_date
+	# Its count, once there is one — what its Z report prints (`D-219`).
+	report["tills"] = _counted_tills([entry.name]) if entry.status == "Closed" else []
+	return report
+
+
+def _settled_by(entry) -> tuple[list, list[str]]:
+	"""The bills one drawer settled, and the refunds paid out of it."""
 	# **What this drawer settled, not what was opened while it stood** (`D-188`).
 	#
 	# The docstring above has always said "settled" and the filter said
@@ -633,23 +691,7 @@ def summarise_till(opening_entry: str) -> dict:
 	shared = _profile(entry.pos_profile).branch_shift_type == "single"
 	orders = _ended_in(period, pos_profile=entry.pos_profile, **({} if shared else {"cashier": entry.user}))
 	refunds = _refunds_in(period, pos_profile=entry.pos_profile, **({} if shared else {"owner": entry.user}))
-
-	opening = {row.mode_of_payment: flt(row.opening_amount) for row in entry.balance_details}
-	report = _report(
-		day or frappe._dict(name=None, branch=None, status=None),
-		orders,
-		opening,
-		refunds=refunds,
-		moved=cash_movement.totals_of(entry.name),
-		cards_sold=gift_card.takings_of(entry.name),
-	)
-	report["movements"] = _movements_of(entry.name)
-	report["entry"] = entry.name
-	report["user"] = entry.user
-	report["opened_at"] = entry.period_start_date
-	# Its count, once there is one — what its Z report prints (`D-219`).
-	report["tills"] = _counted_tills([entry.name]) if entry.status == "Closed" else []
-	return report
+	return orders, refunds
 
 
 def _movements_of(opening_entry: str) -> list[dict]:
@@ -725,7 +767,10 @@ def _report(
 		row.paid_back = abs(flt(row.rounded_total or row.grand_total))
 	sales = sum(flt(row.total_amount) for row in closed)
 	discounts = sum(flt(row.discount_amount) for row in closed)
-	voids, void_amount = _voids([row.name for row in closed])
+	cancelled = [row.name for row in orders if row.status == "cancelled"]
+	voids, void_amount = _voids([row.name for row in closed], cancelled)
+	till_expected = sum(row["expected"] for row in methods if row["kind"] == "till")
+	cash_expected = sum(row["expected"] for row in methods if row["cash"])
 	removals, removal_amount = _removed_before_kitchen([row.name for row in orders])
 
 	return {
@@ -738,7 +783,7 @@ def _report(
 		"orders": {
 			"total": len(orders),
 			"closed": len(closed),
-			"cancelled": len([row for row in orders if row.status == "cancelled"]),
+			"cancelled": len(cancelled),
 			"still_open": len(still_open),
 		},
 		"by_order_type": _by_order_type(closed),
@@ -765,12 +810,16 @@ def _report(
 		"open_amount": money(sum(flt(row.total_amount) for row in still_open)),
 		"discounts": money(discounts),
 		# D-029 — what the drawer should hold, credit deliberately absent.
-		"till_expected": money(sum(row["expected"] for row in methods if row["kind"] == "till")),
+		"till_expected": money(till_expected),
+		# **Notes apart from slips** (`D-473`): the two were one figure called «in
+		# the till», and a card sale never put anything in it.
+		"cash_expected": money(cash_expected),
+		"non_cash_expected": money(till_expected - cash_expected),
 		# **And how it got there**, so the screen can say it. «Expected 499» under
 		# «takings 399» read as a wrong figure to the user: the float and the cash
 		# taken out were on the printed report and nowhere on the screen.
 		"drawer": {
-			figure: money(sum(row[figure] for row in methods if row["kind"] == "till"))
+			figure: money(sum(row[figure] for row in methods if row["cash"]))
 			for figure in ("opening", "taken", "refunded", "moved_in", "moved_out", "cards_sold")
 		},
 		"credit_total": money(sum(row["sales"] for row in methods if row["kind"] == "credit")),
@@ -892,6 +941,7 @@ def _by_method(
 			{
 				"method": method,
 				"kind": _kind_of(method),
+				"cash": _kind_of(method) == "till" and is_cash(method),
 				"sales": 0.0,
 				"taken": 0.0,
 				"refunded": 0.0,
@@ -1067,16 +1117,25 @@ def _removed_before_kitchen(order_names: list[str]) -> tuple[int, float]:
 	return len(rows), total
 
 
-def _voids(order_names: list[str]) -> tuple[int, float]:
-	"""Lines voided after the kitchen had them (`BR-013`): how many, and what they were worth."""
-	if not order_names:
-		return 0, 0.0
+def _voids(closed: list[str], cancelled: list[str]) -> tuple[int, float]:
+	"""Lines withdrawn after the kitchen had them (`BR-013`): how many, and what they were worth.
 
-	rows = get_all_in(
-		"Restaurant Order Item",
-		filters={"parent": ("in", order_names), "parenttype": "Restaurant Order", "status": "void"},
-		fields=["amount"],
-	)
+	**A bill cancelled whole counts here too** (`D-473`). Its lines keep the
+	status the kitchen left them in, so reading only the voided lines of paid
+	bills showed a cancelled order as a number with no money beside it.
+	"""
+	rows = []
+	for names, statuses in ((closed, ("void",)), (cancelled, ("void", "sent", "served"))):
+		if names:
+			rows += get_all_in(
+				"Restaurant Order Item",
+				filters={
+					"parent": ("in", names),
+					"parenttype": "Restaurant Order",
+					"status": ("in", statuses),
+				},
+				fields=["amount"],
+			)
 	return len(rows), sum(flt(row.amount) for row in rows)
 
 

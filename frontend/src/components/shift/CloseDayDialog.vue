@@ -131,7 +131,7 @@ function money(value: number): string {
           {{ t("shift.voids") }}
         </dt>
         <dd class="rpos-numeric text-end">
-          {{ formatNumber(report.voids) }}
+          {{ formatNumber(report.voids) }} · {{ money(report.void_amount) }}
         </dd>
         <dt class="text-muted">
           <!-- `D-334` — not "expected in the till": a day has no float, so this is
@@ -140,8 +140,16 @@ function money(value: number): string {
           {{ t("shift.dayTillNet") }}
         </dt>
         <dd class="rpos-numeric text-end font-semibold">
-          {{ money(report.till_expected) }}
+          {{ money(report.cash_expected) }}
         </dd>
+        <template v-if="report.non_cash_expected">
+          <dt class="text-muted">
+            {{ t("shift.nonCashExpected") }}
+          </dt>
+          <dd class="rpos-numeric text-end">
+            {{ money(report.non_cash_expected) }}
+          </dd>
+        </template>
         <dt
           v-if="report.credit_total"
           class="text-muted"

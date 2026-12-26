@@ -18,7 +18,7 @@ Refs: FR-10.4, BR-024, CLAUDE.md §5.1
 
 import frappe
 from frappe import _
-from frappe.utils import flt, round_based_on_smallest_currency_fraction
+from frappe.utils import cint, flt, round_based_on_smallest_currency_fraction
 
 CURRENCY_PRECISION = 2
 
@@ -29,6 +29,9 @@ SAUDI_ROUNDING_STEP = 0.05
 
 #: The till offers up to six; this only stops a number no table has (`D-466`).
 MAX_WAYS = 100
+
+#: What a bill is settled to when the site does not round: the last decimal.
+SMALLEST_UNIT = 10**-CURRENCY_PRECISION
 
 
 def round_to_step(amount, currency: str = DEFAULT_CURRENCY) -> float:
@@ -49,6 +52,16 @@ def money(amount) -> float:
 	return flt(amount, CURRENCY_PRECISION)
 
 
+def site_rounds() -> bool:
+	"""ERPNext's `Global Defaults` switch, the one a POS Invoice reads (`D-473`).
+
+	Off, ERPNext leaves ``rounded_total`` empty and bills the exact figure, so the
+	till has to quote the exact figure too — otherwise every bill off a 0.05 step
+	is refused as partly paid.
+	"""
+	return not cint(frappe.db.get_single_value("Global Defaults", "disable_rounded_total"))
+
+
 def rounding_step(currency: str = DEFAULT_CURRENCY) -> float:
 	"""The currency's cash rounding step (BR-024) — 0.05 for SAR.
 
@@ -59,6 +72,8 @@ def rounding_step(currency: str = DEFAULT_CURRENCY) -> float:
 	Cached: it is read once per priced order and once per share of a split bill,
 	and a currency's rounding step changes about never.
 	"""
+	if not site_rounds():
+		return SMALLEST_UNIT
 	return flt(frappe.get_cached_value("Currency", currency, "smallest_currency_fraction_value"))
 
 
@@ -89,7 +104,7 @@ def split_evenly(total, ways: int, currency: str = DEFAULT_CURRENCY) -> list[flo
 
 	# A currency with no step configured is settled to the last decimal place,
 	# so that is its step. Never zero: this divides by it.
-	step = rounding_step(currency) or 10**-CURRENCY_PRECISION
+	step = rounding_step(currency) or SMALLEST_UNIT
 
 	units = round(flt(total) / step)
 	base, extra = divmod(units, ways)
@@ -209,11 +224,15 @@ def compute(line_amounts: list, discount_type: str | None, discount_value, prici
 		tax = money(net * rate / 100)
 		total = money(net + tax)
 
+	# A step of one halala is a site that does not round (`rounding_step`).
+	if flt(pricing["rounding_step"]) != SMALLEST_UNIT:
+		total = round_to_step(total, pricing["currency"])
+
 	return {
 		"subtotal": subtotal,
 		"discount_amount": discount,
 		"tax_amount": tax,
-		"total_amount": round_to_step(total, pricing["currency"]),
+		"total_amount": total,
 	}
 
 

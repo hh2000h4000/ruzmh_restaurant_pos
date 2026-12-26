@@ -80,7 +80,7 @@ const converting = computed(() => (route.query.convert as string | undefined) ??
  * table by its branch.
  */
 const sections = computed(() => session.data?.sections ?? []);
-const activeSection = ref(session.data?.restaurant_section?.name ?? "");
+const activeSection = ref(session.openingHall);
 
 const counts = computed(() => {
   const tally: Record<string, number> = {};
@@ -93,9 +93,8 @@ const counts = computed(() => {
 onMounted(load);
 
 async function load(): Promise<void> {
-  const section = activeSection.value || session.data?.restaurant_section?.name;
+  const section = activeSection.value;
   if (!section) {
-    failure.value = t("tables.noSection");
     loading.value = false;
     return;
   }
@@ -309,7 +308,7 @@ async function startOrder(): Promise<void> {
         v-if="!tables.length"
         class="rounded-rpos bg-surface p-8 text-center text-muted"
       >
-        {{ t("tables.empty") }}
+        {{ activeSection ? t("tables.empty") : t("tables.noHall") }}
       </p>
 
       <!-- The legend doubles as the counts strip in 06 Screen 5. -->

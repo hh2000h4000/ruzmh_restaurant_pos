@@ -118,7 +118,7 @@
 
 ---
 
-السابق: [إضافة قسم وطاولات](add-section-and-tables.md)
+السابق: [إضافة صالة وطاولات](add-section-and-tables.md)
 
 التالي: [مراكز التحضير: أي صنف يطبع في أي مطبخ](production-centers.md)
 

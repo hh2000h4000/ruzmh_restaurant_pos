@@ -451,6 +451,10 @@ def _compose(invoice: str, wanted: dict[str, float], wasted: dict[str, bool] | N
 	# a cashier who did not write that guest down was refused the return (`D-452`).
 	credit.flags.ignore_permissions = True
 	credit.set_missing_values()
+	# **On the total the sale took it off** (`D-473`). ERPNext has just refilled this
+	# from the POS Profile, whose default is the grand total: where VAT goes on
+	# top, the discount came back smaller and the guest got more than they paid.
+	credit.apply_discount_on = frappe.db.get_value(SALE, invoice, "apply_discount_on")
 	credit.calculate_taxes_and_totals()
 	return credit
 

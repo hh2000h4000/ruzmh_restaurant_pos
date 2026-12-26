@@ -1869,3 +1869,5 @@ When the day is closed,عند إقفال اليوم
 Write the email address the financial report goes to.,اكتب الإيميل اللي يوصله التقرير المالي.
 "No outgoing email is set up on this system, so the report will not be sent. Add an Email Account and make it the default for outgoing.",ما فيه إيميل إرسال مضبوط في النظام، فالتقرير ما راح ينرسل. أضف حساب بريد إلكتروني وخله الافتراضي للإرسال.
 Closed Without a Count,انقفل بدون عدّ
+"The drawer of {0} is still open on this terminal. It cannot be closed until a till is paired here again, and they cannot open another one. Close it from the till first. Unpair anyway?",درج {0} ما زال مفتوح على هذا الجهاز. ما راح ينقفل لين تربط كاشير هنا من جديد، وصاحبه ما يقدر يفتح درج ثاني. الأفضل تقفله من الكاشير أول. تفك الربط على أي حال؟
+"Create also turns on Allow Negative Stock for the whole system, not only this branch: a sale is not stopped when a purchase was not entered yet. You can turn it off later in Stock Settings.",زر «إنشاء» يفعّل كمان «السماح بالمخزون السالب» للنظام كله، مو لهذا الفرع بس: البيع ما يوقف لو المشتريات ما تسجّلت بعد. تقدر تطفيه بعدين من إعدادات المخزون.

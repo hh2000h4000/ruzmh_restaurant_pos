@@ -83,9 +83,9 @@ def issue_device_code(pos_profile: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def unpair_device(pos_profile: str) -> dict:
+def unpair_device(pos_profile: str, leave_drawer_open: int | str | bool = 0) -> dict:
 	"""Free a terminal from the machine holding it — the desk button."""
-	return device.unpair(pos_profile)
+	return device.unpair(pos_profile, leave_drawer_open=bool(cint(leave_drawer_open)))
 
 
 @frappe.whitelist()

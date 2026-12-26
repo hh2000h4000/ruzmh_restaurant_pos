@@ -146,10 +146,22 @@ def pair(code: str, device_name: str | None = None) -> dict:
 	return {"pos_profile": doc.name, "device_token": token}
 
 
-def unpair(pos_profile: str) -> dict:
-	"""Free the terminal: the machine holding it stops being able to sell on it."""
+def unpair(pos_profile: str, leave_drawer_open: bool = False) -> dict:
+	"""Free the terminal: the machine holding it stops being able to sell on it.
+
+	**A drawer still open on it is answered first** (`D-473`): nobody can count it
+	until a machine is paired again, and its cashier can open no other. Nothing
+	is freed until the asker says so knowing whose it is.
+	"""
 	doc = frappe.get_doc("POS Profile", pos_profile)
 	doc.check_permission("write")
+
+	holder = frappe.db.get_value(
+		"POS Opening Entry", {"pos_profile": doc.name, "status": "Open", "docstatus": 1}, "user"
+	)
+	if holder and not leave_drawer_open:
+		name = frappe.db.get_value("User", holder, "full_name") or holder
+		return {"pos_profile": doc.name, "open_drawer": name}
 
 	released = doc.get("rpos_device_name")
 	doc.db_set(

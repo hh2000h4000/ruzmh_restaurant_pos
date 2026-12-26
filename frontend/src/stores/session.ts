@@ -40,6 +40,19 @@ export const useSessionStore = defineStore("session", () => {
   /** A manager ticked **Disabled** on this terminal (`D-302`): it sells nothing until the tick comes off. */
   const disabled = computed(() => Boolean(data.value?.pos_profile?.disabled));
 
+  /**
+   * The hall the floor opens on: the terminal's own, else the branch's first.
+   *
+   * A terminal belongs to its branch and its hall is optional (`D-395`), so a
+   * terminal without one still opens on the tables. Empty only when no hall in
+   * the branch has tables — a counter, which is not a fault (`D-472`).
+   */
+  const openingHall = computed(() => {
+    const halls = data.value?.sections ?? [];
+    const own = data.value?.restaurant_section?.name;
+    return (halls.find((hall) => hall.name === own) ?? halls[0])?.name ?? "";
+  });
+
   const orderTypes = computed<OrderType[]>(() => data.value?.order_types ?? []);
   const items = computed<CatalogItem[]>(() => data.value?.items ?? []);
 
@@ -163,6 +176,7 @@ export const useSessionStore = defineStore("session", () => {
     branch,
     canSell,
     disabled,
+    openingHall,
     orderTypes,
     items,
     itemsByCode,

@@ -255,6 +255,13 @@ doctype_js = {
 	"Branch": "public/js/branch.js",
 }
 
+# D-473 — `table` is a field name Frappe 16's list query misreads.
+doctype_list_js = {
+	"Restaurant Order": "public/js/table_column_list.js",
+	"Kitchen Order Ticket": "public/js/table_column_list.js",
+	"Restaurant Reservation": "public/js/table_column_list.js",
+}
+
 # ---------------------------------------------------------------------------
 # Phase 2+ hooks are intentionally left unregistered until the corresponding
 # phase is implemented (see docs/10_Implementation_Plan.md).

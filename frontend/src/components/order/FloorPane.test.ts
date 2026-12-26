@@ -16,6 +16,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as tableApi from "@/api/table";
 import type { FloorTable } from "@/api/table";
 import FloorPane from "@/components/order/FloorPane.vue";
+import { t } from "@/i18n";
 import { useSessionStore } from "@/stores/session";
 import type { PosSession } from "@/types/session";
 
@@ -69,8 +70,53 @@ beforeEach(() => {
   vi.clearAllMocks();
   useSessionStore().data = {
     restaurant_section: { name: HALL },
-    sections: [],
+    sections: [{ name: HALL, title: HALL, title_ar: HALL }],
   } as unknown as PosSession;
+});
+
+/** The terminal belongs to its branch; its own hall is optional (`D-395`). */
+describe("which hall the floor opens on", () => {
+  const patio = { name: "Patio", title: "Patio", title_ar: "Patio" };
+  const main = { name: HALL, title: HALL, title_ar: HALL };
+
+  function terminal(own: string | null, sections: object[]) {
+    useSessionStore().data = {
+      restaurant_section: own ? { name: own } : null,
+      sections,
+    } as unknown as PosSession;
+  }
+
+  it("is the branch's only hall when the terminal names none", async () => {
+    terminal(null, [main]);
+    const wrapper = await open([table()]);
+
+    expect(tableApi.getFloorPlan).toHaveBeenCalledWith(HALL);
+    expect(wrapper.text()).toContain("4");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it("is the terminal's own when it names one", async () => {
+    terminal("Patio", [main, patio]);
+    await open([table()]);
+
+    expect(tableApi.getFloorPlan).toHaveBeenCalledWith("Patio");
+  });
+
+  it("is a hall with tables when the terminal's own has none", async () => {
+    terminal("Counter", [main]);
+    await open([table()]);
+
+    expect(tableApi.getFloorPlan).toHaveBeenCalledWith(HALL);
+  });
+
+  it("says there is no hall, and not as a fault, in a branch without one", async () => {
+    terminal(null, []);
+    const wrapper = await open([]);
+
+    expect(tableApi.getFloorPlan).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain(t("tables.noHall"));
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
 });
 
 describe("a table held for a booking", () => {

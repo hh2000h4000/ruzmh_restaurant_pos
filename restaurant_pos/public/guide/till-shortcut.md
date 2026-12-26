@@ -42,6 +42,6 @@
 
 السابق: [إضافة موظف ورقمه السري](add-staff.md)
 
-التالي: [إضافة قسم وطاولات](add-section-and-tables.md)
+التالي: [إضافة صالة وطاولات](add-section-and-tables.md)
 
 الرجوع لـ[صفحة البداية](README.md)

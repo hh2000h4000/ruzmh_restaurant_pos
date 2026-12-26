@@ -152,6 +152,15 @@ describe("what the bill says beyond its lines", () => {
     );
   });
 
+  it("says what the bill must reach for a coupon under its minimum (D-475)", () => {
+    const waiting = { title: "Ten off", title_ar: "خصم عشرة", free_item: "", free_item_ar: "", minimum: 50 };
+    const wrapper = panel(bill({ coupon: { name: "1111", code: "1111", campaign: "", waiting } }), [line()]);
+
+    expect(wrapper.find("[data-coupon-waiting]").text()).toBe(
+      t("panel.couponMinimum", { code: "1111", offer: "خصم عشرة", amount: "50.00" }),
+    );
+  });
+
   it("says nothing more once the offer has landed", () => {
     const wrapper = panel(
       bill({ coupon: { name: "1111", code: "1111", campaign: "", waiting: null } }),

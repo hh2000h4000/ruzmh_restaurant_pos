@@ -195,6 +195,43 @@ class WhatTheCodeMustSatisfy(CouponTestBase):
 			coupons.attach(self._bill(), "RPOSTEST1")
 
 
+class TheOfferBehindTheCode(CouponTestBase):
+	"""`D-475` — a good code for an offer that cannot run went on without a word."""
+
+	def _refused(self, says: str, **fields) -> None:
+		self._coupon()
+		self.promotion.update(fields).save(ignore_permissions=True)
+		order = self._bill()
+
+		with self.assertRaisesRegex(frappe.ValidationError, says):
+			coupons.attach(order, "RPOSTEST1")
+		self.assertFalse(frappe.db.get_value("Restaurant Order", order.name, "coupon"))
+
+	def test_an_offer_that_ended_is_refused(self):
+		self._refused("ended on", valid_to=frappe.utils.add_days(frappe.utils.today(), -1))
+
+	def test_an_offer_that_has_not_started_is_refused(self):
+		self._refused("starts on", valid_from=frappe.utils.add_days(frappe.utils.today(), 3))
+
+	def test_an_offer_of_another_day_is_refused(self):
+		other = promotions.WEEKDAYS[frappe.utils.getdate(frappe.utils.add_days(None, 2)).weekday()]
+		self._refused("day or hour", **{other: 1})
+
+	def test_a_minimum_is_waited_for_and_named(self):
+		self._coupon()
+		order = self._bill()
+		self.promotion.update({"min_order_amount": order.subtotal + 1}).save(ignore_permissions=True)
+		coupons.attach(order, "RPOSTEST1")
+
+		waiting = promotions.on_the_bill(order)["coupon"]["waiting"]
+		self.assertEqual(waiting["minimum"], order.subtotal + 1)
+
+		orders.add_item(order, item=ITEM, qty=1)
+		order.reload()
+		self.assertGreater(order.promotion_amount, 0)
+		self.assertIsNone(promotions.on_the_bill(order)["coupon"]["waiting"])
+
+
 class TheTwoShapesTheUserAskedFor(CouponTestBase):
 	def test_one_shared_code_serves_everybody(self):
 		"""`max_uses = 0` — the influencer reads it out and anyone may use it."""

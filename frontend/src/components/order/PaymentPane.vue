@@ -17,6 +17,7 @@ import ManagerPinDialog from "@/components/ManagerPinDialog.vue";
 import ToneIcon from "@/components/ToneIcon.vue";
 import type { ToneIconName } from "@/components/ToneIcon.vue";
 import CouponDialog from "@/components/order/CouponDialog.vue";
+import CouponWaiting from "@/components/order/CouponWaiting.vue";
 import DiscountDialog from "@/components/order/DiscountDialog.vue";
 import type { DiscountKind } from "@/components/order/DiscountDialog.vue";
 import GiftCardPayDialog from "@/components/order/GiftCardPayDialog.vue";
@@ -860,10 +861,14 @@ async function askAgain(): Promise<void> {
 
 <template>
   <!-- Stops growing (`D-458`): past this a wide screen stretched every button.
-       It stays against the bill, and what is left over is empty. -->
-  <section class="ms-auto flex min-h-0 w-full max-w-[60rem] flex-col gap-4">
+       It stays against the bill, and what is left over is empty. On a low screen
+       the figures close up, so the ways to pay keep the room (`D-475`). -->
+  <section class="ms-auto flex min-h-0 w-full max-w-[60rem] flex-col gap-4 [@media(max-height:640px)]:gap-2">
     <header class="flex shrink-0 items-center gap-3">
-      <BackButton @click="emit('back')" />
+      <BackButton
+        class="[@media(max-height:640px)]:h-11"
+        @click="emit('back')"
+      />
       <h1 class="text-xl font-semibold leading-tight">
         {{ t("pay.title") }}
       </h1>
@@ -1291,7 +1296,7 @@ async function askAgain(): Promise<void> {
           }}
         </p>
 
-        <div class="grid min-h-24 grid-cols-[1fr_1fr_1.3fr] divide-x divide-line text-center rtl:divide-x-reverse">
+        <div class="grid min-h-24 grid-cols-[1fr_1fr_1.3fr] [@media(max-height:640px)]:min-h-14 [@media(max-height:640px)]:[&>*]:flex [@media(max-height:640px)]:[&>*]:flex-wrap [@media(max-height:640px)]:[&>*]:items-center [@media(max-height:640px)]:[&>*]:justify-center [@media(max-height:640px)]:[&>*]:gap-x-3 [@media(max-height:640px)]:[&>*]:py-1 divide-x divide-line text-center rtl:divide-x-reverse">
           <div class="grid content-center gap-1 px-1 py-3">
             <span class="text-sm text-muted">{{ t("pay.due") }}</span>
             <span class="rpos-numeric text-xl font-semibold sm:text-3xl">{{ money(due) }}</span>
@@ -1344,7 +1349,8 @@ async function askAgain(): Promise<void> {
       >
         <!-- First, so that a line appearing here pushes the bill up and never
              moves a button from under the finger. -->
-        <dl class="space-y-1.5 border-t border-line px-[22px] py-3 text-sm">
+        <dl class="space-y-1.5 border-t border-line px-[22px] py-3 text-sm [@media(max-height:640px)]:py-1.5">
+          <CouponWaiting :coupon="summary.coupon" />
           <!-- What brought it down, each named (`BR-032`, `D-163`, `D-189`). -->
           <div
             v-if="reductions.promotion"
@@ -1406,7 +1412,7 @@ async function askAgain(): Promise<void> {
           v-else
           type="button"
           data-confirm
-          class="flex min-h-[4.5rem] w-full items-center justify-between gap-3 px-[22px] transition duration-200 ease-rpos disabled:cursor-not-allowed"
+          class="flex min-h-[4.5rem] w-full items-center [@media(max-height:640px)]:min-h-14 justify-between gap-3 px-[22px] transition duration-200 ease-rpos disabled:cursor-not-allowed"
           :class="
             canConfirm || busy
               ? 'bg-primary text-primary-contrast hover:brightness-110'

@@ -34,7 +34,8 @@ Refs: FR-11.1, FR-11.2, BR-032, BR-033, BR-034, BR-035, D-163
 from datetime import timedelta
 
 import frappe
-from frappe.utils import cint, flt, get_datetime, getdate, nowtime
+from frappe import _
+from frappe.utils import cint, flt, formatdate, get_datetime, getdate, nowtime
 
 #: Columns of `Restaurant Promotion` the engine reads. Named so a schema change
 #: that drops one fails here rather than silently evaluating to nothing.
@@ -590,7 +591,7 @@ def offers_for(order) -> list[dict]:
 	]
 
 
-def _coupon_waiting(coupon: str, applied: list) -> dict | None:
+def _coupon_waiting(order, applied: list) -> dict | None:
 	"""The coupon's offer when it is on the bill and has not landed yet (`D-435`).
 
 	A free-item coupon gives nothing until that item is ordered (`D-175`): the
@@ -599,12 +600,15 @@ def _coupon_waiting(coupon: str, applied: list) -> dict | None:
 	So the bill names the offer it is waiting on, and the item that will be free.
 	``None`` once the offer has landed: the reduction row says it from then on.
 	"""
-	promotion = frappe.db.get_value("POS Coupon", coupon, "promotion")
+	promotion = frappe.db.get_value("POS Coupon", order.coupon, "promotion")
 	if not promotion or promotion in {row.name for row in applied}:
 		return None
 
 	offer = frappe.get_cached_value(
-		"Restaurant Promotion", promotion, ["title", "title_ar", "promotion_type", "free_item"], as_dict=True
+		"Restaurant Promotion",
+		promotion,
+		["title", "title_ar", "promotion_type", "free_item", "min_order_amount"],
+		as_dict=True,
 	)
 	if not offer:
 		return None
@@ -615,6 +619,8 @@ def _coupon_waiting(coupon: str, applied: list) -> dict | None:
 		else None
 	)
 	return {
+		# What the bill must reach, while it has not (`D-475`).
+		"minimum": 0 if _meets_minimum(offer, _before_offers(order)) else flt(offer.min_order_amount),
 		"title": offer.title or "",
 		"title_ar": offer.title_ar or "",
 		"free_item": (free.item_name or "") if free else "",
@@ -671,7 +677,7 @@ def on_the_bill(order) -> dict:
 				"name": order.coupon,
 				"code": coupon.coupon_code,
 				"campaign": coupon.campaign or "",
-				"waiting": _coupon_waiting(order.coupon, applied),
+				"waiting": _coupon_waiting(order, applied),
 			}
 			if coupon
 			else None
@@ -724,6 +730,25 @@ def _unlocked(promotion, order) -> bool:
 	from restaurant_pos.utils import coupons
 
 	return coupons.unlocks(order, promotion.name)
+
+
+def assert_running(promotion: str) -> None:
+	"""Refuse an offer nothing on the bill can bring to life today (`D-475`).
+
+	A coupon went on for an offer that ended last month, and the bill said only
+	that it had not landed yet. What the cashier can still change — the items, the
+	customer, a minimum — is not refused: the bill waits for it.
+	"""
+	offer = frappe.get_cached_doc("Restaurant Promotion", promotion)
+	moment = get_datetime()
+	if not offer.is_active:
+		frappe.throw(_("The offer behind this coupon is not running."))
+	if offer.valid_to and getdate(moment) > getdate(offer.valid_to):
+		frappe.throw(_("The offer behind this coupon ended on {0}.").format(formatdate(offer.valid_to)))
+	if not _within_dates(offer, moment):
+		frappe.throw(_("The offer behind this coupon starts on {0}.").format(formatdate(offer.valid_from)))
+	if not (_on_this_weekday(offer, moment) and _within_hours(offer)):
+		frappe.throw(_("The offer behind this coupon does not run at this day or hour."))
 
 
 def _within_dates(promotion, moment) -> bool:

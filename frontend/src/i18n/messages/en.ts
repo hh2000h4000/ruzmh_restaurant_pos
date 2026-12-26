@@ -508,6 +508,7 @@ export const messages = {
   "panel.swipeHint": "Swipe a line aside to remove it.",
   "panel.covers": "Guests",
   "panel.couponFreeItem": "Coupon {code}: {item} free — add it to the order",
+  "panel.couponMinimum": "Coupon {code}: {offer} — works once the bill reaches {amount}",
   "panel.couponNotYet": "Coupon {code}: {offer} — not on this bill yet",
   "line.sentLocked": "The kitchen already has this line. Void it to take it off the bill.",
   "totals.subtotal": "Subtotal",

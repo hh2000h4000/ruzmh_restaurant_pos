@@ -30,7 +30,7 @@ describe("the letter pad", () => {
   it("is drawn on the Windows till, which raises no keyboard in kiosk mode", () => {
     device("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/129.0", 10);
 
-    expect(pad().findAll("button")).toHaveLength(38);
+    expect(pad().findAll("button")).toHaveLength(39);
   });
 
   it("is not drawn on an Android phone or tablet", () => {
@@ -50,7 +50,7 @@ describe("the letter pad", () => {
     // what the guide shows.
     device("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15", 0);
 
-    expect(pad().findAll("button")).toHaveLength(38);
+    expect(pad().findAll("button")).toHaveLength(39);
   });
 
   it("lays its keys out as a keyboard: digits, then Q, A and Z rows", () => {
@@ -61,6 +61,6 @@ describe("the letter pad", () => {
       .findAll("button")
       .map((button) => button.text().trim())
       .join("");
-    expect(keys.startsWith("1234567890QWERTYUIOPASDFGHJKLZXCVBNMc")).toBe(true);
+    expect(keys.startsWith("1234567890QWERTYUIOPASDFGHJKLZXCVBNM-c")).toBe(true);
   });
 });

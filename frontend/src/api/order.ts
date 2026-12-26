@@ -52,9 +52,9 @@ export interface PromotionOnBill {
     campaign: string;
     /**
      * Its offer while it has not landed (`D-435`) — a free item nobody has
-     * ordered yet. `null` once it has; the reduction row says it from then.
+     * ordered yet, a minimum not reached. `null` once it has; the reduction row says it from then.
      */
-    waiting?: { title: string; title_ar: string; free_item: string; free_item_ar: string } | null;
+    waiting?: { title: string; title_ar: string; free_item: string; free_item_ar: string; minimum?: number } | null;
   } | null;
 }
 

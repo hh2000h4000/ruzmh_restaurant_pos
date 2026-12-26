@@ -3,6 +3,7 @@ import { computed } from "vue";
 
 import { reductionsOn, type OrderDetail, type OrderLine } from "@/api/order";
 import AppIcon from "@/components/AppIcon.vue";
+import CouponWaiting from "@/components/order/CouponWaiting.vue";
 import OrderLineRow from "@/components/order/OrderLineRow.vue";
 import { formatNumber, pick, t } from "@/i18n";
 import { useSessionStore } from "@/stores/session";
@@ -89,17 +90,6 @@ const answered = computed(() => {
     .filter((field) => String(data[field.label] ?? "").trim() !== "")
     .map((field) => `${pick(field.label_ar, field.label)} ${data[field.label]}`)
     .join(" · ");
-});
-
-/** A coupon on the bill whose offer has not landed yet (`D-435`). */
-const couponWaiting = computed(() => {
-  const coupon = props.order?.coupon;
-  const waiting = coupon?.waiting;
-  if (!coupon || !waiting) return "";
-  const item = pick(waiting.free_item_ar, waiting.free_item);
-  return item
-    ? t("panel.couponFreeItem", { code: coupon.code, item })
-    : t("panel.couponNotYet", { code: coupon.code, offer: pick(waiting.title_ar, waiting.title) });
 });
 
 /** Where this order is: the table if it sits at one, else nothing to say. */
@@ -279,20 +269,14 @@ function money(value: number | undefined): string {
     -->
     <div>
       <dl
-        v-if="couponWaiting || (!paying && (reductions.promotion || reductions.loyalty || reductions.discount))"
+        v-if="!paying && (order?.coupon?.waiting || reductions.promotion || reductions.loyalty || reductions.discount)"
         class="space-y-2 border-t border-line px-[22px] py-3 text-sm"
       >
         <!-- Accepted, and giving nothing yet: said, or the cashier cannot tell
              the code went on at all (`D-435`). -->
+        <CouponWaiting :coupon="order?.coupon" />
         <div
-          v-if="couponWaiting"
-          data-coupon-waiting
-          class="text-muted"
-        >
-          <dt>{{ couponWaiting }}</dt>
-        </div>
-        <div
-          v-if="!paying && reductions.promotion"
+          v-if="reductions.promotion"
           class="flex justify-between gap-3 text-status-available"
         >
           <dt class="truncate">
@@ -304,7 +288,7 @@ function money(value: number | undefined): string {
         </div>
         <!-- The guest's own points, apart from any discount (`D-189`). -->
         <div
-          v-if="!paying && reductions.loyalty"
+          v-if="reductions.loyalty"
           class="flex justify-between gap-3 text-status-available"
         >
           <dt>{{ t("totals.loyalty") }}</dt>
@@ -313,7 +297,7 @@ function money(value: number | undefined): string {
           </dd>
         </div>
         <div
-          v-if="!paying && reductions.discount"
+          v-if="reductions.discount"
           class="flex justify-between text-status-available"
         >
           <dt>{{ t("totals.discount") }}</dt>

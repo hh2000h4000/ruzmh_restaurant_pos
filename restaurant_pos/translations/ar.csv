@@ -411,6 +411,9 @@ This coupon does not start until {0}.,هذا الكوبون يبدأ من {0}.
 This coupon expired on {0}.,هذا الكوبون انتهى في {0}.
 This coupon has been used already.,هذا الكوبون استُخدم من قبل.
 The offer behind this coupon is not running.,العرض اللي وراء هذا الكوبون موقوف.
+The offer behind this coupon ended on {0}.,العرض اللي وراء هذا الكوبون انتهى في {0}.
+The offer behind this coupon starts on {0}.,العرض اللي وراء هذا الكوبون يبدأ من {0}.
+The offer behind this coupon does not run at this day or hour.,العرض اللي وراء هذا الكوبون ما يشتغل في هذا اليوم أو هذي الساعة.
 Generate between 1 and {0} coupons.,ولّد من 1 إلى {0} كوبون.
 Promotion {0} does not exist.,العرض {0} غير موجود.
 Staff Sales,مبيعات الموظفين

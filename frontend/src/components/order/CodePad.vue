@@ -53,9 +53,10 @@ const shown = !hasOwnKeyboard();
  * **The keyboard's own rows** (`D-382`): digits on top, then Q to P, A to L and
  * Z to M — the order every cashier's thumb already knows from the phone in
  * their pocket. It was A to Z in rows of nine, which nobody has typed on, so
- * every letter was a search.
+ * every letter was a search. The dash is there because a prefix may carry one
+ * (`RM-10001`, `D-475`).
  */
-const ROWS = ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].map((row) => [...row]);
+const ROWS = ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM-"].map((row) => [...row]);
 
 function press(key: string): void {
   if (props.maxLength && props.value.length >= props.maxLength) return;

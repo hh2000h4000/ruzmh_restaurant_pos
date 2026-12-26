@@ -34,14 +34,15 @@ def attach(order, code: str) -> dict:
 	The refusals are deliberately specific — an expired code and a used-up code
 	are different problems and the cashier can do something about each.
 	"""
+	from restaurant_pos.utils import promotions
+
 	coupon = find(code)
 	if not coupon:
 		frappe.throw(_("No coupon with that code."))
 
 	_assert_usable(coupon)
 
-	if not frappe.db.get_value("Restaurant Promotion", coupon.promotion, "is_active"):
-		frappe.throw(_("The offer behind this coupon is not running."))
+	promotions.assert_running(coupon.promotion)
 
 	_set(order, coupon.name)
 	return {field: coupon.get(field) for field in SUMMARY}

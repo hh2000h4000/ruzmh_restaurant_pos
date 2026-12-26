@@ -1,14 +1,16 @@
 ## Restaurant POS (RPOS)
 
-A restaurant point of sale built natively on the Frappe Framework / ERPNext v15:
+A restaurant point of sale built natively on the Frappe Framework / ERPNext v16:
 a Vue 3 till, kitchen tickets and receipts, shifts and drawers, returns,
 promotions, coupons, gift cards, loyalty points, and one aggregated posting to
 the books when the day is closed.
 
 ### Requirements
 
-- A working bench with **Frappe v15** and **ERPNext v15** installed on the site
-- Python 3.10+
+- A working bench with **Frappe 16.65+**, **ERPNext 16.63+** and **Frappe HR 16.60+** installed on the site
+- Python 3.14
+
+On ERPNext 15, use the [version-15 branch](https://github.com/hh2000h4000/ruzmh_restaurant_pos/tree/version-15).
 
 The till's screen comes already built with the app, so the server compiles
 nothing and needs no extra memory for it.
@@ -21,7 +23,7 @@ Replace `your-site` with the name of your site.
 **1. Get the app**
 
 ```bash
-bench get-app https://github.com/hh2000h4000/ruzmh_restaurant_pos.git
+bench get-app --branch main https://github.com/hh2000h4000/ruzmh_restaurant_pos.git
 ```
 
 The repository is private: when asked, enter your GitHub username, and a

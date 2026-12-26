@@ -80,7 +80,9 @@ def assert_mutable(order) -> None:
 	no shift open a cashier may look at yesterday's bills and change nothing.
 	"""
 	if order.status in FINAL_STATES:
-		frappe.throw(_("Order {0} is {1} and can no longer be modified.").format(order.name, _(order.status)))
+		frappe.throw(
+			_("Order {0} is {1} and can no longer be modified.").format(order.name, _status(order.status))
+		)
 
 	# Lazy: `shift` reads `payment`, and `payment` reads this module.
 	from restaurant_pos.utils import shift as shift_service
@@ -102,12 +104,19 @@ def assert_mutable(order) -> None:
 # started all this — paying a held draft with no shift open — stays closed.
 
 
+def _status(status: str) -> str:
+	"""A bill's status in the reader's language: `closed` also names a shift, so it is asked for by its own."""
+	return _(status, context="Restaurant Order")
+
+
 def assert_transition(order, new_status: str) -> None:
 	if new_status == order.status:
 		return
 
 	if new_status not in TRANSITIONS.get(order.status, set()):
-		frappe.throw(_("An order cannot go from {0} to {1}.").format(_(order.status), _(new_status)))
+		frappe.throw(
+			_("An order cannot go from {0} to {1}.").format(_status(order.status), _status(new_status))
+		)
 
 
 def authorise(action: str, override_token: str | None = None) -> str | None:
@@ -524,9 +533,7 @@ def add_item(
 	assert_mutable(order)
 	# BR-044 — the bill stops growing when the shift it belongs to closes.
 
-	if flt(qty) <= 0:
-		frappe.throw(_("Quantity must be greater than zero."))
-
+	assert_quantity(qty)
 	details = _load_item(item)
 	# `D-321` — a branch that enforces its stock refuses the bottle it has not got.
 	availability.assert_can_sell(order, item, qty)
@@ -535,6 +542,7 @@ def add_item(
 	)
 	_assert_addons_in_stock(order, resolved_modifiers, qty)
 	unit_rate = _resolve_rate(order, item, rate)
+	assert_quantity(qty, unit_rate)
 
 	route = routing.resolve_route(
 		item,
@@ -558,6 +566,7 @@ def add_item(
 	)
 
 	if row:
+		assert_quantity(flt(row.qty) + flt(qty))
 		row.qty = flt(row.qty) + flt(qty)
 		row.amount = totals.line_amount(unit_rate, row.qty, modifier_delta)
 	else:
@@ -593,6 +602,23 @@ def add_item(
 	)
 
 	return row
+
+
+#: What one line can hold (`D-466`). Three decimals, as the field keeps, so food
+#: sold by weight fits; and far above the screen's 99, which joined adds pass.
+MIN_QTY = 0.001
+MAX_QTY = 9999
+
+
+def assert_quantity(qty, rate: float = 0.0) -> None:
+	"""The one bound on a line's quantity. Written as *not between* so that a value
+	which is no number at all is refused too."""
+	if not flt(qty) > 0:
+		frappe.throw(_("Quantity must be greater than zero."))
+	if not MIN_QTY <= flt(qty) <= MAX_QTY:
+		frappe.throw(_("Quantity must be between {0} and {1}.").format(MIN_QTY, MAX_QTY))
+	if flt(rate) > 0 and not totals.line_amount(rate, qty):
+		frappe.throw(_("That quantity is too small to have a price."))
 
 
 def _same_line(order, *, item, rate, modifiers, notes, course, production_center):
@@ -841,12 +867,11 @@ def set_item_qty(order, *, item_idx: int, qty: float) -> dict:
 	assert_mutable(order)
 	# BR-044 — raising a quantity is adding food, and it obeys the same rule.
 
-	if flt(qty) <= 0:
-		frappe.throw(_("Quantity must be greater than zero."))
-
 	row = next((line for line in order.items if line.idx == cint(item_idx)), None)
 	if not row:
 		frappe.throw(_("Row #{0} is not on this order.").format(item_idx))
+
+	assert_quantity(qty, row.rate)
 
 	if row.status != "pending":
 		frappe.throw(
@@ -1043,17 +1068,8 @@ def move_items(source, target, rows: list[dict], *, override_token: str | None =
 	if source.order_type != target.order_type:
 		frappe.throw(_("Both bills must be the same order type to move items between them."))
 
-	# An order-level discount has no honest share. `02` §233 settled the same
-	# question for returns — "never split by ratio: a bill paid two ways has no
-	# right answer for one returned" — and it is the same arithmetic here. The
-	# cashier lifts the discount, splits, and applies it again where it belongs.
 	for bill in (source, target):
-		if flt(bill.discount_amount):
-			frappe.throw(
-				_("Remove the discount on {0} before moving items — a discount cannot be split.").format(
-					bill.name
-				)
-			)
+		_assert_no_typed_reduction(bill)
 
 	authorise("can_split_bill", override_token)
 
@@ -1121,6 +1137,26 @@ def move_items(source, target, rows: list[dict], *, override_token: str | None =
 	return {"source": source.name, "target": target.name, "items": moved}
 
 
+def _assert_no_typed_reduction(bill) -> None:
+	"""A reduction a person put on the whole bill has no honest share (BR-067).
+
+	`02` §233 settled the same question for returns — "never split by ratio: a
+	bill paid two ways has no right answer for one returned". The cashier lifts
+	it, splits, and applies it again where it belongs.
+
+	**Not the shop's own offers** (`D-466`). `discount_amount` carries those too,
+	and reading it refused every bill an automatic offer had touched, asking the
+	cashier to remove what they cannot. An offer is worked out again on each bill.
+	"""
+	typed = bill.discount_type and flt(bill.discount_value)
+	if typed or bill.chosen_promotion or bill.loyalty_points or bill.reward_points:
+		frappe.throw(
+			_("Remove the discount on {0} before moving items — a discount cannot be split.").format(
+				bill.name
+			)
+		)
+
+
 def _resolve_line(source, spec: dict):
 	"""Find the line a spec names and check it may move. Changes nothing."""
 	idx = cint(spec.get("idx"))
@@ -1175,31 +1211,24 @@ def preview_split(source, rows: list[dict]) -> dict:
 	move itself would refuse, at the moment the cashier taps rather than after
 	they have arranged the whole bill.
 	"""
-	picked = [_resolve_line(source, spec) for spec in (rows or [])]
-	moving = {id(row): qty for row, qty in picked}
+	# **The move itself, on two copies nobody saves** (`D-466`): an offer is worked
+	# out again on each side, so a sum of line amounts is not what they will pay.
+	staying = frappe.get_doc(source.as_dict())
+	going = frappe.new_doc("Restaurant Order")
+	for field in ("order_type", "branch", "section", "pos_profile", "restaurant_shift", "opened_at"):
+		going.set(field, source.get(field))
+	_apply_customer(going, frappe.get_cached_doc("Restaurant Order Type", source.order_type), None)
 
-	staying, going = [], []
-	for line in source.items:
-		if line.status == "void":
-			continue
+	for row, qty in [_resolve_line(staying, spec) for spec in (rows or [])]:
+		_carry_line(staying, going, row, qty)
 
-		qty = flt(line.qty)
-		moved = flt(moving.get(id(line), 0))
-		per_unit = flt(line.amount) / qty if qty else 0.0
+	return {"source": _figures(staying), "target": _figures(going)}
 
-		if moved:
-			going.append(totals.money(per_unit * moved))
-		if qty - moved:
-			staying.append(totals.money(per_unit * (qty - moved)))
 
-	pricing = totals.pricing_inputs(source.pos_profile)
-
+def _figures(bill) -> dict:
+	totals.calculate(bill)
 	return {
-		# The discount is deliberately not carried into either side: a bill
-		# carrying one cannot be split at all (`BR-067`), so previewing it as if
-		# it could would show a figure the confirm button will refuse.
-		"source": totals.compute(staying, None, 0, pricing),
-		"target": totals.compute(going, None, 0, pricing),
+		field: flt(bill.get(field)) for field in ("subtotal", "discount_amount", "tax_amount", "total_amount")
 	}
 
 
@@ -1239,6 +1268,14 @@ def merge_orders(source, target, **kwargs) -> dict:
 	rows = [{"idx": row.idx} for row in source.items if row.status != "void"]
 	if not rows:
 		frappe.throw(_("There is nothing on {0} to merge.").format(source.name))
+
+	# The emptied bill is cancelled, and its coupon would go with it unsaid.
+	if source.coupon:
+		frappe.throw(
+			_("Bill #{0} carries a coupon. Remove it, merge, then enter it on bill #{1}.").format(
+				source.daily_number, target.daily_number
+			)
+		)
 
 	result = move_items(source, target, rows, **kwargs)
 

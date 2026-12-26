@@ -301,7 +301,7 @@ async function saveAddress(): Promise<void> {
         </button>
       </div>
 
-      <p class="mb-3 text-sm text-muted">
+      <p class="mb-3 text-sm text-muted [@media(max-height:800px)]:hidden">
         {{ t("customer.body") }}
       </p>
 
@@ -324,7 +324,7 @@ async function saveAddress(): Promise<void> {
 
       <!-- The results box keeps its height whether it is empty, loading or
            full, so the pad below it does not jump under the finger. -->
-      <div class="mb-3 max-h-56 min-h-[7rem] overflow-y-auto rounded-rpos bg-background">
+      <div class="mb-3 max-h-56 min-h-[7rem] overflow-y-auto [@media(max-height:800px)]:h-24 [@media(max-height:800px)]:min-h-0 rounded-rpos bg-background">
         <button
           v-for="row in results"
           :key="row.name"
@@ -392,7 +392,7 @@ async function saveAddress(): Promise<void> {
       </button>
 
       <DigitPad
-        class="mb-4"
+        class="mb-4 [@media(max-height:800px)]:gap-2"
         :value="digits"
         :max-length="14"
         @update="term = $event"

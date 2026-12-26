@@ -69,8 +69,11 @@ const modifiers = computed(() =>
     .join(t("common.listSeparator")),
 );
 
+/** Joined adds take a line past the picker's 99; a press must not drop it back (`D-466`). */
+const ceiling = computed(() => Math.max(99, props.line?.qty ?? 0));
+
 function bump(by: number): void {
-  qty.value = Math.min(99, Math.max(1, qty.value + by));
+  qty.value = Math.min(ceiling.value, Math.max(1, qty.value + by));
 }
 
 /** Keep what changed; with nothing changed, Done is just a way out. */
@@ -134,7 +137,7 @@ function done(): void {
               <button
                 type="button"
                 class="grid h-14 w-14 place-items-center rounded bg-background text-content disabled:opacity-40"
-                :disabled="qty >= 99 || busy"
+                :disabled="qty >= ceiling || busy"
                 :aria-label="t('picker.qtyMore')"
                 @click="bump(1)"
               >

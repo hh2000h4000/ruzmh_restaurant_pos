@@ -104,11 +104,11 @@ function choose(action: OrderAction): void {
         <span class="max-sm:sr-only">{{ t("order.more") }}</span>
       </button>
 
-      <!-- On a phone the trigger sits at the row's far end, so the sheet opens
-           back across the screen from that edge instead of off it. -->
+      <!-- The trigger is always the row's last, so the sheet opens back across
+           the screen from that edge instead of off it. -->
       <div
         v-if="menuOpen"
-        class="absolute top-full z-20 mt-2 w-64 overflow-hidden rounded-rpos border border-line bg-surface shadow-lift max-sm:end-0"
+        class="absolute top-full z-20 mt-2 w-64 overflow-hidden rounded-rpos border border-line bg-surface shadow-lift end-0"
       >
         <button
           v-for="action in more"

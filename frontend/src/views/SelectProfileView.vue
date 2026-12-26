@@ -175,7 +175,7 @@ function nextScreen(): string | { name: string } {
 
         <button
           type="submit"
-          class="min-h-tap rounded-rpos bg-primary px-4 py-3 font-medium text-on-primary disabled:opacity-60"
+          class="min-h-tap rounded-rpos bg-primary px-4 py-3 font-medium text-primary-contrast disabled:opacity-60"
           :disabled="busy || !code"
         >
           {{ busy ? t("common.loading") : t("setup.pair") }}

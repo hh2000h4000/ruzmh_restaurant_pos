@@ -102,7 +102,7 @@ describe("OrderActionBar on a phone", () => {
     expect(wrapper.classes()).toContain("max-sm:flex-nowrap");
 
     await wrapper.get("[aria-expanded]").trigger("click");
-    expect(wrapper.get("[aria-expanded] + div").classes()).toContain("max-sm:end-0");
+    expect(wrapper.get("[aria-expanded] + div").classes()).toContain("end-0");
     wrapper.unmount();
   });
 });

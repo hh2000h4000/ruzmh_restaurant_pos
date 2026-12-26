@@ -220,8 +220,10 @@ function choose(where: "order" | "floor" | "reprint"): void {
     <!-- `shrink-0`, and no `truncate`: a half-read order number is no use to
          anybody, so this column takes what it needs (`D-060`). The date under
          it is reference, and rides at `meta` — mono digits, where 12px stays
-         legible in a way an Arabic word would not. -->
-    <div class="hidden min-w-0 flex-1 shrink-0 md:block">
+         legible in a way an Arabic word would not.
+         Off between 1024 and 1200, like the cashier: the open bill sits beside
+         the list there, and what is left cannot hold it and the type (`D-466`). -->
+    <div class="hidden min-w-max flex-1 shrink-0 md:block lg:hidden min-[1200px]:block">
       <p class="rpos-numeric whitespace-nowrap text-[15px] tracking-[0.2px] text-content">
         {{ documentNumber }}
       </p>
@@ -233,9 +235,9 @@ function choose(where: "order" | "floor" | "reprint"): void {
     <!-- Type and status ride together: both answer "what kind of thing is this
          row", and splitting them into two labelled columns was two captions for
          one idea. -->
-    <div class="hidden shrink-0 items-center gap-3 sm:flex">
+    <div class="hidden min-w-0 items-center gap-3 sm:flex">
       <span
-        class="max-w-[160px] truncate rounded-full border border-line bg-background px-3.5 py-[7px] text-xs text-subtle"
+        class="min-w-0 max-w-[160px] truncate rounded-full border border-line bg-background px-3 py-[7px] text-xs text-subtle"
       >
         {{ whereLabel(order) }}
       </span>
@@ -265,7 +267,7 @@ function choose(where: "order" | "floor" | "reprint"): void {
     <!-- The avatar circle went here (`D-060`). It was `aria-hidden` decoration
          beside the name it decorated, and it cost fifty pixels the order number
          needed. -->
-    <div class="hidden min-w-[108px] shrink-0 lg:block">
+    <div class="hidden min-w-[68px] max-w-[108px] shrink-0 min-[1200px]:block">
       <p class="truncate text-xs font-medium text-content">
         {{ order.cashier_name }}
       </p>
@@ -276,7 +278,7 @@ function choose(where: "order" | "floor" | "reprint"): void {
 
     <button
       type="button"
-      class="relative z-10 grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted transition-colors duration-100 ease-rpos hover:bg-background"
+      class="relative z-10 ms-auto grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted transition-colors duration-100 ease-rpos hover:bg-background"
       :aria-label="t('card.options')"
       :aria-expanded="menuOpen"
       @click="menuOpen = !menuOpen"

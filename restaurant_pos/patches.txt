@@ -27,3 +27,4 @@ restaurant_pos.patches.v1_0.terminal_form_in_its_own_tab
 restaurant_pos.patches.v1_0.grant_can_move_drawer_cash
 restaurant_pos.patches.v1_0.coupon_sales_totals_itself
 restaurant_pos.patches.v1_0.reports_total_themselves
+restaurant_pos.patches.v1_0.reports_open_for_their_roles

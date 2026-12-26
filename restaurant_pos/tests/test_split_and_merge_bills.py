@@ -150,7 +150,7 @@ class MovingLinesBetweenBills(OrderTestBase):
 		§233 applies to returns."""
 		source = self._bill(2)
 		target = self._bill(1)
-		frappe.db.set_value("Restaurant Order", source.name, "discount_amount", 5)
+		frappe.db.set_value("Restaurant Order", source.name, {"discount_type": "amount", "discount_value": 5})
 		source.reload()
 
 		with self.assertRaises(frappe.ValidationError):

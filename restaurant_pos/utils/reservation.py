@@ -287,7 +287,11 @@ def save(data: dict, *, branch: str) -> dict:
 		if doc.branch != branch:
 			frappe.throw(_("Reservation {0} is not in this branch.").format(name))
 		if doc.status not in EXPECTED:
-			frappe.throw(_("This reservation is {0} and can no longer be changed.").format(_(doc.status)))
+			frappe.throw(
+				_("This reservation is {0} and can no longer be changed.").format(
+					_(doc.status, context="Restaurant Reservation")
+				)
+			)
 
 	phone = (data.get("phone") or "").strip()
 	doc.update(
@@ -353,7 +357,11 @@ def seat(name: str, *, pos_profile: str, order_type: str, table: str | None = No
 
 	doc = frappe.get_doc(DOCTYPE, name)
 	if doc.status not in EXPECTED:
-		frappe.throw(_("This reservation is {0} and can no longer be changed.").format(_(doc.status)))
+		frappe.throw(
+			_("This reservation is {0} and can no longer be changed.").format(
+				_(doc.status, context="Restaurant Reservation")
+			)
+		)
 
 	if getdate(doc.reservation_date) != getdate(now_datetime()):
 		frappe.throw(_("This reservation is for {0}, not today.").format(doc.reservation_date))
@@ -415,7 +423,11 @@ def no_show(name: str) -> dict:
 def _expected(name: str):
 	doc = frappe.get_doc(DOCTYPE, name)
 	if doc.status not in EXPECTED:
-		frappe.throw(_("This reservation is {0} and can no longer be changed.").format(_(doc.status)))
+		frappe.throw(
+			_("This reservation is {0} and can no longer be changed.").format(
+				_(doc.status, context="Restaurant Reservation")
+			)
+		)
 	return doc
 
 

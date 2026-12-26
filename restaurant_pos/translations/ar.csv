@@ -1823,3 +1823,13 @@ This gift card was used a moment ago. Nothing has been charged — try again.,ب
 "This coupon has been used on another bill. Take it off, then take the payment.",هذا الكوبون انصرف على فاتورة ثانية. شيله من الفاتورة وبعدها ادفع.
 Sizes and Extras Are Paid,الحجم الأكبر والإضافات بفلوس,Restaurant Promotion
 "On, the item's own price is free and the guest pays for a larger size or paid extras. Off, all of it is free.",إذا فعّلته، سعر الصنف الأساسي مجاني والزبون يدفع فرق الحجم الأكبر والإضافات. وإذا تركته، كله مجاني.
+draft,مسودة,Restaurant Order
+active,نشط,Restaurant Order
+in_kitchen,في المطبخ,Restaurant Order
+pending_payment,ينتظر الدفع,Restaurant Order
+closed,مقفول,Restaurant Order
+cancelled,ملغى,Restaurant Order
+Quantity must be between {0} and {1}.,الكمية لازم تكون بين {0} و{1}.,
+That quantity is too small to have a price.,الكمية صغيرة جداً وما يطلع لها سعر.,
+A bill is split between {0} people at most.,الفاتورة تنقسم على {0} شخص كحد أقصى.,
+"Bill #{0} carries a coupon. Remove it, merge, then enter it on bill #{1}.",الفاتورة رقم {0} عليها كوبون. شيله وادمج ثم أدخله على الفاتورة رقم {1}.,

@@ -121,7 +121,7 @@ async function join(): Promise<void> {
       {{ failure }}
     </p>
 
-    <div class="grid grid-cols-3 gap-3 h-[55vh]">
+    <div class="grid h-[55vh] grid-cols-3 gap-3 max-sm:h-auto max-sm:grid-cols-1 max-sm:[&>*]:max-h-[40vh]">
       <BillCard
         :title="`#${order?.daily_number ?? ''}`"
         :subtitle="t('join.keeps')"
@@ -168,26 +168,28 @@ async function join(): Promise<void> {
       />
     </div>
 
-    <div class="mt-4 flex gap-2">
-      <button
-        type="button"
-        class="min-h-tap flex-1 rounded-rpos border border-line"
-        @click="emit('close')"
-      >
-        {{ t("action.back") }}
-      </button>
-      <button
-        type="button"
-        class="min-h-tap flex-1 rounded-rpos bg-primary font-medium text-primary-contrast disabled:opacity-50"
-        :disabled="!chosen || busy"
-        @click="join"
-      >
-        {{
-          chosen
-            ? t("join.confirm", { from: String(chosen.daily_number), into: String(order?.daily_number ?? "") })
-            : t("join.title")
-        }}
-      </button>
-    </div>
+    <template #footer>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          class="min-h-tap flex-1 rounded-rpos border border-line"
+          @click="emit('close')"
+        >
+          {{ t("action.back") }}
+        </button>
+        <button
+          type="button"
+          class="min-h-tap flex-1 rounded-rpos bg-primary font-medium text-primary-contrast disabled:opacity-50"
+          :disabled="!chosen || busy"
+          @click="join"
+        >
+          {{
+            chosen
+              ? t("join.confirm", { from: String(chosen.daily_number), into: String(order?.daily_number ?? "") })
+              : t("join.title")
+          }}
+        </button>
+      </div>
+    </template>
   </BaseDialog>
 </template>

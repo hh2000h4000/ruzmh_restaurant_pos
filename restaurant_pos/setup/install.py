@@ -1050,6 +1050,24 @@ ERPNEXT_PERMISSIONS = {
 }
 
 
+#: Who may *pick* a branch or a warehouse in a report's filter (`D-466`). Frappe
+#: refuses the whole report when its reader may not select what they filtered by,
+#: so a manager read Daily Sales for every branch and was refused for one.
+#: ``select`` only: the name in a list, not the record.
+REPORT_FILTERS = {
+	"Branch": (
+		"Restaurant Admin",
+		"Restaurant Manager",
+		"POS Manager",
+		"Accounts Manager",
+		"Accounts User",
+	),
+	"Warehouse": ("Restaurant Admin", "Restaurant Manager", "Accounts Manager"),
+	"Stock Reconciliation": ("Restaurant Admin", "Restaurant Manager", "Accounts Manager"),
+	"Loyalty Program": ("Accounts Manager", "Accounts User"),
+}
+
+
 def grant_erpnext_permissions() -> None:
 	"""Give the POS roles the ERPNext rights their work requires.
 
@@ -1058,11 +1076,14 @@ def grant_erpnext_permissions() -> None:
 	"""
 	from frappe.permissions import add_permission, update_permission_property
 
-	for doctype, rights in ERPNEXT_PERMISSIONS.items():
+	grants = [(doctype, rights, INVOICING_ROLES) for doctype, rights in ERPNEXT_PERMISSIONS.items()]
+	grants += [(doctype, {"select": 1}, roles) for doctype, roles in REPORT_FILTERS.items()]
+
+	for doctype, rights, roles in grants:
 		if not frappe.db.exists("DocType", doctype):
 			continue
 
-		for role in INVOICING_ROLES:
+		for role in roles:
 			if not frappe.db.exists("Role", role):
 				continue
 

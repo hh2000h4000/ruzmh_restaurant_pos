@@ -27,6 +27,9 @@ CURRENCY_PRECISION = 2
 DEFAULT_CURRENCY = "SAR"
 SAUDI_ROUNDING_STEP = 0.05
 
+#: The till offers up to six; this only stops a number no table has (`D-466`).
+MAX_WAYS = 100
+
 
 def round_to_step(amount, currency: str = DEFAULT_CURRENCY) -> float:
 	"""Apply the currency's cash rounding step (BR-024).
@@ -81,6 +84,8 @@ def split_evenly(total, ways: int, currency: str = DEFAULT_CURRENCY) -> list[flo
 	ways = int(ways or 0)
 	if ways < 1:
 		frappe.throw(_("A bill is split between one person or more."))
+	if ways > MAX_WAYS:
+		frappe.throw(_("A bill is split between {0} people at most.").format(MAX_WAYS))
 
 	# A currency with no step configured is settled to the last decimal place,
 	# so that is its step. Never zero: this divides by it.

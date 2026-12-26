@@ -247,7 +247,7 @@ function money(value: number): string {
         </button>
         <button
           type="button"
-          class="min-h-tap flex-1 rounded-rpos bg-primary font-semibold text-on-primary disabled:opacity-60"
+          class="min-h-tap flex-1 rounded-rpos bg-primary font-semibold text-primary-contrast disabled:opacity-60"
           :disabled="printing"
           @click="print"
         >

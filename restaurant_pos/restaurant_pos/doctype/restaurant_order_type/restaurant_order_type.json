@@ -259,7 +259,7 @@
  "index_web_pages_for_search": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-08-27 00:00:00.000000",
+ "modified": "2026-12-26 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "Restaurant Order Type",
@@ -339,6 +339,10 @@
    "share": 1,
    "submit": 0,
    "write": 0
+  },
+  {
+   "read": 1,
+   "role": "Accounts Manager"
   }
  ],
  "search_fields": "title,title_ar",

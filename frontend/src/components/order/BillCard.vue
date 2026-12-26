@@ -66,31 +66,31 @@ const emit = defineEmits<{ pick: [key: number] }>();
         v-for="line in lines"
         :key="line.key"
         :type="interactive ? 'button' : undefined"
-        class="flex w-full min-h-tap items-baseline gap-2 border-b border-line px-3 py-2 text-start last:border-b-0"
+        class="flex w-full min-h-tap items-baseline gap-2 max-sm:flex-wrap border-b border-line px-3 py-2 text-start last:border-b-0"
         :class="interactive ? 'hover:bg-surface' : ''"
         @click="interactive && emit('pick', line.key)"
       >
         <span class="rpos-numeric shrink-0 font-bold">{{ line.qty }}×</span>
-        <span class="min-w-0 flex-1">
+        <span class="min-w-0 flex-1 max-sm:basis-2/3">
           {{ line.name }}
           <span
             v-if="line.sent"
             class="ms-1 text-xs text-muted"
           >{{ t("split.inKitchen") }}</span>
         </span>
-        <span class="rpos-numeric shrink-0">{{ line.amount === null ? "—" : money(line.amount) }}</span>
+        <span class="rpos-numeric ms-auto shrink-0">{{ line.amount === null ? "—" : money(line.amount) }}</span>
       </component>
     </div>
 
     <footer class="border-t border-line px-3 py-2">
       <div
         v-if="tax !== null && tax !== undefined"
-        class="flex justify-between text-xs text-muted"
+        class="flex flex-wrap justify-between gap-x-2 text-xs text-muted"
       >
         <span>{{ t("pay.tax") }}</span>
         <span class="rpos-numeric">{{ money(tax) }}</span>
       </div>
-      <div class="flex justify-between font-bold">
+      <div class="flex flex-wrap justify-between gap-x-2 font-bold">
         <span>{{ t("pay.total") }}</span>
         <span class="rpos-numeric">{{ total === null || total === undefined ? "—" : money(total) }}</span>
       </div>

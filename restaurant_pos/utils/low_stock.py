@@ -228,11 +228,11 @@ def _tell(news: list) -> None:
 			link=f"/desk/query-report/{REPORT.replace(' ', '%20')}",
 		)
 
+	found = {}
 	for branch in frappe.get_all("Branch", pluck="name"):
 		here = places(branch)
-		rows = [row for row in news if row.warehouse in here]
-		if rows:
-			report_email.send_low_stock(branch, rows)
+		found[branch] = [row for row in news if row.warehouse in here]
+	report_email.send_low_stock(found)
 
 
 def _subject(news: list) -> str:

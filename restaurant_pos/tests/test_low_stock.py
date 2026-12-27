@@ -146,6 +146,48 @@ class ItIsSaidOnce(LowStockTestBase):
 			self.assertIn(code, detail)
 			self.assertIn(code, html)
 
+	def test_branches_on_one_store_room_are_one_mail_to_each_address(self):
+		"""Three branches, one shelf, one owner: it was three mails of one bag (`D-481`)."""
+		names = [BRANCH, "_Low A", "_Low B"]
+		needs = frappe.db.get_value(
+			"Branch", BRANCH, ["default_warehouse", "default_cost_center"], as_dict=True
+		)
+		for name in names[1:]:
+			frappe.get_doc({"doctype": "Branch", "branch": name, **needs}).insert(ignore_permissions=True)
+			self.addCleanup(frappe.delete_doc, "Branch", name, force=True, ignore_permissions=True)
+		for name, emails in zip(
+			names, ("owner@example.com", "Owner@example.com", "owner@example.com\nb@example.com"), strict=True
+		):
+			frappe.db.set_value("Branch", name, dict(zip(MAIL, (emails, 1, 0), strict=True)))
+		self._level(100000)
+
+		real = low_stock.places
+		shelf = {self.warehouse: names}
+		with (
+			patch.object(low_stock, "places", lambda branch=None: shelf if branch in names else real(branch)),
+			patch.object(report_email.frappe, "sendmail") as sendmail,
+		):
+			self._check()
+
+		sent = [call.kwargs for call in sendmail.call_args_list]
+		self.assertEqual(
+			sorted(email.lower() for mail in sent for email in mail["recipients"]),
+			["b@example.com", "owner@example.com"],
+			"nobody is written to twice",
+		)
+		for mail in sent:
+			self.assertEqual([row.item for row in mail["args"]["to_buy"]], [BEEF])
+		self.assertIn("_Low A", next(m for m in sent if "owner@example.com" in m["recipients"])["subject"])
+
+	def test_a_mail_of_two_store_rooms_says_which(self):
+		rows = [
+			frappe._dict(item_name="Milk", uom="Nos", warehouse=name, left=1, level=2, ordered=0, buy=5)
+			for name in ("Store A", "Store B")
+		]
+		template = frappe.get_template("templates/emails/rpos_low_stock_rows.html")
+		self.assertIn("Store B", template.render({"to_buy": rows}))
+		self.assertNotIn("Store A", template.render({"to_buy": rows[:1]}))
+
 	def test_a_branch_that_did_not_ask_gets_no_mail(self):
 		self._level(100000)
 		for emails, asked in (("owner@example.com", 0), ("", 1)):

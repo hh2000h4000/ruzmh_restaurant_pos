@@ -71,21 +71,42 @@ def send(*, branch: str, opening_entry: str | None = None, shift: str | None = N
 		frappe.log_error(title=f"RPOS report email for {opening_entry or shift}")
 
 
-def send_low_stock(branch: str, rows: list[dict]) -> None:
-	"""What just reached its level, to whoever this branch reports to (`D-479`)."""
-	wants = frappe.db.get_value("Branch", branch, ["rpos_report_emails", LOW_STOCK], as_dict=True)
-	if not wants or not wants.rpos_report_emails or not wants[LOW_STOCK]:
-		return
-	try:
-		frappe.sendmail(
-			recipients=addresses(wants.rpos_report_emails),
-			subject=f"نقص المخزون ({len(rows)}) · {branch}",
-			template="rpos_low_stock",
-			args={"branch": branch, "to_buy": rows},
-			add_unsubscribe_link=0,
-		)
-	except Exception:
-		frappe.log_error(title=f"RPOS low stock email for {branch}")
+def send_low_stock(found: dict[str, list]) -> None:
+	"""What just reached its level, to whoever each branch reports to (`D-479`).
+
+	**One mail to an address, however many of its branches it is about** (`D-481`):
+	branches selling from one store room ran out of the same bag, not of three.
+	"""
+	about: dict[str, list[str]] = {}
+	written = {}
+	for branch, rows in found.items():
+		wants = frappe.db.get_value("Branch", branch, ["rpos_report_emails", LOW_STOCK], as_dict=True)
+		if not rows or not wants or not wants[LOW_STOCK]:
+			continue
+		for email in addresses(wants.rpos_report_emails):
+			written.setdefault(email.lower(), email)
+			branches = about.setdefault(email.lower(), [])
+			if branch not in branches:
+				branches.append(branch)
+
+	# Those who hear of the same branches share a mail.
+	together: dict[tuple, list[str]] = {}
+	for email, branches in about.items():
+		together.setdefault(tuple(branches), []).append(written[email])
+
+	for branches, emails in together.items():
+		rows = list({(row.item, row.warehouse): row for branch in branches for row in found[branch]}.values())
+		names = "، ".join(branches)
+		try:
+			frappe.sendmail(
+				recipients=emails,
+				subject=f"نقص المخزون ({len(rows)}) · {names}",
+				template="rpos_low_stock",
+				args={"branch": names, "to_buy": rows},
+				add_unsubscribe_link=0,
+			)
+		except Exception:
+			frappe.log_error(title=f"RPOS low stock email for {names}"[:140])
 
 
 def missing(branch) -> str | None:

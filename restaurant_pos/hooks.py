@@ -197,19 +197,16 @@ scheduler_events = {
 		# D-317 — a posting that failed is run again; fixed in the office, it
 		# goes through within the hour without anybody pressing anything.
 		"restaurant_pos.utils.posting.retry_unfinished",
+		# D-479, D-480 — what reached its re-order level, told once. ERPNext's own
+		# re-order check is daily; hourly tells it before the day is over.
+		"restaurant_pos.utils.low_stock.check",
 	],
 	"cron": {
 		# D-405 — a print job nobody reported on rings the bell within the
 		# minute, and is never handed out a second time.
 		"* * * * *": ["restaurant_pos.utils.printing.sweep_jobs"],
 		# D-469 — a day nobody closed, at the hour its branch chose.
-		# D-479 — and what reached its re-order level, told once.
-		# D-480 — four and not five: Frappe looks at the clock every four minutes,
-		# so a job due on the fifth waited until the eighth.
-		"*/4 * * * *": [
-			"restaurant_pos.utils.day_end.close_due",
-			"restaurant_pos.utils.low_stock.check",
-		],
+		"*/5 * * * *": ["restaurant_pos.utils.day_end.close_due"],
 	},
 }
 

@@ -16,7 +16,7 @@ from frappe.utils import cint, get_datetime, now_datetime, pretty_date, time_dif
 from restaurant_pos.utils import low_stock, report_email
 
 #: Three missed checks: the scheduler has stopped, and so has the bell.
-LATE_SECONDS = 20 * 60
+LATE_SECONDS = 3 * 60 * 60
 
 
 def execute(filters=None):

@@ -6,7 +6,7 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.utils import flt
+from frappe.utils import flt, now_datetime
 
 from restaurant_pos.restaurant_pos.report.items_to_buy import items_to_buy as report
 from restaurant_pos.tests.test_order import BRANCH, ITEM
@@ -225,10 +225,17 @@ class TheReport(LowStockTestBase):
 		self.assertIn(BEEF, self._items("low"))
 
 	def test_it_says_when_the_check_has_stopped(self):
-		frappe.db.set_global(low_stock.CHECKED, "2020-01-01 00:00:00")
-		stopped = report.execute({})[2]
+		job = {"method": "restaurant_pos.utils.low_stock.check"}
+		for last_run, stopped in (("2020-01-01 00:00:00", True), (now_datetime(), False)):
+			frappe.db.set_value("Scheduled Job Type", job, "last_execution", last_run)
+			self.assertEqual("is not running" in report.execute({})[2], stopped)
+
+	def test_the_check_leaves_the_site_s_cache_alone(self):
+		frappe.cache.set_value("rpos_test_cache", "kept")
+		self._level(100000)
 		self._check()
-		self.assertNotEqual(report.execute({})[2], stopped)
+		frappe.local.cache.clear()
+		self.assertEqual(frappe.cache.get_value("rpos_test_cache"), "kept")
 
 	def test_a_mail_that_reaches_nobody_is_said(self):
 		for asked, emails, can_send, said in (

@@ -13,7 +13,7 @@ The second term is why ERPNext's own daily check is not enough here: the milk of
 a day's coffees leaves the ledger when the day is posted (`D-313`), so until
 then the ledger says the fridge is full.
 
-**Told once.** Every few minutes the figures are worked out again, and only what
+**Told once.** Every hour the figures are worked out again, and only what
 is new is said: once when an item reaches its level, once when it is out. It is
 said again only after the stock has been clearly back (`BACK_ABOVE`) — an item
 sitting on its level would otherwise ring all day.
@@ -44,8 +44,6 @@ NAMED = 3
 
 #: What was sold this recently is what the menu is, for `gaps`.
 RECENT_DAYS = 30
-
-CHECKED = "rpos_low_stock_checked"
 
 
 # --------------------------------------------------------------------------- #
@@ -161,7 +159,7 @@ def _to_buy(coming_to: float, level: float, usual: float) -> float:
 
 
 def check() -> None:
-	"""Every few minutes: say what has just run low or run out."""
+	"""Every hour: say what has just run low or run out."""
 	told = {
 		(row.item, row.warehouse): row
 		for row in frappe.get_all(ALERT, fields=["name", "item", "warehouse", "state"])
@@ -185,11 +183,17 @@ def check() -> None:
 
 	if news:
 		_tell(sorted(news, key=_urgency))
-	frappe.db.set_global(CHECKED, str(now_datetime()))
 
 
-def last_checked() -> str | None:
-	return frappe.db.get_global(CHECKED)
+def last_checked():
+	"""When Frappe last ran `check`, from its own record of its jobs.
+
+	Never a stamp of ours in the site's defaults: writing one empties the whole
+	site's cache, and every screen pays for it (`D-480`).
+	"""
+	return frappe.db.get_value(
+		"Scheduled Job Type", {"method": f"{check.__module__}.{check.__name__}"}, "last_execution"
+	)
 
 
 def _remember(row, before) -> None:

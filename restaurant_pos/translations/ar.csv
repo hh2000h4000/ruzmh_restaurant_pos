@@ -1891,6 +1891,12 @@ Low,قرب يخلص,POS Low Stock Alert
 Out,خلص,POS Low Stock Alert
 Items to Buy,لازم ينشرى
 Running out: {0},قرب يخلص: {0}
+Out of stock: {0},خلص: {0}
+No email address is written on the branch.,ما فيه إيميل مكتوب في صفحة الفرع.
+No outgoing email account is set up on this system.,ما فيه حساب بريد للإرسال مضبوط في النظام.
+This email reaches nobody yet. {0},هذا الإيميل ما يوصل لأحد لين الحين. {0}
+<b>The low stock email of {0} reaches nobody</b>. {1},<b>إيميل نقص المخزون لفرع {0} ما يوصل لأحد</b>. {1}
+"<b>{0} items cannot be watched</b>: they have no level, or are sold without a recipe. Choose «What Cannot Be Watched Yet» to see them.","<b>{0} صنف ما نقدر نتابعه</b>: ما له حد، أو ينباع بدون وصفة. اختر «اللي ما نقدر نتابعه» عشان تشوفها."
 {0} and {1} more,{0} و{1} غيرها
 "{0}: {1} {2} left, its level is {3}",{0}: باقي {1} {2}، وحدّه {3}
 No re-order level,بدون حد,RPOS report

@@ -120,7 +120,11 @@ doc_events = {
 			"restaurant_pos.utils.report_email.check_branch",
 		],
 		"on_update": "restaurant_pos.utils.stock_rules.move_the_terminals_with_the_branch",
-		"onload": "restaurant_pos.utils.stock_rules.say_the_site_setting",
+		"onload": [
+			"restaurant_pos.utils.stock_rules.say_the_site_setting",
+			# D-480 — a ticked box that emails nobody says so.
+			"restaurant_pos.utils.report_email.say_what_is_missing",
+		],
 	},
 	# D-337 — and turning negative stock off names the branches that no longer fit.
 	"Stock Settings": {"validate": "restaurant_pos.utils.stock_rules.refuse_lowering_the_ceiling"},
@@ -200,7 +204,9 @@ scheduler_events = {
 		"* * * * *": ["restaurant_pos.utils.printing.sweep_jobs"],
 		# D-469 — a day nobody closed, at the hour its branch chose.
 		# D-479 — and what reached its re-order level, told once.
-		"*/5 * * * *": [
+		# D-480 — four and not five: Frappe looks at the clock every four minutes,
+		# so a job due on the fifth waited until the eighth.
+		"*/4 * * * *": [
 			"restaurant_pos.utils.day_end.close_due",
 			"restaurant_pos.utils.low_stock.check",
 		],

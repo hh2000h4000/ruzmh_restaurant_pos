@@ -88,6 +88,32 @@ def send_low_stock(branch: str, rows: list[dict]) -> None:
 		frappe.log_error(title=f"RPOS low stock email for {branch}")
 
 
+def missing(branch) -> str | None:
+	"""Why the low stock mail this branch asked for reaches nobody (`D-480`).
+
+	That box is ticked from the start, so unlike the others it can be on with no
+	address written: a promise nobody made, unless it is said.
+	"""
+	if not branch.get(LOW_STOCK):
+		return None
+	if not branch.get("rpos_report_emails"):
+		return _("No email address is written on the branch.")
+	if not _can_send():
+		return _("No outgoing email account is set up on this system.")
+	return None
+
+
+def say_what_is_missing(doc, method=None) -> None:
+	"""`Branch.onload` — beside the box, where it can be fixed."""
+	why = missing(doc)
+	if why:
+		doc.set_onload("rpos_email_missing", _("This email reaches nobody yet. {0}").format(why))
+
+
+def _can_send() -> bool:
+	return bool(frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}))
+
+
 def _to_buy(branch: str) -> list[dict]:
 	"""The shopping list under the day's figures — which are sent whatever becomes of it."""
 	try:
@@ -123,7 +149,7 @@ def check_branch(doc, method=None) -> None:
 		return
 	if not (doc.get(DRAWER) or doc.get(DAY) or doc.get(LOW_STOCK)):
 		return
-	if not frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}):
+	if not _can_send():
 		frappe.msgprint(
 			_(
 				"No outgoing email is set up on this system, so the report will not be sent. Add an Email Account and make it the default for outgoing."

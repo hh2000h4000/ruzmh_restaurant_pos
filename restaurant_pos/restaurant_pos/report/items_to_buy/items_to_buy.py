@@ -13,7 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, get_datetime, now_datetime, pretty_date, time_diff_in_seconds
 
-from restaurant_pos.utils import low_stock
+from restaurant_pos.utils import low_stock, report_email
 
 #: Three missed checks: the scheduler has stopped, and so has the bell.
 LATE_SECONDS = 20 * 60
@@ -22,7 +22,7 @@ LATE_SECONDS = 20 * 60
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	if filters.show == "gaps":
-		return _columns(gaps=True), low_stock.gaps(filters.branch), _notes()
+		return _columns(gaps=True), low_stock.gaps(filters.branch), _notes(filters.branch)
 
 	rows = low_stock.watched(filters.branch) if filters.show == "all" else low_stock.low(filters.branch)
 	words = {
@@ -30,11 +30,15 @@ def execute(filters=None):
 		low_stock.LOW: _("Low", context="RPOS report"),
 		None: _("Enough", context="RPOS report"),
 	}
-	return _columns(), [{**row, "problem": words[row.state]} for row in rows], _notes()
+	return (
+		_columns(),
+		[{**row, "problem": words[row.state]} for row in rows],
+		_notes(filters.branch, blind=len(low_stock.gaps(filters.branch))),
+	)
 
 
-def _notes() -> str:
-	"""When it was last worked out, and what else may be writing requests."""
+def _notes(branch: str | None, blind: int = 0) -> str:
+	"""When it was last worked out, what it cannot say, and what else writes requests."""
 	checked = low_stock.last_checked()
 	if not checked or time_diff_in_seconds(now_datetime(), get_datetime(checked)) > LATE_SECONDS:
 		notes = [
@@ -45,6 +49,27 @@ def _notes() -> str:
 		]
 	else:
 		notes = [_("Last automatic check: {0}.").format(pretty_date(checked))]
+
+	if blind:
+		notes.append(
+			_(
+				"<b>{0} items cannot be watched</b>: they have no level, or are sold without a recipe. "
+				"Choose «What Cannot Be Watched Yet» to see them."
+			).format(blind)
+		)
+
+	for row in frappe.get_all(
+		"Branch",
+		filters={"name": branch} if branch else {},
+		fields=["name", "rpos_report_emails", report_email.LOW_STOCK],
+	):
+		why = report_email.missing(row)
+		if why:
+			notes.append(
+				_("<b>The low stock email of {0} reaches nobody</b>. {1}").format(
+					frappe.utils.escape_html(row.name), why
+				)
+			)
 
 	if cint(frappe.db.get_single_value("Stock Settings", "auto_indent")):
 		notes.append(
@@ -57,52 +82,34 @@ def _notes() -> str:
 
 
 def _columns(*, gaps: bool = False) -> list[dict]:
-	def qty(fieldname, label, width=110):
-		return {"fieldname": fieldname, "label": label, "fieldtype": "Float", "width": width}
+	def column(fieldname, label, fieldtype, width, **more):
+		return {"fieldname": fieldname, "label": label, "fieldtype": fieldtype, "width": width, **more}
 
+	def qty(fieldname, label):
+		return column(fieldname, label, "Float", 90)
+
+	# What to buy and how much comes first: a phone shows only the first few.
 	return [
-		{
-			"fieldname": "item",
-			"label": _("Item", context="RPOS report"),
-			"fieldtype": "Link",
-			"options": "Item",
-			"width": 200,
-		},
-		{
-			"fieldname": "item_name",
-			"label": _("Item Name", context="RPOS report"),
-			"fieldtype": "Data",
-			"width": 180,
-		},
-		{
-			"fieldname": "problem",
-			"label": _("Status", context="RPOS report"),
-			"fieldtype": "Data",
-			"width": 150,
-		},
+		column("item_name", _("Item Name", context="RPOS report"), "Data", 150),
+		column("problem", _("Status", context="RPOS report"), "Data", 130 if gaps else 90),
 		*(
 			[]
 			if gaps
 			else [
-				qty("left", _("Left (Estimated)", context="RPOS report"), 130),
-				qty("level", _("Re-order Level", context="RPOS report")),
-				qty("ordered", _("On the Way", context="RPOS report")),
-				qty("requested", _("Requested", context="RPOS report")),
+				qty("left", _("Left (Estimated)", context="RPOS report")),
 				qty("buy", _("To Buy", context="RPOS report")),
 			]
 		),
-		{
-			"fieldname": "uom",
-			"label": _("Unit", context="RPOS report"),
-			"fieldtype": "Link",
-			"options": "UOM",
-			"width": 80,
-		},
-		{
-			"fieldname": "warehouse",
-			"label": _("Warehouse", context="RPOS report"),
-			"fieldtype": "Link",
-			"options": "Warehouse",
-			"width": 180,
-		},
+		column("uom", _("Unit", context="RPOS report"), "Link", 70, options="UOM"),
+		*(
+			[]
+			if gaps
+			else [
+				qty("level", _("Re-order Level", context="RPOS report")),
+				qty("ordered", _("On the Way", context="RPOS report")),
+				qty("requested", _("Requested", context="RPOS report")),
+			]
+		),
+		column("warehouse", _("Warehouse", context="RPOS report"), "Link", 140, options="Warehouse"),
+		column("item", _("Item", context="RPOS report"), "Link", 130, options="Item"),
 	]

@@ -12,7 +12,7 @@ from restaurant_pos.restaurant_pos.report.items_to_buy import items_to_buy as re
 from restaurant_pos.tests.test_order import BRANCH, ITEM
 from restaurant_pos.tests.test_recipes import RECIPE, RecipeTestBase
 from restaurant_pos.tests.test_returns import REASON
-from restaurant_pos.utils import low_stock, posting, report_email, returns
+from restaurant_pos.utils import bell, low_stock, posting, report_email, returns
 
 BEEF, _UOM, PER_DISH, _RATE = RECIPE[0]
 MAIL = ("rpos_report_emails", report_email.LOW_STOCK, report_email.DAY)
@@ -164,6 +164,47 @@ class ItIsSaidOnce(LowStockTestBase):
 			low_stock.check()
 		self.assertEqual(ring.call_args.args[1]["link"], "/desk/query-report/Items%20to%20Buy")
 
+	def test_the_bell_tells_what_is_out_from_what_is_low(self):
+		row = lambda name, state: frappe._dict(item_name=name, state=state)  # noqa: E731
+		self.assertEqual(low_stock._subject([row("Milk", low_stock.OUT)]), "Out of stock: Milk")
+		self.assertEqual(
+			low_stock._subject([row("Milk", low_stock.OUT)] + [row(n, low_stock.LOW) for n in "ABCD"]),
+			"Out of stock: Milk · Running out: A, B, C and 1 more",
+		)
+
+	def test_the_bell_reaches_every_role_that_should_hear_and_administrator(self):
+		people = {"Administrator": True}
+		for role, hears in (
+			("Restaurant Admin", True),
+			("Accounts Manager", True),
+			("POS Cashier", False),
+		):
+			user = frappe.get_doc(
+				{
+					"doctype": "User",
+					"email": f"{frappe.scrub(role)}.bell@example.com",
+					"first_name": role,
+					"send_welcome_email": 0,
+				}
+			).insert(ignore_permissions=True, ignore_if_duplicate=True)
+			user.db_set("user_type", "System User")
+			frappe.get_doc(
+				{
+					"doctype": "Has Role",
+					"parent": user.name,
+					"parenttype": "User",
+					"parentfield": "roles",
+					"role": role,
+				}
+			).db_insert()
+			self.addCleanup(frappe.delete_doc, "User", user.name, force=True)
+			people[user.name] = hears
+
+		subject = frappe.generate_hash()
+		bell.ring_office("Report", low_stock.REPORT, subject, None)
+		heard = frappe.get_all("Notification Log", filters={"subject": subject}, pluck="for_user")
+		self.assertEqual({name: name in heard for name in people}, people)
+
 
 class TheReport(LowStockTestBase):
 	def _items(self, show: str) -> dict:
@@ -188,6 +229,28 @@ class TheReport(LowStockTestBase):
 		stopped = report.execute({})[2]
 		self._check()
 		self.assertNotEqual(report.execute({})[2], stopped)
+
+	def test_a_mail_that_reaches_nobody_is_said(self):
+		for asked, emails, can_send, said in (
+			(1, "", True, True),
+			(1, "owner@example.com", False, True),
+			(1, "owner@example.com", True, False),
+			(0, "", False, False),
+		):
+			with (
+				self.subTest(asked=asked, emails=emails, can_send=can_send),
+				patch.object(report_email, "_can_send", return_value=can_send),
+			):
+				frappe.db.set_value("Branch", BRANCH, dict(zip(MAIL, (emails, asked, 0), strict=True)))
+				branch = frappe.get_doc("Branch", BRANCH)
+				branch.run_method("onload")
+				self.assertEqual("rpos_email_missing" in (branch.get("__onload") or {}), said)
+				self.assertEqual("email of" in report.execute({"branch": BRANCH})[2], said)
+
+	def test_it_counts_what_it_is_blind_to(self):
+		blind = len(self._items("gaps"))
+		self.assertGreater(blind, 0)
+		self.assertIn(f"{blind} items cannot be watched", report.execute({"branch": BRANCH})[2])
 
 	def test_the_day_s_mail_carries_the_list(self):
 		self._level(100000)

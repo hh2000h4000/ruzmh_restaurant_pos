@@ -74,7 +74,8 @@ def ring_office(doctype: str, name: str, subject: str, detail: str | None, link:
 				),
 			),
 		},
-		pluck="name",
+		# Frappe looks people up by email, and Administrator's is not its name (`D-480`).
+		pluck="email",
 	)
 	if not people:
 		return

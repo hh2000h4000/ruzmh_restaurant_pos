@@ -39,7 +39,7 @@ LOW, OUT = "Low", "Out"
 #: How far above its level an item must be before it can be announced again.
 BACK_ABOVE = 1.2
 
-#: The items named in the bell's one line; the rest are in its detail.
+#: The items of each kind named in the bell's one line; the rest are in its detail.
 NAMED = 3
 
 #: What was sold this recently is what the menu is, for `gaps`.
@@ -211,13 +211,10 @@ def _tell(news: list) -> None:
 	from restaurant_pos.utils import report_email
 
 	with bell.site_language():
-		names = ", ".join(row.item_name for row in news[:NAMED])
-		if len(news) > NAMED:
-			names = _("{0} and {1} more").format(names, len(news) - NAMED)
 		bell.ring_office(
 			"Report",
 			REPORT,
-			_("Running out: {0}").format(names),
+			_subject(news),
 			"\n".join(
 				_("{0}: {1} {2} left, its level is {3}").format(
 					row.item_name, plain(row.left), _(row.uom), plain(row.level)
@@ -232,6 +229,20 @@ def _tell(news: list) -> None:
 		rows = [row for row in news if row.warehouse in here]
 		if rows:
 			report_email.send_low_stock(branch, rows)
+
+
+def _subject(news: list) -> str:
+	"""What is out and what is only low, apart: one is a problem now (`D-480`)."""
+	said = []
+	for state, words in ((OUT, _("Out of stock: {0}")), (LOW, _("Running out: {0}"))):
+		names = [row.item_name for row in news if row.state == state]
+		if not names:
+			continue
+		listed = ", ".join(names[:NAMED])
+		if len(names) > NAMED:
+			listed = _("{0} and {1} more").format(listed, len(names) - NAMED)
+		said.append(words.format(listed))
+	return " · ".join(said)
 
 
 def plain(qty: float) -> str:
@@ -286,7 +297,8 @@ def gaps(branch: str | None = None) -> list[frappe._dict]:
 					problem=problem,
 				)
 			)
-	return rows
+	# Each kind together: one is fixed on the ingredient, the other on the dish.
+	return sorted(rows, key=lambda row: (row.problem, row.item_name))
 
 
 def _sold_lately(branches: list[str]) -> set[str]:

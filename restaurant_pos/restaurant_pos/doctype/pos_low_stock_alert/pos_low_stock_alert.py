@@ -4,7 +4,7 @@
 """What the office was already told is running out (`D-479`).
 
 A memory, not a count: the figures are worked out each time from the shelf and
-the sales. A row stops the same milk being announced every five minutes.
+the sales. A row stops the same milk being announced every few minutes.
 
 Written by `utils/low_stock` and nobody else.
 """

@@ -199,7 +199,11 @@ scheduler_events = {
 		# minute, and is never handed out a second time.
 		"* * * * *": ["restaurant_pos.utils.printing.sweep_jobs"],
 		# D-469 — a day nobody closed, at the hour its branch chose.
-		"*/5 * * * *": ["restaurant_pos.utils.day_end.close_due"],
+		# D-479 — and what reached its re-order level, told once.
+		"*/5 * * * *": [
+			"restaurant_pos.utils.day_end.close_due",
+			"restaurant_pos.utils.low_stock.check",
+		],
 	},
 }
 

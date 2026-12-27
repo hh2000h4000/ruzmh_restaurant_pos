@@ -371,11 +371,20 @@ CUSTOM_FIELDS = {
 			"description": "The whole day, with every drawer in it.",
 			"insert_after": "rpos_email_drawer_report",
 		},
+		# D-479 — on from the start: it says nothing until an item has a level.
+		{
+			"fieldname": "rpos_email_low_stock",
+			"fieldtype": "Check",
+			"default": "1",
+			"label": "When stock runs low",
+			"description": "One message with everything that reached its re-order level.",
+			"insert_after": "rpos_email_day_report",
+		},
 		{
 			"fieldname": "rpos_address_section",
 			"fieldtype": "Section Break",
 			"label": "Address",
-			"insert_after": "rpos_email_day_report",
+			"insert_after": "rpos_email_low_stock",
 		},
 		{
 			"fieldname": "branch_address",

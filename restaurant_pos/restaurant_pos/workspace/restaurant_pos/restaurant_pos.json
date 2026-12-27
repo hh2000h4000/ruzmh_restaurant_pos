@@ -574,7 +574,7 @@
    "dependencies": "",
    "hidden": 0,
    "is_query_report": 0,
-   "link_count": 23,
+   "link_count": 24,
    "onboard": 0,
    "label": "Reports",
    "icon": "rpos-chart",
@@ -762,6 +762,17 @@
    "is_query_report": 1,
    "link_count": 0,
    "onboard": 0,
+   "label": "Items to Buy",
+   "link_to": "Items to Buy",
+   "link_type": "Report",
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "link_count": 0,
+   "onboard": 0,
    "label": "Actual vs Theoretical Usage",
    "link_to": "Actual vs Theoretical Usage",
    "link_type": "Report",
@@ -877,7 +888,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-26 13:00:00.000000",
+ "modified": "2026-12-27 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "Restaurant POS",

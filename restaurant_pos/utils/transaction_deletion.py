@@ -150,6 +150,20 @@ def delete_pos_transactions(company: str) -> dict[str, int]:
 		("POS Gift Card", cards),
 		# `D-322` — a mark about a day that is being deleted.
 		("POS Sold Out", frappe.get_all("POS Sold Out", filters=in_branches, pluck="name")),
+		# `D-479` — what was said about stock that is being deleted.
+		(
+			"POS Low Stock Alert",
+			frappe.get_all(
+				"POS Low Stock Alert",
+				filters={
+					"warehouse": (
+						"in",
+						frappe.get_all("Warehouse", filters={"company": company}, pluck="name"),
+					)
+				},
+				pluck="name",
+			),
+		),
 	):
 		_delete(doctype, names, gone)
 

@@ -39,6 +39,7 @@ from frappe import _
 from frappe.query_builder.functions import Sum
 from frappe.utils import cint, flt, now_datetime
 
+from restaurant_pos.utils.posting import BATCH, DONE
 from restaurant_pos.utils.sale_doc import SALE, SALE_ITEM, WASTED
 
 #: How long one branch's figures are shared between its tills.
@@ -207,9 +208,7 @@ def left_in(branch: str, warehouse: str, items: list[str] | None = None) -> dict
 		if item in left:
 			left[item] = flt(qty)
 
-	for item, qty in _sold_and_not_posted(branch, warehouse, items) + _on_open_bills(
-		branch, warehouse, items
-	):
+	for item, qty in sold_and_not_posted(branch, warehouse, items) + _on_open_bills(branch, warehouse, items):
 		if item in left:
 			left[item] -= flt(qty)
 	return left
@@ -222,16 +221,29 @@ def _place(pos_profile: str) -> tuple[str | None, str | None]:
 	return branch_of_profile(pos_profile), frappe.get_cached_value("POS Profile", pos_profile, "warehouse")
 
 
-def _sold_and_not_posted(branch: str, warehouse: str, items: list[str] | None) -> list[tuple]:
-	"""(item, quantity) taken by bills the posting has not claimed — as a line, or inside a recipe."""
+def sold_and_not_posted(branch: str, warehouse: str, items: list[str] | None) -> list[tuple]:
+	"""(item, quantity) taken by bills the stock ledger has not heard of — as a line, or inside a recipe.
+
+	**Claimed is not moved** (`D-479`). A batch whose accounts posted and whose
+	stock failed has its number on every bill of the day, and none of them has
+	left the shelf in the books: counting only the unclaimed read a whole day's
+	sales as still there, until somebody fixed the batch.
+	"""
+	waiting = frappe.get_all(
+		BATCH, filters={"branch": branch, "stock_status": ("not in", DONE)}, pluck="name"
+	)
 	invoice = frappe.qb.DocType(SALE)
+	unclaimed = (invoice.rpos_posting_batch.isnull() | (invoice.rpos_posting_batch == "")) & (
+		# Merged at the desk: ERPNext's own document moved that stock (`docs/17` break 11).
+		invoice.consolidated_invoice.isnull() | (invoice.consolidated_invoice == "")
+	)
 	unposted = (
 		frappe.qb.from_(invoice)
 		.select(invoice.name)
 		.where(
 			(invoice.rpos_branch == branch)
 			& (invoice.docstatus == 1)
-			& (invoice.rpos_posting_batch.isnull() | (invoice.rpos_posting_batch == ""))
+			& (unclaimed | invoice.rpos_posting_batch.isin(waiting) if waiting else unclaimed)
 		)
 	)
 
@@ -246,8 +258,16 @@ def _sold_and_not_posted(branch: str, warehouse: str, items: list[str] | None) -
 	packed = frappe.qb.DocType("Packed Item")
 	recipe = (
 		frappe.qb.from_(packed)
+		.join(line)
+		.on(line.name == packed.parent_detail_docname)
 		.select(packed.item_code, Sum(packed.qty))
-		.where(packed.parent.isin(unposted) & (packed.parenttype == SALE) & (packed.warehouse == warehouse))
+		.where(
+			packed.parent.isin(unposted)
+			& (packed.parenttype == SALE)
+			& (packed.warehouse == warehouse)
+			# A burger thrown away gives its beef back to nobody (`D-479`).
+			& (line[WASTED] == 0)
+		)
 		.groupby(packed.item_code)
 	)
 	if items:

@@ -108,15 +108,10 @@ def run(batch_name: str):
 	if batch.status == "Posted":
 		return batch
 
-	# **In the site's language, not the worker's** (`D-325`). The reason is kept
-	# on the batch and rung in the office bell, and a background job speaks
-	# English unless told: an Arabic site read "These items have no cost yet".
-	spoken = frappe.local.lang
-	frappe.local.lang = frappe.db.get_single_value("System Settings", "language") or spoken
-	try:
+	# The reason is kept on the batch and rung in the office bell (`D-325`): an
+	# Arabic site read "These items have no cost yet".
+	with bell.site_language():
 		return _run(batch)
-	finally:
-		frappe.local.lang = spoken
 
 
 def _run(batch):

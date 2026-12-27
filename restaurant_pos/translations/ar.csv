@@ -1881,3 +1881,38 @@ Write the email address the financial report goes to.,اكتب الإيميل ا
 Closed Without a Count,انقفل بدون عدّ
 "The drawer of {0} is still open on this terminal. It cannot be closed until a till is paired here again, and they cannot open another one. Close it from the till first. Unpair anyway?",درج {0} ما زال مفتوح على هذا الجهاز. ما راح ينقفل لين تربط كاشير هنا من جديد، وصاحبه ما يقدر يفتح درج ثاني. الأفضل تقفله من الكاشير أول. تفك الربط على أي حال؟
 "Create also turns on Allow Negative Stock for the whole system, not only this branch: a sale is not stopped when a purchase was not entered yet. You can turn it off later in Stock Settings.",زر «إنشاء» يفعّل كمان «السماح بالمخزون السالب» للنظام كله، مو لهذا الفرع بس: البيع ما يوقف لو المشتريات ما تسجّلت بعد. تقدر تطفيه بعدين من إعدادات المخزون.
+When stock runs low,لما ينقص المخزون
+One message with everything that reached its re-order level.,رسالة وحدة فيها كل صنف وصل حد إعادة الطلب.
+POS Low Stock Alert,تنبيه نقص المخزون
+"An item the office was told is low or out in a warehouse (D-479). Kept so it is said once, and removed when the stock is back above its level.",صنف تنبّه عليه المكتب إنه قرب يخلص أو خلص في مستودع. ينحفظ عشان ما يتكرر التنبيه، وينحذف لما يرجع المخزون فوق حده.
+Told At,وقت التنبيه
+State,الحالة,POS Low Stock Alert
+Low,قرب يخلص,POS Low Stock Alert
+Out,خلص,POS Low Stock Alert
+Items to Buy,لازم ينشرى
+Running out: {0},قرب يخلص: {0}
+{0} and {1} more,{0} و{1} غيرها
+"{0}: {1} {2} left, its level is {3}",{0}: باقي {1} {2}، وحدّه {3}
+No re-order level,بدون حد,RPOS report
+Sold without a recipe,ينباع بدون وصفة,RPOS report
+Out,خلص,RPOS report
+Low,قرب يخلص,RPOS report
+Enough,يكفي,RPOS report
+"<b>The automatic check is not running</b>, so the bell and the email say nothing. The figures here are right now's. Check that the scheduler is on.",<b>الفحص التلقائي ما يشتغل</b>، فالجرس والإيميل ما راح ينبّهونك. الأرقام هنا محسوبة الحين. تأكد إن المجدول (Scheduler) شغّال.
+Last automatic check: {0}.,آخر فحص تلقائي: {0}.
+"ERPNext also writes a Material Request by itself, once a day, for what reaches its level. To stop it, turn off «Raise Material Request when stock reaches re-order level» in Stock Settings.",ERPNext كمان يسوي طلب مواد لحاله، مرة في اليوم، للي وصل حده. عشان توقفه، اطفِ «إنشاء طلب مواد عندما يصل المخزون إلى مستوى إعادة الطلب» من إعدادات المخزون.
+Left (Estimated),الباقي (تقديري),RPOS report
+Re-order Level,الحد,RPOS report
+On the Way,في الطريق,RPOS report
+Requested,مطلوب,RPOS report
+To Buy,اشترِ,RPOS report
+Warehouse,المستودع,RPOS report
+What Is Running Out,اللي قرب يخلص
+Everything With a Level,كل صنف له حد
+What Cannot Be Watched Yet,اللي ما نقدر نتابعه
+Auto re-order,حد إعادة الطلب والتنبيه
+Re-order Level,حد إعادة الطلب,Item Reorder
+Re-order Qty,كمية إعادة الطلب,Item Reorder
+Request for,المستودع,Item Reorder
+Check Availability in Warehouse,مجموعة المستودعات (اختياري),Item Reorder
+Nos,حبة

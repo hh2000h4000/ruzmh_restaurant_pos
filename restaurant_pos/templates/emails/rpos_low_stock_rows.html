@@ -1,0 +1,12 @@
+{#- D-479 — the shopping list, in its own mail and under the day's figures. Inline styles,
+    because mail programs keep nothing else. Arabic, as the paper is. Needs `to_buy`. -#}
+{%- macro qty(value) -%}<span dir="ltr">{{ ("{:,.3f}".format(value or 0)).rstrip("0").rstrip(".") }}</span>{%- endmacro -%}
+{%- set th = 'align="right" style="padding:6px 0;color:#6b6b6b;font-weight:normal;font-size:13px;"' -%}
+{%- set td = 'align="right" style="padding:6px 0;"' -%}
+<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+	<tr><th {{ th }}>الصنف</th><th {{ th }}>الباقي</th><th {{ th }}>الحد</th><th {{ th }}>في الطريق</th><th {{ th }}>اشترِ</th></tr>
+	{% for item in to_buy %}
+	<tr><td {{ td }}>{{ item.item_name | e }}{% if item.state == "Out" %} <b style="color:#b3261e;">خلص</b>{% endif %}</td><td {{ td }}>{{ qty(item.left) }} {{ _(item.uom) | e }}</td><td {{ td }}>{{ qty(item.level) }}</td><td {{ td }}>{{ qty(item.ordered) }}</td><td {{ td }}><b>{{ qty(item.buy) }}</b></td></tr>
+	{% endfor %}
+</table>
+<div style="margin-top:8px;color:#6b6b6b;font-size:13px;">الباقي تقديري: المخزون المسجّل ناقص المبيعات لين الحين.</div>

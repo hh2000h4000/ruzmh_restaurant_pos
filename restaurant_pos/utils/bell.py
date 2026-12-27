@@ -11,6 +11,8 @@ And `ring_office`, for what the till cannot settle: ERPNext's own bell, to the
 people who own the books and the settings.
 """
 
+from contextlib import contextmanager
+
 import frappe
 
 from restaurant_pos.utils import announcements, kitchen
@@ -38,6 +40,21 @@ def feed(branch: str, user: str, start: int = 0) -> dict:
 		# reads for itself (`D-299`).
 		"unread_announcements": announcements.unread(user),
 	}
+
+
+@contextmanager
+def site_language():
+	"""Speak the site's language, not the worker's (`D-325`).
+
+	What a background job writes is read later, in the office bell or a mailbox,
+	and a job speaks English unless told.
+	"""
+	spoken = frappe.local.lang
+	frappe.local.lang = frappe.db.get_single_value("System Settings", "language") or spoken
+	try:
+		yield
+	finally:
+		frappe.local.lang = spoken
 
 
 def ring_office(doctype: str, name: str, subject: str, detail: str | None, link: str | None = None) -> None:

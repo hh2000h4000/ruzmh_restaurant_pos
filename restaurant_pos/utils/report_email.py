@@ -17,9 +17,10 @@ import frappe
 from frappe import _
 from frappe.utils import validate_email_address
 
-from restaurant_pos.utils import printing
+from restaurant_pos.utils import low_stock, printing
 
 DRAWER, DAY = "rpos_email_drawer_report", "rpos_email_day_report"
+LOW_STOCK = "rpos_email_low_stock"
 
 
 def queue(
@@ -57,13 +58,43 @@ def send(*, branch: str, opening_entry: str | None = None, shift: str | None = N
 			recipients=addresses(frappe.db.get_value("Branch", branch, "rpos_report_emails")),
 			subject=subject(context, shift),
 			template="rpos_shift_report",
-			args={**context, "title": "إقفال اليوم" if shift else "إقفال الدرج"},
+			args={
+				**context,
+				"title": "إقفال اليوم" if shift else "إقفال الدرج",
+				"to_buy": _to_buy(branch) if shift else [],
+			},
 			reference_doctype="Restaurant Shift" if shift else "POS Opening Entry",
 			reference_name=shift or opening_entry,
 			add_unsubscribe_link=0,
 		)
 	except Exception:
 		frappe.log_error(title=f"RPOS report email for {opening_entry or shift}")
+
+
+def send_low_stock(branch: str, rows: list[dict]) -> None:
+	"""What just reached its level, to whoever this branch reports to (`D-479`)."""
+	wants = frappe.db.get_value("Branch", branch, ["rpos_report_emails", LOW_STOCK], as_dict=True)
+	if not wants or not wants.rpos_report_emails or not wants[LOW_STOCK]:
+		return
+	try:
+		frappe.sendmail(
+			recipients=addresses(wants.rpos_report_emails),
+			subject=f"نقص المخزون ({len(rows)}) · {branch}",
+			template="rpos_low_stock",
+			args={"branch": branch, "to_buy": rows},
+			add_unsubscribe_link=0,
+		)
+	except Exception:
+		frappe.log_error(title=f"RPOS low stock email for {branch}")
+
+
+def _to_buy(branch: str) -> list[dict]:
+	"""The shopping list under the day's figures — which are sent whatever becomes of it."""
+	try:
+		return low_stock.low(branch)
+	except Exception:
+		frappe.log_error(title=f"RPOS low stock list for {branch}")
+		return []
 
 
 def subject(context: dict, shift: str | None) -> str:
@@ -86,10 +117,12 @@ def check_branch(doc, method=None) -> None:
 		validate_email_address(email, throw=True)
 	doc.rpos_report_emails = "\n".join(emails)
 
-	if not (doc.get(DRAWER) or doc.get(DAY)):
-		return
 	if not emails:
-		frappe.throw(_("Write the email address the financial report goes to."))
+		if doc.get(DRAWER) or doc.get(DAY):
+			frappe.throw(_("Write the email address the financial report goes to."))
+		return
+	if not (doc.get(DRAWER) or doc.get(DAY) or doc.get(LOW_STOCK)):
+		return
 	if not frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}):
 		frappe.msgprint(
 			_(

@@ -92,5 +92,10 @@
 	</table>
 	{% endif %}
 
+	{% if to_buy %}
+	{{ heading("لازم ينشرى") }}
+	{% include "templates/emails/rpos_low_stock_rows.html" %}
+	{% endif %}
+
 	<div style="margin-top:20px;color:#6b6b6b;font-size:13px;">المبالغ بالريال السعودي</div>
 </div>

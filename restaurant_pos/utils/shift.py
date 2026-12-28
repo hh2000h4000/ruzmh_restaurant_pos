@@ -342,18 +342,19 @@ def open_till(*, pos_profile: str, opening_floats: dict | None = None) -> dict:
 			)
 		)
 
-	# **One personal drawer at a time** (`D-218`), as Odoo holds one session per
+	# **One drawer to a person at a time** (`D-218`), as Odoo holds one session per
 	# user. A cashier answerable for a drawer at the far end of the counter — or
 	# at another branch, as the user found — cannot also answer for this one, and
 	# the first stays open with nobody standing at it. Said by name, because the
-	# drawer on this terminal is not the one in the way.
-	held = held_till(frappe.session.user)
-	if held and held.pos_profile != pos_profile:
-		frappe.throw(
-			_("Your till on {0} has been open since {1}. Close it before opening another.").format(
-				held.pos_profile, till_opened_at(held)
+	# drawer on this terminal is not the one in the way. A shared drawer too:
+	# ERPNext refuses its opener a second one, and does not say where (`D-483`).
+	for held in _drawers_of(frappe.session.user):
+		if held.pos_profile != pos_profile:
+			frappe.throw(
+				_(
+					"You have a drawer still open on {0} in {1}, since {2}. Close it there, then open one here."
+				).format(held.pos_profile, terminal_branch.branch_of(held.pos_profile), till_opened_at(held))
 			)
-		)
 
 	entry = frappe.get_doc(
 		{
@@ -1401,15 +1402,20 @@ def held_till(user: str) -> str | None:
 	whoever closes it. Holding them there would keep somebody at work for a
 	drawer three colleagues are still ringing into.
 	"""
-	for entry in frappe.get_all(
+	for entry in _drawers_of(user):
+		if _profile(entry.pos_profile).branch_shift_type != "single":
+			return entry
+	return None
+
+
+def _drawers_of(user: str) -> list[frappe._dict]:
+	"""Every drawer this person opened and nobody has closed, oldest first."""
+	return frappe.get_all(
 		"POS Opening Entry",
 		filters={"user": user, "status": "Open", "docstatus": 1},
 		fields=["name", "pos_profile", "period_start_date"],
 		order_by="period_start_date asc",
-	):
-		if _profile(entry.pos_profile).branch_shift_type != "single":
-			return entry
-	return None
+	)
 
 
 def _any_till(profile) -> frappe._dict | None:

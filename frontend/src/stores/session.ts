@@ -6,6 +6,7 @@ import { pairedDevice } from "@/device";
 import { initLocale } from "@/i18n";
 import { setOfflineAllowed } from "@/offline/allowed";
 import { loadSession, saveSession } from "@/offline/cache";
+import { readyAppPrinting } from "@/printing/appPrinting";
 import { checkReach, configure as configurePrinting } from "@/printing/direct";
 import type { CatalogItem, OrderType, PosSession } from "@/types/session";
 
@@ -138,6 +139,8 @@ export const useSessionStore = defineStore("session", () => {
       adopt(payload);
       cachedAt.value = null;
       void saveSession(payload);
+      // `D-485` — in the app, printing sets itself up; never from a cached session.
+      void readyAppPrinting(payload.printing);
     } catch (cause) {
       // A till that reboots during an outage must come back with its menu and
       // its permissions rather than a setup screen (09 §3). Only an outage

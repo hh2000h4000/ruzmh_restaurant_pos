@@ -62,6 +62,12 @@ describe("packing a bitmap for a thermal printer", () => {
     expect(bytes.length).toBe(2 + 8 + 2 + 8 + 1);
   });
 
+  it("ends the page at its last dot of ink", () => {
+    const bytes = packRaster(bitmap(8, 40, { "0,2": BLACK }), INK, false);
+
+    expect([...bytes]).toEqual([...INIT, 0x1d, 0x76, 0x30, 0, 1, 0, 3, 0, 0, 0, 0b10000000]);
+  });
+
   it("leaves the cut to the printer's setting", () => {
     expect([...packRaster(bitmap(8, 1), INK, false).slice(-7)]).not.toEqual(CUT);
   });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { nativeApp } from "@/app";
 import AppIcon, { type IconName } from "@/components/AppIcon.vue";
 import { dateOnly, sinceWhen, t, type MessageKey } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
@@ -155,12 +156,17 @@ const entries = computed<MenuEntry[]>(() => {
   // dragged to the second monitor. Here rather than on the bill: it is set up
   // once when the counter is opened, like the drawer, and no permission guards
   // it because it shows only what the guest is already being told (`D-162`).
-  rows.push({ key: "customerDisplay", label: "display.open", icon: "grid" });
+  // Not in the app: it is one window on one tablet.
+  if (!nativeApp()) rows.push({ key: "customerDisplay", label: "display.open", icon: "grid" });
 
   // `D-424` — the print agent for this computer, paired and set up in one step.
   // Windows only: a tablet or a phone has no agent of its own.
   if (session.can("can_set_up_devices") && navigator.userAgent.includes("Windows")) {
     rows.push({ key: "installAgent", label: "agent.install", icon: "receipt" });
+  }
+  // `D-486` — the app's own page: what it is paired to, and does the printer answer.
+  if (session.can("can_set_up_devices") && nativeApp()) {
+    rows.push({ key: "thisDevice", label: "device.title", icon: "receipt" });
   }
 
   rows.push({

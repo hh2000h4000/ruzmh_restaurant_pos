@@ -22,7 +22,7 @@ from frappe import _
 from frappe.utils import now_datetime
 
 from restaurant_pos.restaurant_pos.doctype.pos_print_agent import pos_print_agent
-from restaurant_pos.utils import agent_install, idempotency
+from restaurant_pos.utils import agent_install, idempotency, terminal_branch
 from restaurant_pos.utils import printing as service
 from restaurant_pos.utils.audit import log_audit
 from restaurant_pos.utils.deadlock import retried
@@ -282,7 +282,9 @@ def reprint_receipt(invoice_name: str, queue_id: str | None = None) -> dict:
 		frappe.throw(_("Invoice {0} did not come from this till.").format(invoice_name))
 
 	validate_branch_access(order.branch)
-	assert_permission("can_reprint_receipt")
+	# A second receipt is a permission; the first one, that never came out, is the guest's.
+	if not service.receipt_never_printed(invoice.name):
+		assert_permission("can_reprint_receipt")
 
 	# **Refuse before promising** (`D-148`). The render happens off the request,
 	# so nothing downstream can tell the cashier that this terminal has no
@@ -316,6 +318,20 @@ def reprint_receipt(invoice_name: str, queue_id: str | None = None) -> dict:
 
 
 @frappe.whitelist()
+def till_printers(pos_profile: str) -> list[dict]:
+	"""The branch's printers, for the till's «This device» (`D-486`)."""
+	branch = terminal_branch.required(pos_profile)
+	validate_branch_access(branch)
+	assert_permission("can_set_up_devices")
+	return frappe.get_all(
+		"POS Printer",
+		filters={"branch": branch, "is_active": 1},
+		fields=["name", "title", "connection_type", "ip_address", "port"],
+		order_by="title asc",
+	)
+
+
+@frappe.whitelist()
 def test_print(printer: str) -> dict:
 	"""Put a known page through a printer (`D-085`).
 
@@ -327,41 +343,33 @@ def test_print(printer: str) -> dict:
 	template bug: **is the paper the width we think it is?** (`D-111`)
 	"""
 	doc = frappe.get_doc("POS Printer", printer)
-	frappe.has_permission("POS Printer", "write", doc=doc, throw=True)
+	# From the office by the form's own right, from the till by the device's (`D-486`).
+	if not frappe.has_permission("POS Printer", "write", doc=doc):
+		validate_branch_access(doc.branch)
+		assert_permission("can_set_up_devices")
 
 	width = service.print_dots(doc)
-	rendered = service.png_to_escpos(
-		service.html_to_png(
-			frappe.render_template(
-				TEST_PAGE,
-				{
-					"printer": doc,
-					"now": frappe.utils.format_datetime(now_datetime()),
-					"agent": doc.print_agent,
-					"width": width,
-					# The paper widths, and 512 between 76mm and 80mm: a 180 dpi head
-					# on 80mm paper, whose number goes in Print Width (`D-215`).
-					"marks": sorted(
-						(dots, name)
-						for name, dots in (service.PAPER_DOTS | {"512": service.HEAD_DOTS_180_DPI}).items()
-						if dots <= width
-					),
-				},
+	html = frappe.render_template(
+		TEST_PAGE,
+		{
+			"printer": doc,
+			"now": frappe.utils.format_datetime(now_datetime()),
+			"agent": doc.print_agent,
+			"width": width,
+			# The paper widths, and 512 between 76mm and 80mm: a 180 dpi head
+			# on 80mm paper, whose number goes in Print Width (`D-215`).
+			"marks": sorted(
+				(dots, name)
+				for name, dots in (service.PAPER_DOTS | {"512": service.HEAD_DOTS_180_DPI}).items()
+				if dots <= width
 			),
-			width_dots=width,
-		),
-		cut=bool(doc.cut_after_print),
+		},
 	)
-
 	# A test page is the printer's own: its branch is the printer's (`D-363`).
-	job = service.queue(
-		printer=printer,
-		branch=frappe.db.get_value("POS Printer", printer, "branch"),
-		job_type="test",
-		rendered=rendered,
-	)
+	job = service.print_html(html=html, printer=printer, branch=doc.branch, job_type="test")
 
-	return {"job": job}
+	# In this answer for the till that asked, or on its way through an agent.
+	return {"job": job, "to_till": bool(frappe.response.get("rpos_papers"))}
 
 
 @frappe.whitelist()

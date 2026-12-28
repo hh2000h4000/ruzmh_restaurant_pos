@@ -5,7 +5,7 @@
  * invoice on the cashier's printer again. Nothing is created — the reprint
  * renders the document that exists, so what comes out is what was issued.
  */
-import { command, mutate } from "./client";
+import { command, mutate, query } from "./client";
 
 /**
  * The print agent, set up from the till in one step (`D-424`).
@@ -22,6 +22,23 @@ export interface AgentInstall {
 
 export function installAgent(posProfile: string, move = false): Promise<AgentInstall> {
   return command("printing.install_agent", { pos_profile: posProfile, move: move ? 1 : 0 });
+}
+
+export interface TillPrinter {
+  name: string;
+  title: string;
+  connection_type: string;
+  ip_address: string | null;
+  port: number | null;
+}
+
+export function tillPrinters(posProfile: string): Promise<TillPrinter[]> {
+  return query("printing.till_printers", { pos_profile: posProfile });
+}
+
+/** A known page through a printer: printed by this till, or `to_till` false and by the server. */
+export function testPrint(printer: string): Promise<{ to_till: boolean }> {
+  return command("printing.test_print", { printer });
 }
 
 /** The file itself, downloaded by the browser as it downloads anything. */

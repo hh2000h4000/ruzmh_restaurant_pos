@@ -3,6 +3,7 @@ import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 
 import { ApiError, command } from "@/api/client";
+import { nativeApp } from "@/app";
 import LocaleToggle from "@/components/LocaleToggle.vue";
 import { forgetDevice, pairedDevice, rememberDevice } from "@/device";
 import { t } from "@/i18n";
@@ -51,6 +52,8 @@ async function pair(): Promise<void> {
     // and because a live code has no business in a URL the web server logs.
     const paired = await command<{ pos_profile: string; device_token: string }>("session.pair_device", {
       code: code.value,
+      // In the app, what the office reads beside the terminal is the tablet's own name.
+      device_name: nativeApp()?.device(),
     });
 
     rememberDevice({ posProfile: paired.pos_profile, token: paired.device_token });

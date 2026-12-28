@@ -29,6 +29,7 @@ from frappe import _
 from restaurant_pos.utils import terminal_branch
 from restaurant_pos.utils.audit import log_audit
 from restaurant_pos.utils.permissions import assert_permission, validate_branch_access
+from restaurant_pos.utils.terminal_printing import CABLED
 
 #: How long the till has to start the download after asking for it.
 TICKET_SECONDS = 300
@@ -60,14 +61,7 @@ def prepare(pos_profile: str, origin: str | None, move: bool = False) -> dict:
 	if host and not move:
 		return {"needs_move": host}
 
-	from restaurant_pos.restaurant_pos.doctype.pos_print_agent.pos_print_agent import new_code
-
-	code = new_code(frappe.get_doc("POS Print Agent", agent))
-	# `D-425` — the page that installed it, whatever address the agent itself
-	# reaches the server at: paper from this till is taken.
-	frappe.db.set_value("POS Print Agent", agent, "till_origin", page_origin(address), update_modified=False)
-	frappe.db.set_value("POS Profile", pos_profile, {"rpos_print_route": "direct", "rpos_print_agent": agent})
-	frappe.clear_document_cache("POS Profile", pos_profile)
+	code = _print_through(pos_profile, agent, address)
 
 	version = frappe.db.get_single_value("Restaurant POS Settings", "print_agent_version")
 	filename = file_name(address, code, version)
@@ -87,6 +81,74 @@ def prepare(pos_profile: str, origin: str | None, move: bool = False) -> dict:
 	return {"ticket": ticket, "filename": filename, "agent": agent}
 
 
+def for_app(pos_profile: str, origin: str | None, device_name: str) -> str:
+	"""The code the RPOS app pairs the agent inside it with (`D-485`).
+
+	The app is the till and its print agent on one device, so the terminal's
+	code is the only one anybody types: this one goes to the app unseen.
+
+	**The terminal's own agent moves to the app**, and with it every printer that
+	names it: a new tablet in place of a broken one prints what the old one did.
+	Unless a printer is on a cable to that agent's computer — only that computer
+	reaches it, so it keeps its agent and the app gets one of its own.
+	"""
+	address = _address(origin)
+	branch = terminal_branch.required(pos_profile)
+	agent, host = _agent_for(pos_profile, branch)
+	if host and host != device_name and _has_cabled_printer(agent):
+		agent = _new_agent(pos_profile, branch)
+	code = _print_through(pos_profile, agent, address)
+	frappe.db.set_value("POS Profile", pos_profile, "rpos_agent_address", None)
+	log_audit(
+		"print_agent_installed",
+		branch=branch,
+		pos_profile=pos_profile,
+		details={"agent": agent, "app": device_name, "moved_from": host if host != device_name else None},
+	)
+	return code
+
+
+def _has_cabled_printer(agent: str) -> bool:
+	return bool(
+		frappe.db.exists(
+			"POS Printer", {"print_agent": agent, "is_active": 1, "connection_type": ("in", CABLED)}
+		)
+	)
+
+
+def _print_through(pos_profile: str, agent: str, address: tuple[str, str, int]) -> str:
+	"""Point the terminal at the agent, printing direct, and return the agent's pairing code."""
+	from restaurant_pos.restaurant_pos.doctype.pos_print_agent.pos_print_agent import new_code
+
+	code = new_code(frappe.get_doc("POS Print Agent", agent))
+	# `D-425` — the page that installed it, whatever address the agent itself
+	# reaches the server at: paper from this till is taken.
+	frappe.db.set_value("POS Print Agent", agent, "till_origin", page_origin(address), update_modified=False)
+	frappe.db.set_value("POS Profile", pos_profile, {"rpos_print_route": "direct", "rpos_print_agent": agent})
+	frappe.clear_document_cache("POS Profile", pos_profile)
+	_adopt_network_printers(agent)
+	return code
+
+
+def _adopt_network_printers(agent: str) -> None:
+	"""The branch's network printers whose agent never was, or never ran, are this one's (`D-486`)."""
+	branch = frappe.db.get_value("POS Print Agent", agent, "branch")
+	never_ran = frappe.get_all(
+		"POS Print Agent",
+		filters={"branch": branch, "last_seen": ("is", "not set"), "name": ("!=", agent)},
+		pluck="name",
+	)
+	for printer in frappe.get_all(
+		"POS Printer",
+		filters={"branch": branch, "connection_type": "network"},
+		fields=["name", "print_agent"],
+	):
+		if printer.print_agent and printer.print_agent not in never_ran:
+			continue
+		frappe.db.set_value("POS Printer", printer.name, "print_agent", agent)
+		frappe.clear_document_cache("POS Printer", printer.name)
+
+
 def _agent_for(pos_profile: str, branch: str) -> tuple[str, str | None]:
 	"""The terminal's own agent and the computer it is on — or a new agent, on none.
 
@@ -98,7 +160,10 @@ def _agent_for(pos_profile: str, branch: str) -> tuple[str, str | None]:
 	if current and frappe.db.get_value("POS Print Agent", current, "is_active"):
 		if not other_terminals_on(current, pos_profile):
 			return current, frappe.db.get_value("POS Print Agent", current, "host_name")
+	return _new_agent(pos_profile, branch), None
 
+
+def _new_agent(pos_profile: str, branch: str) -> str:
 	agent = frappe.get_doc(
 		{
 			"doctype": "POS Print Agent",
@@ -110,7 +175,7 @@ def _agent_for(pos_profile: str, branch: str) -> tuple[str, str | None]:
 	# Made by a manager at the till, who has no desk rights on the form: the
 	# permission set authorised it above (`D-424`), as it does every till action.
 	agent.insert(ignore_permissions=True)
-	return agent.name, None
+	return agent.name
 
 
 def other_terminals_on(agent: str, pos_profile: str) -> list[str]:

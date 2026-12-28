@@ -106,11 +106,11 @@ function asDataUri(blob: Blob): Promise<string> {
  * scattered dots (`D-109`). Transparent pixels are paper, not ink.
  */
 export function packRaster(pixels: Pixels, ink: Ink, cut: boolean): Uint8Array {
-  const { width, height, data } = pixels;
+  const { width, data } = pixels;
   const widthBytes = Math.ceil(width / 8);
-  const raster = new Uint8Array(widthBytes * height);
+  const raster = new Uint8Array(widthBytes * pixels.height);
 
-  for (let y = 0; y < height; y++) {
+  for (let y = 0; y < pixels.height; y++) {
     for (let x = 0; x < width; x++) {
       const at = (y * width + x) * 4;
       const alpha = data[at + 3] / 255;
@@ -118,6 +118,11 @@ export function packRaster(pixels: Pixels, ink: Ink, cut: boolean): Uint8Array {
       if (grey < ink.threshold) raster[y * widthBytes + (x >> 3)] |= 0x80 >> (x & 7);
     }
   }
+
+  // The page ends at its last dot of ink, as the server's does (`D-484`).
+  let inked = raster.length;
+  while (inked && !raster[inked - 1]) inked--;
+  const height = inked ? Math.ceil(inked / widthBytes) : pixels.height;
 
   const parts: ArrayLike<number>[] = [INIT];
   for (let top = 0; top < height; top += ink.bandRows) {

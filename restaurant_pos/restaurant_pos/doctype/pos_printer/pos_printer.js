@@ -12,7 +12,7 @@ frappe.ui.form.on("POS Printer", {
 
 		if (!frm.doc.print_agent) {
 			frm.dashboard.set_headline(
-				__("No print agent owns this printer, so nothing can reach it."),
+				__("No print agent in this branch yet. It is filled in when a till or a computer is paired."),
 			);
 		}
 	},

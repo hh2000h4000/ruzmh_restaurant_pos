@@ -128,6 +128,83 @@ class TheAgentFromTheTill(PrintingTestBase):
 		with self.assertRaises(frappe.AuthenticationError):
 			session_api.till_printing(self.profile, device_token="another machine")
 
+	def _pair_the_app(self, device_name: str = "samsung SM-X200") -> str:
+		"""As the app does: a cashier signed in on the paired till, and nobody's code typed."""
+		from restaurant_pos.utils import device
+
+		token = device.pair(device.issue_code(self.profile)["code"], device_name=device_name)["device_token"]
+		frappe.set_user(_make_cashier())
+		with patch.object(agent_install, "_address", return_value=("https", "pos.example.com", 443)):
+			code = session_api.pair_app_printing(self.profile, token, device_name)["agent_code"]
+		frappe.set_user("Administrator")
+		self.token = token
+		agent = pos_print_agent.pair(code, host=device_name)["agent"]
+		frappe.db.set_value("POS Print Agent", agent, "host_name", device_name)
+		return agent
+
+	def _printer(self, agent: str | None, **values) -> str:
+		printer = frappe.copy_doc(frappe.get_doc("POS Printer", self.printer))
+		printer.update(
+			{"title": f"RPOS App {frappe.generate_hash(length=6)}", "print_agent": agent, **values}
+		)
+		return printer.insert(ignore_permissions=True).name
+
+	def test_a_till_in_the_app_prints_direct_through_it(self):
+		"""`D-485` — the user paired both and the till still printed through the server."""
+		frappe.db.set_value("POS Profile", self.profile, "rpos_agent_address", "http://192.168.1.9:17891")
+
+		agent = self._pair_the_app()
+
+		printing = session_api.till_printing(self.profile, device_token=self.token)
+		self.assertEqual((printing["direct"], printing["agent"]), (True, agent))
+		self.assertEqual(printing["agent_url"], "http://127.0.0.1:17891", "the app's own, not a computer's")
+
+	def test_a_tablet_in_place_of_another_takes_its_agent_and_its_printers(self):
+		"""`D-486` — the printers stayed on the broken tablet's agent, and the office's papers with them."""
+		first = self._pair_the_app()
+		printer = self._printer(first)
+
+		self.assertEqual(self._pair_the_app("LENOVO TB-X306"), first)
+		self.assertEqual(frappe.db.get_value("POS Printer", printer, "print_agent"), first)
+
+	def test_a_computer_with_a_printer_on_a_cable_keeps_its_agent(self):
+		computer = _agent("RPOS Test Till Agent")
+		frappe.db.set_value("POS Print Agent", computer, "host_name", "POS1")
+		frappe.db.set_value("POS Profile", self.profile, "rpos_print_agent", computer)
+		self._printer(computer, connection_type="windows", windows_printer_name="SEWOO")
+
+		self.assertNotEqual(self._pair_the_app(), computer)
+		self.assertFalse(frappe.db.get_value("POS Print Agent", computer, "pairing_code_hash"))
+
+	def test_a_network_printer_added_before_any_agent_is_taken_by_the_first(self):
+		frappe.db.savepoint("before_agents")
+		self.addCleanup(frappe.db.rollback, save_point="before_agents")
+		branch = frappe.db.get_value("POS Printer", self.printer, "branch")
+		frappe.db.set_value("POS Print Agent", {"branch": branch}, "is_active", 0)
+		printer = self._printer(None)
+		self.assertFalse(frappe.db.get_value("POS Printer", printer, "print_agent"))
+
+		agent = self._pair_the_app()
+
+		self.assertEqual(frappe.db.get_value("POS Printer", printer, "print_agent"), agent)
+
+	def test_a_network_printer_on_an_agent_that_runs_stays_with_it(self):
+		running = _agent("RPOS Test Till Agent")
+		frappe.db.set_value("POS Print Agent", running, "last_seen", frappe.utils.now_datetime())
+		waiting = agent_install._new_agent(
+			self.profile, frappe.db.get_value("POS Print Agent", running, "branch")
+		)
+		kept, taken = self._printer(running), self._printer(waiting)
+
+		agent = self._pair_the_app()
+
+		self.assertEqual(frappe.db.get_value("POS Printer", kept, "print_agent"), running)
+		self.assertEqual(frappe.db.get_value("POS Printer", taken, "print_agent"), agent)
+
+	def test_another_machine_cannot_ask_for_it(self):
+		with self.assertRaises(frappe.AuthenticationError):
+			session_api.pair_app_printing(self.profile, "another machine", "x")
+
 	def test_the_program_s_fingerprint_is_worked_out_on_save(self):
 		import hashlib
 

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
+import { nativeApp } from "@/app";
 import DigitPad from "@/components/DigitPad.vue";
 import LocaleToggle from "@/components/LocaleToggle.vue";
 import { pairedDevice } from "@/device";
@@ -43,6 +44,8 @@ const build = __RPOS_BUILD__;
  */
 const storageSafe = ref<boolean | null>(null);
 onMounted(async () => {
+  // An app's storage is its own; only a browser clears one (`D-485`).
+  if (nativeApp()) return;
   try {
     storageSafe.value = (await navigator.storage?.persisted?.()) ?? null;
   } catch {

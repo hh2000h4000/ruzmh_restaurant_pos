@@ -461,18 +461,27 @@ class TestASharedDrawerCountsEveryone(ShiftTestBase):
 		self.assertEqual(row["count"], 1)
 		self.assertAlmostEqual(row["sales"], flt(order.total_amount), places=2)
 
-	def test_a_second_personal_drawer_is_refused_and_the_first_is_named(self):
-		"""`D-218` — the user opened a drawer at one branch while theirs stood open at another."""
-		frappe.db.set_value("Branch", BRANCH, "shift_type", "multi")
+	def test_a_second_drawer_is_refused_and_the_first_is_named(self):
+		"""`D-218`, `D-483` — the user's own stood open at another terminal. On a shared
+		drawer it was ERPNext that refused, without a word of where."""
 		elsewhere = frappe._dict(
 			name="POS-OPE-ELSEWHERE", pos_profile="RPOS Far Terminal", period_start_date=now_datetime()
 		)
 
-		with (
-			patch.object(service, "held_till", return_value=elsewhere),
-			self.assertRaisesRegex(frappe.ValidationError, "RPOS Far Terminal"),
-		):
-			service.open_till(pos_profile=self.profile)
+		branch_of = service.terminal_branch.branch_of
+		for shift_type in ("multi", "single"):
+			frappe.db.set_value("Branch", BRANCH, "shift_type", shift_type)
+			with (
+				self.subTest(shift_type=shift_type),
+				patch.object(service, "_drawers_of", return_value=[elsewhere]),
+				patch.object(
+					service.terminal_branch,
+					"branch_of",
+					lambda name: "Far Branch" if name == elsewhere.pos_profile else branch_of(name),
+				),
+				self.assertRaisesRegex(frappe.ValidationError, "RPOS Far Terminal in Far Branch"),
+			):
+				service.open_till(pos_profile=self.profile)
 
 	def test_a_personal_drawer_still_counts_only_its_own_cashier(self):
 		"""`multi` — each cashier's drawer is theirs, and somebody else's sale is not in it."""

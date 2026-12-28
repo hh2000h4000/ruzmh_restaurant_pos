@@ -30,6 +30,7 @@ from restaurant_pos.utils import kitchen
 from restaurant_pos.utils import order as orders
 from restaurant_pos.utils import printing as service
 from restaurant_pos.utils import returns as service_returns
+from restaurant_pos.utils.sale_doc import SALE
 
 
 def _white_png(width: int, height: int) -> bytes:
@@ -178,6 +179,19 @@ class TestTheBytes(RPOSTestCase):
 		body = rendered.payload[len(service.INIT) + 8 :]
 
 		self.assertEqual(set(body), {0})
+
+	def test_the_page_ends_at_its_last_dot_of_ink(self):
+		"""`D-484` — the user's receipt came out with a third of its length blank below it."""
+		import io as _io
+
+		from PIL import Image
+
+		page = Image.new("L", (64, 400), 255)
+		page.putpixel((5, 99), 0)
+		out = _io.BytesIO()
+		page.save(out, format="PNG")
+
+		self.assertEqual(service.png_to_escpos(out.getvalue(), cut=False).height_dots, 100)
 
 	def test_cutting_is_the_printer_s_setting(self):
 		png = _white_png(64, 8)
@@ -1189,6 +1203,25 @@ class TheTillDrawsItsOwnPaper(PrintingTestBase):
 		self.assertFalse(job.payload, "no bitmap is kept (docs/15 §5.2)")
 		self.assertEqual(job.reference_name, kot.name)
 
+	def test_a_test_page_from_the_till_is_the_till_s_to_print(self):
+		"""`D-486` — «This device»: the paper proves the road the receipts take."""
+		self._from_the_till()
+
+		with patch.object(service, "html_to_png", side_effect=AssertionError("drawn on the server")):
+			answer = api.test_print(self.printer)
+
+		self.assertTrue(answer["to_till"])
+		self.assertEqual([paper["job"] for paper in self._papers()], [answer["job"]])
+
+	def test_the_device_page_is_for_who_sets_up_devices(self):
+		from restaurant_pos.tests.test_order import _make_cashier
+
+		self.assertIn(self.printer, [row.name for row in api.till_printers(self.profile)])
+		frappe.set_user(_make_cashier())
+		for ask in (lambda: api.till_printers(self.profile), lambda: api.test_print(self.printer)):
+			with self.assertRaises(frappe.PermissionError):
+				ask()
+
 	def test_the_agent_never_fetches_a_till_s_paper(self):
 		self._from_the_till()
 		self._sent_kot()
@@ -1468,15 +1501,25 @@ class TheServerRingsTheAgent(PrintingTestBase):
 
 
 class APrinterHasAnAgent(PrintingTestBase):
-	"""`D-419` — a printer nothing can reach is not saved, and an old one says so on the ticket."""
+	"""`D-419`, `D-486` — chosen for a printer on a cable, filled in for one on the network."""
 
-	def test_a_printer_is_not_saved_without_its_agent(self):
+	def _without_agent(self, **values):
 		printer = frappe.copy_doc(frappe.get_doc("POS Printer", self.printer))
-		printer.title = "RPOS Test Printer With No Agent"
-		printer.print_agent = None
+		printer.update({"title": "RPOS Test Printer With No Agent", "print_agent": None, **values})
+		return printer
 
-		with self.assertRaises(frappe.MandatoryError):
-			printer.insert(ignore_permissions=True)
+	def test_a_printer_on_a_cable_is_not_saved_without_its_agent(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "print agent on the computer"):
+			self._without_agent(connection_type="windows", windows_printer_name="SEWOO").insert(
+				ignore_permissions=True
+			)
+
+	def test_a_network_printer_takes_the_branch_s_agent(self):
+		printer = self._without_agent().insert(ignore_permissions=True)
+
+		self.assertEqual(
+			frappe.db.get_value("POS Print Agent", printer.print_agent, "branch"), printer.branch
+		)
 
 	def test_a_ticket_for_a_printer_saved_before_the_rule_rings_the_bell(self):
 		"""Drawn in a worker, the error reached nobody: the ticket stayed pending, no bell."""
@@ -2172,6 +2215,32 @@ class TestAskingForThePaperAgain(ReturnTestBase):
 				api.reprint_receipt(order.sales_invoice)
 
 		queued.assert_not_called()
+
+	def test_a_receipt_that_never_came_out_needs_no_right(self):
+		"""`D-486` — a second paper is a permission; the first one is the guest's."""
+		from restaurant_pos.tests.test_order import _make_cashier
+
+		order = self._paid()
+		cashier = _make_cashier()
+		job = service.queue(
+			printer=self.printer,
+			branch=order.branch,
+			job_type="customer_receipt",
+			rendered=service.Rendered(payload=b"x", width_dots=0, height_dots=0),
+			reference_doctype=SALE,
+			reference_name=order.sales_invoice,
+		)
+
+		self.addCleanup(frappe.set_user, "Administrator")
+		with patch("restaurant_pos.api.printing.service.enqueue_print") as queued:
+			with patch("restaurant_pos.api.printing.assert_permission", side_effect=frappe.PermissionError):
+				frappe.set_user(cashier)
+				with self.assertRaises(frappe.PermissionError):
+					api.reprint_receipt(order.sales_invoice)
+				frappe.db.set_value("POS Print Job", job, "status", "failed")
+				api.reprint_receipt(order.sales_invoice)
+
+		queued.assert_called_once()
 
 	def test_a_cashier_without_the_right_gets_nothing(self):
 		order = self._paid()

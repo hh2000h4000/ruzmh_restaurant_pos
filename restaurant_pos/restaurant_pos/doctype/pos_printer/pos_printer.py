@@ -20,6 +20,7 @@ class POSPrinter(Document):
 		self.validate_connection()
 		self.validate_print_width()
 		self.validate_fallback_printer()
+		self.set_print_agent()
 		self.validate_agent_branch()
 		self.validate_unique_in_branch()
 
@@ -94,6 +95,24 @@ class POSPrinter(Document):
 		from restaurant_pos.utils.printer_branch import assert_in_branch
 
 		assert_in_branch(self.fallback_printer, self.branch, used_by=self.title)
+
+	def set_print_agent(self):
+		"""A network printer needs no agent chosen; one on a cable does (`D-486`).
+
+		Any till prints on a network printer by itself. The agent named here
+		prints only the paper no till hands over — the office's — so it is filled
+		in with the branch's most recently seen, and left empty until the branch
+		has one: pairing that one takes it (`agent_install`).
+		"""
+		if self.print_agent:
+			return
+		if self.connection_type != "network":
+			frappe.throw(_("Choose the print agent on the computer this printer is connected to."))
+		self.print_agent = frappe.db.get_value(
+			"POS Print Agent",
+			{"branch": self.branch, "is_active": 1},
+			order_by="last_seen desc",
+		)
 
 	def validate_unique_in_branch(self):
 		"""One «المشاوي» per branch (`D-363`).

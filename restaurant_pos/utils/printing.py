@@ -272,6 +272,12 @@ def png_to_escpos(png: bytes, *, cut: bool = True) -> Rendered:
 
 	image = image.convert("L").point(lambda value: 0 if value < INK_THRESHOLD else 255, mode="1")
 
+	# The page ends at its last dot of ink (`D-484`). Some builds of wkhtmltoimage
+	# hand back a page taller than what is on it, and the rest is blank roll.
+	ink = image.point(lambda value: 255 - value, mode="1").getbbox()
+	if ink:
+		image = image.crop((0, 0, image.width, ink[3]))
+
 	width, height = image.size
 	width_bytes = (width + 7) // 8
 	# Pad the row to a byte boundary; the padding is white, so it prints nothing.
@@ -451,8 +457,29 @@ def print_document(
 		explicit=template,
 	)
 
-	html = render_html(template_name, context)
+	return print_html(
+		html=render_html(template_name, context),
+		printer=printer,
+		branch=branch,
+		job_type=job_type,
+		copies=copies,
+		reference_doctype=reference_doctype,
+		reference_name=reference_name,
+	)
 
+
+def print_html(
+	*,
+	html: str,
+	printer: str,
+	branch: str | None,
+	job_type: str,
+	copies: int = 1,
+	reference_doctype: str | None = None,
+	reference_name: str | None = None,
+) -> str | None:
+	"""Put a page on paper by whoever draws it: the till that asked, or the server."""
+	printer_doc = frappe.get_cached_doc("POS Printer", printer)
 	terminal = requesting_terminal()
 	if terminal and _reaches(terminal, printer_doc, branch):
 		return _hand_to_till(
@@ -1330,6 +1357,19 @@ def mark_unconfirmed(job_name: str, error: str) -> None:
 	_tell_the_ticket(job, printed=False, on_its_way=False)
 
 
+def receipt_never_printed(invoice: str) -> bool:
+	"""Whether the invoice's newest receipt is known not to have come out (`D-486`)."""
+	return (
+		frappe.db.get_value(
+			"POS Print Job",
+			{"reference_name": invoice, "job_type": "customer_receipt"},
+			"status",
+			order_by="creation desc",
+		)
+		== "failed"
+	)
+
+
 def _tell_the_ticket(job, *, printed: bool, on_its_way: bool) -> None:
 	"""A kitchen ticket says whether it reached the kitchen.
 
@@ -1627,6 +1667,9 @@ def _hand_to_till(
 		else:
 			frappe.cache().set_value(_paper_key(job.name), paper, expires_in_sec=shelf_seconds(job_type))
 
+	if job_type == "customer_receipt":
+		# What the till names, and prints again, when the receipt did not come out (`D-486`).
+		paper["receipt"] = reference_name
 	frappe.response.setdefault("rpos_papers", []).append(
 		{"job": job.name, "printer": _connection(printer), "copies": copies or 1, **paper}
 	)

@@ -28,6 +28,7 @@ import CloseDayDialog from "@/components/shift/CloseDayDialog.vue";
 import CloseTillDialog from "@/components/shift/CloseTillDialog.vue";
 import DrawerCashDialog from "@/components/shift/DrawerCashDialog.vue";
 import GiftCardSellDialog from "@/components/shift/GiftCardSellDialog.vue";
+import DeviceDialog from "@/components/shift/DeviceDialog.vue";
 import InstallAgentDialog from "@/components/shift/InstallAgentDialog.vue";
 import TillReportDialog from "@/components/shift/TillReportDialog.vue";
 import OpenTillDialog from "@/components/shift/OpenTillDialog.vue";
@@ -388,6 +389,7 @@ const movingCash = ref(false);
 const sellingGiftCard = ref(false);
 const closingDay = ref(false);
 const installingAgent = ref(false);
+const showingDevice = ref(false);
 
 function onMenu(key: string): void {
   menuOpen.value = false;
@@ -400,6 +402,7 @@ function onMenu(key: string): void {
   else if (key === "roster") showingRoster.value = true;
   else if (key === "customerDisplay") openCustomerDisplay();
   else if (key === "installAgent") installingAgent.value = true;
+  else if (key === "thisDevice") showingDevice.value = true;
   else if (key === "viewReport") viewingReport.value = true;
   else if (key === "drawerCash") movingCash.value = true;
   else if (key === "sellGiftCard") sellingGiftCard.value = true;
@@ -1836,6 +1839,11 @@ async function send(): Promise<void> {
     <InstallAgentDialog
       :open="installingAgent"
       @close="installingAgent = false"
+    />
+
+    <DeviceDialog
+      :open="showingDevice"
+      @close="showingDevice = false"
     />
 
     <BaseDialog

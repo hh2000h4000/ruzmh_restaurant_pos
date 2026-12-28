@@ -27,7 +27,7 @@ Choose at least one item to return.,اختر صنفاً واحداً على ال
 Choose how to refund this.,اختر طريقة الإرجاع.
 Choose why this is being returned.,اختر سبب الإرجاع.
 Your till on {0} has been open since {1}. Close it before clocking out.,درجك مفتوح على {0} من {1}. اقفله قبل ما تسجل انصراف.
-Your till on {0} has been open since {1}. Close it before opening another.,درجك مفتوح على {0} من {1}. اقفله قبل ما تفتح درج ثاني.
+"You have a drawer still open on {0} in {1}, since {2}. Close it there, then open one here.",عندك درج مفتوح على جهاز {0} في {1} من {2}. أقفله من هناك أول، وبعدها افتح درج هنا.
 Customer {0} does not exist.,العميل {0} غير موجود.
 Day {0} is already closed.,اليوم {0} مقفل من قبل.
 Discount of {0}% exceeds your limit of {1}%.,خصم {0}% أكثر من الحد المسموح لك {1}%.
@@ -227,7 +227,7 @@ Cash Drawer Pin,منفذ درج الفلوس
 image,صورة,POS Printer
 text,نص,POS Printer
 generic,نوع آخر,POS Printer
-"Which agent puts paper through this printer. A network printer in the kitchen belongs to the branch's agent; a USB printer belongs to the agent on the machine it is plugged into. Naming an owner is what stops five tills each printing the same ticket.",برنامج الطباعة اللي يطبع على هذي الطابعة. طابعة الشبكة تتبع برنامج الفرع، وطابعة USB تتبع البرنامج اللي على الكمبيوتر الموصولة فيه.
+"Which agent prints the office's papers on this printer. A network printer: leave it empty and the branch's agent is filled in; every till prints on it by itself. A printer on a cable: the agent on the computer it is plugged into.",أي برنامج طباعة يطبع ورق المكتب على هذي الطابعة. طابعة الشبكة: خلها فاضية وتنعبّى لحالها ببرنامج الفرع، وكل كاشير يطبع عليها بنفسه. والطابعة اللي بسلك: برنامج الكمبيوتر الموصولة فيه.,POS Printer
 "network: by IP address. windows: a printer installed in Windows on the agent's machine — the usual way for a USB printer on a Windows PC (D-212). usb: direct USB by vendor and product id, for an agent on Linux or a Raspberry Pi.",شبكة: الطابعة موصولة بالشبكة ولها عنوان IP. ويندوز: طابعة معرّفة في ويندوز على الكمبيوتر اللي فيه برنامج الطباعة، وهذي الطريقة المعتادة لطابعة USB. USB مباشر: للأجهزة اللي تشتغل بنظام لينكس.
 "Hex, e.g. 04b8","مثل 04b8"
 "Hex, e.g. 0202","مثل 0202"
@@ -256,7 +256,7 @@ Waiting for the agent to take it…,ننتظر برنامج الطباعة يس�
 Printed. Check the paper.,انطبعت. شيك على الورقة.
 The agent could not print it.,برنامج الطباعة ما قدر يطبعها.
 Still {0} after 30 seconds. The agent is probably not running — check Last Seen on it.,لسا ما انطبعت بعد 30 ثانية. غالباً برنامج الطباعة مطفي، شيك على «آخر اتصال» فيه.
-"No print agent owns this printer, so nothing can reach it.",ما فيه برنامج طباعة مربوط بهذي الطابعة، فما راح تطبع.
+No print agent in this branch yet. It is filled in when a till or a computer is paired.,ما فيه برنامج طباعة في هذا الفرع للحين. ينعبّى لحاله أول ما تربط كاشير أو كمبيوتر.
 Agent credentials,مفاتيح البرنامج
 Copy both,انسخ الاثنين
 "A new secret replaces the old one, and any agent still using the old one stops printing. Continue?",المفتاح الجديد يلغي القديم، وأي برنامج يستخدم القديم بيوقف يطبع. تكمل؟
@@ -1922,3 +1922,4 @@ Re-order Qty,كمية إعادة الطلب,Item Reorder
 Request for,المستودع,Item Reorder
 Check Availability in Warehouse,مجموعة المستودعات (اختياري),Item Reorder
 Nos,حبة
+Choose the print agent on the computer this printer is connected to.,اختر برنامج الطباعة اللي على الكمبيوتر الموصولة فيه هذي الطابعة.

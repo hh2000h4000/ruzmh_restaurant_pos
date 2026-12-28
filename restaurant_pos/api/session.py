@@ -25,7 +25,7 @@ import frappe.sessions
 from frappe import _
 from frappe.utils import cint, flt, now_datetime
 
-from restaurant_pos.utils import addons, combos, device
+from restaurant_pos.utils import addons, agent_install, combos, device
 from restaurant_pos.utils import theme as theme_service
 from restaurant_pos.utils import totals as totals_service
 from restaurant_pos.utils.gift_card import is_gift_card_method
@@ -204,6 +204,22 @@ def load_pos_session(pos_profile: str, device_token: str | None = None) -> dict:
 	}
 
 
+@frappe.whitelist(methods=["POST"])
+def pair_app_printing(pos_profile: str, device_token: str, device_name: str) -> dict:
+	"""Set this till to print through the RPOS app it runs in (`D-485`).
+
+	Asked by the till whenever it opens in an app that does not hold the
+	terminal's agent: just paired, moved to another tablet, or left half done by
+	a network that dropped. Being this terminal's paired machine is the
+	authorisation — a manager's code made it so.
+	"""
+	profile = _profile(pos_profile)
+	device.assert_this_device(profile, device_token)
+	validate_branch_access(profile.branch)
+	origin = frappe.get_request_header("Origin") if frappe.request else None
+	return {"agent_code": agent_install.for_app(pos_profile, origin, device_name)}
+
+
 @frappe.whitelist()
 def till_printing(pos_profile: str, device_token: str | None = None) -> dict:
 	"""This till's printing block again, for a till its agent refused for the key (`D-425`).
@@ -239,6 +255,7 @@ def _printing(pos_profile: str) -> dict:
 
 	return {
 		"direct": True,
+		"agent": agent,
 		"agent_url": (address or DEFAULT_AGENT_ADDRESS).rstrip("/"),
 		"token": token,
 		# How the server turns a bitmap into dots, so the till's paper is the

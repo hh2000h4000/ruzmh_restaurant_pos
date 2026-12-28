@@ -97,7 +97,8 @@
    "in_standard_filter": 1,
    "label": "Status",
    "options": "open\nclosed",
-   "reqd": 1
+   "reqd": 1,
+   "read_only": 1
   },
   {
    "fieldname": "open_section",
@@ -222,7 +223,7 @@
  "index_web_pages_for_search": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-12-26 15:00:00.000000",
+ "modified": "2026-12-28 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "Restaurant Shift",

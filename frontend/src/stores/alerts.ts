@@ -55,7 +55,7 @@ function today(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-/** What needs a hand now: an urgent announcement, or a ticket that never reached the kitchen. */
+/** What needs a hand now: an urgent announcement, or a paper that never came out. */
 export function isUrgent(item: BellItem): boolean {
   return item.kind === "announcement" ? item.urgent : item.state === "failed";
 }
@@ -91,7 +91,7 @@ export const useAlertsStore = defineStore("alerts", () => {
   const unread = computed(
     () =>
       latest.value.filter(
-        (row) => row.kind === "print" && !seen.value.hidden.includes(row.key) && isUnread(row),
+        (row) => row.kind !== "announcement" && !seen.value.hidden.includes(row.key) && isUnread(row),
       ).length + unreadAnnouncements.value,
   );
 
@@ -190,7 +190,7 @@ export const useAlertsStore = defineStore("alerts", () => {
   /** Everything read: tickets up to the newest on this till, and this cashier's announcements. */
   async function markAllRead(): Promise<void> {
     const newest = latest.value
-      .filter((row) => row.kind === "print")
+      .filter((row) => row.kind !== "announcement")
       .reduce((at, row) => (row.at > at ? row.at : at), seen.value.since ?? "");
     remember({ since: newest || seen.value.since, read: [] });
     if (unreadAnnouncements.value) {

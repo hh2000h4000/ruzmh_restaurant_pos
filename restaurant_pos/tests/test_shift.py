@@ -805,6 +805,26 @@ class TestEndOfDay(ShiftTestBase):
 
 		self.assertIsNone(frappe.db.get_value("POS Profile", self.profile, "restaurant_shift"))
 
+	def test_the_form_can_neither_close_a_day_nor_open_it_again(self):
+		"""`D-488` — closed on the form, it had no Z, no totals and nothing posted."""
+		shift = service.open_day(pos_profile=self.profile)["shift"]
+
+		day = frappe.get_doc("Restaurant Shift", shift)
+		day.status = "closed"
+		with self.assertRaises(frappe.ValidationError):
+			day.save()
+
+		day.reload()
+		day.notes = "Quiet evening"
+		day.save()
+
+		service.close_day(shift_name=shift)
+		day.reload()
+		self.assertTrue(day.z_number)
+		day.status = "open"
+		with self.assertRaises(frappe.ValidationError):
+			day.save()
+
 	def test_a_closed_day_cannot_be_closed_again(self):
 		outcome = service.open_till(pos_profile=self.profile)
 		service.close_day(shift_name=outcome["shift"], force=True)

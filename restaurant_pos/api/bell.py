@@ -13,10 +13,10 @@ from restaurant_pos.utils.permissions import validate_branch_access
 
 @frappe.whitelist()
 def get_bell(pos_profile: str, start: int = 0) -> dict:
-	"""This branch's unprinted tickets and this cashier's announcements, a page at a time."""
+	"""This branch's unprinted tickets, this till's unprinted receipts and this cashier's announcements, a page at a time."""
 	branch = terminal_branch.required(pos_profile)
 	validate_branch_access(branch)
-	return service.feed(branch, frappe.session.user, start=start)
+	return service.feed(branch, frappe.session.user, start=start, pos_profile=pos_profile)
 
 
 @frappe.whitelist(methods=["POST"])

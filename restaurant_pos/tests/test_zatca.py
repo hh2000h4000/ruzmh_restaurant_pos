@@ -290,6 +290,37 @@ class TestTheCodesAPaymentMethodGets(RPOSTestCase):
 		written.assert_not_called()
 
 
+class TestTheCompanyPrintsItsVatNumber(RPOSTestCase):
+	"""`D-487` — ZATCA's code on the receipt and no VAT number: the link had it, the Company did not."""
+
+	def _fill(self, own: str | None) -> str | None:
+		company = frappe.db.get_value("POS Profile", PROFILE, "company")
+		self.addCleanup(
+			frappe.db.set_value,
+			"Company",
+			company,
+			"tax_id",
+			frappe.db.get_value("Company", company, "tax_id"),
+		)
+		frappe.db.set_value("Company", company, "tax_id", own)
+		read = frappe.db.get_value
+
+		def linked(doctype, *args, **kwargs):
+			return (
+				"399999999900003" if doctype == "ZATCA Business Settings" else read(doctype, *args, **kwargs)
+			)
+
+		with patch.object(frappe.db, "get_value", side_effect=linked):
+			zatca_setup._fill_vat_number(company)
+		return read("Company", company, "tax_id")
+
+	def test_from_the_link_when_it_has_none(self):
+		self.assertEqual(self._fill(None), "399999999900003")
+
+	def test_never_over_its_own(self):
+		self.assertEqual(self._fill("300000000000003"), "300000000000003")
+
+
 class TestACompanyIsNotSoldToAtTheTill(RPOSTestCase):
 	"""`D-448` — a till makes simplified invoices only."""
 

@@ -42,6 +42,7 @@ def on_till(doc, method=None) -> None:
 def fill(company: str, till: str | None = None) -> None:
 	if not is_linked(company):
 		return
+	_fill_vat_number(company)
 	filters = {"company": company, "rpos_branch": ("is", "set")}
 	if till:
 		filters["name"] = till
@@ -64,6 +65,20 @@ def fill(company: str, till: str | None = None) -> None:
 		fields=["name", "type", "rpos_is_credit", "rpos_is_gift_card"],
 	):
 		frappe.db.set_value("Mode of Payment", method.name, ZATCA_MEANS_FIELD, means_code(method))
+
+
+def _fill_vat_number(company: str) -> None:
+	"""The company's own Tax ID, which every printed invoice and report reads (`D-487`).
+
+	The link holds the number and ERPNext's Company did not: receipts carried
+	ZATCA's code and no VAT number above it.
+	"""
+	if frappe.db.get_value("Company", company, "tax_id"):
+		return
+	number = frappe.db.get_value("ZATCA Business Settings", {"company": company}, "vat_registration_number")
+	if number:
+		frappe.db.set_value("Company", company, "tax_id", number)
+		frappe.clear_document_cache("Company", company)
 
 
 def means_code(method) -> str:

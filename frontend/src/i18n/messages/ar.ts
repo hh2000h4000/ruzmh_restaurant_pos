@@ -281,6 +281,8 @@ const messages: Catalogue["messages"] = {
   "alerts.offline": "التنبيهات تحتاج اتصالاً بالخادم.",
   "alerts.ticket": "لم تُطبع تذكرة {station}",
   "alerts.ticketUnsure": "تأكد من تذكرة {station}، قد تكون طُبعت",
+  "alerts.receipt": "الفاتورة {number} ما انطبعت",
+  "alerts.receiptUnsure": "تأكد من الفاتورة {number}، ممكن تكون انطبعت",
   "alerts.itPrinted": "طُبعت",
   "alerts.order": "طلب {number}",
   "alerts.told": "أبلغ المطبخ",

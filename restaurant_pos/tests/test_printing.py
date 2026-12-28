@@ -1732,8 +1732,8 @@ class TheBellSaysWhatDidNotPrint(PrintingTestBase):
 		first, second, third = self._failed(), self._failed(), self._failed()
 
 		with patch.object(kitchen, "alerts_per_page", return_value=2):
-			page = bell.feed(BRANCH, "nobody@example.com")
-			after = bell.feed(BRANCH, "nobody@example.com", start=2)
+			page = bell.feed(BRANCH, "nobody@example.com", pos_profile=self.profile)
+			after = bell.feed(BRANCH, "nobody@example.com", start=2, pos_profile=self.profile)
 
 		self.assertEqual([row["key"] for row in page["items"]], [third.name, second.name])
 		self.assertTrue(page["more"])
@@ -2215,6 +2215,51 @@ class TestAskingForThePaperAgain(ReturnTestBase):
 				api.reprint_receipt(order.sales_invoice)
 
 		queued.assert_not_called()
+
+	def _receipt_job(self, order, status, **values) -> str:
+		job = service.queue(
+			printer=self.printer,
+			branch=order.branch,
+			job_type="customer_receipt",
+			rendered=service.Rendered(payload=b"x", width_dots=0, height_dots=0),
+			reference_doctype=SALE,
+			reference_name=order.sales_invoice,
+		)
+		frappe.db.set_value("POS Print Job", job, {"status": status, **values})
+		return job
+
+	def _in_the_bell(self, order, till=None):
+		rows = service.receipt_alerts(till or self.profile, 50)
+		return [row for row in rows if row["invoice"] == order.sales_invoice]
+
+	def test_a_receipt_that_did_not_print_is_in_this_till_s_bell_until_it_does(self):
+		"""`D-487` — the user looked in the bell for it, and it was empty."""
+		from restaurant_pos.utils import bell
+
+		order = self._paid()
+		self._receipt_job(order, "failed", creation="2026-01-01 10:00:00")
+
+		(row,) = self._in_the_bell(order)
+		self.assertEqual((row["state"], row["unconfirmed"]), ("failed", False))
+		self.assertEqual(self._in_the_bell(order, till="another till"), [])
+		feed = bell.feed(order.branch, "nobody@example.com", pos_profile=self.profile)
+		self.assertTrue(any(item["key"] == row["key"] for item in feed["items"]))
+
+		self._receipt_job(order, "printed", creation="2026-01-01 10:01:00")
+		(after,) = self._in_the_bell(order)
+		self.assertEqual((after["state"], after["key"]), ("printed", row["key"]))
+
+		self._receipt_job(order, "unconfirmed", creation="2026-01-01 10:02:00")
+		(again,) = self._in_the_bell(order)
+		self.assertEqual((again["state"], again["unconfirmed"]), ("failed", True))
+		self.assertNotEqual(again["key"], row["key"], "news again, though the first was read")
+
+	def test_a_receipt_the_backup_took_is_not_in_the_bell(self):
+		order = self._paid()
+		first = self._receipt_job(order, "failed", creation="2026-01-01 10:00:00")
+		self._receipt_job(order, "printed", retry_of=first, creation="2026-01-01 10:00:01")
+
+		self.assertEqual(self._in_the_bell(order), [])
 
 	def test_a_receipt_that_never_came_out_needs_no_right(self):
 		"""`D-486` — a second paper is a permission; the first one is the guest's."""

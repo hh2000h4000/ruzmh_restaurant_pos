@@ -28,6 +28,8 @@ from dataclasses import dataclass
 
 import frappe
 from frappe import _
+from frappe.query_builder import Order
+from frappe.query_builder import functions as fn
 from frappe.utils import add_days, add_to_date, cint, flt, now_datetime, nowdate
 
 from restaurant_pos.utils.sale_doc import SALE
@@ -1368,6 +1370,76 @@ def receipt_never_printed(invoice: str) -> bool:
 		)
 		== "failed"
 	)
+
+
+def receipt_alerts(pos_profile: str, limit: int) -> list[dict]:
+	"""The newest ``limit`` receipts of this till that did not come out, or may not have (`D-487`).
+
+	The bell's, beside the kitchen's tickets. **This till's alone**: the guest
+	stood here, and another counter has nothing to do about it. A paper its
+	backup took over is not among them, as a ticket's is not (`D-211`). Kept
+	once printed, with how it ended, for the manager reading it after service.
+	"""
+	job = frappe.qb.DocType("POS Print Job")
+	copy = frappe.qb.DocType("POS Print Job").as_("copy")
+	invoice = frappe.qb.DocType(SALE)
+	failed_at = fn.Max(job.creation)
+	rows = (
+		frappe.qb.from_(job)
+		.join(invoice)
+		.on(invoice.name == job.reference_name)
+		.left_join(copy)
+		.on(
+			(copy.reference_doctype == job.reference_doctype)
+			& (copy.reference_name == job.reference_name)
+			& (copy.retry_of == job.name)
+		)
+		.select(job.reference_name.as_("invoice"), failed_at.as_("at"))
+		.where(job.status.isin(["failed", "unconfirmed"]))
+		.where(job.job_type == "customer_receipt")
+		.where(job.reference_doctype == SALE)
+		.where(invoice.pos_profile == pos_profile)
+		.where(copy.name.isnull())
+		.groupby(job.reference_name)
+		.orderby(failed_at, order=Order.desc)
+		.orderby(job.reference_name, order=Order.desc)
+		.limit(limit)
+		.run(as_dict=True)
+	)
+	if not rows:
+		return []
+
+	newest = {}
+	for paper in frappe.get_all(
+		"POS Print Job",
+		filters={
+			"reference_doctype": SALE,
+			"reference_name": ("in", [row.invoice for row in rows]),
+			"job_type": "customer_receipt",
+			"status": ("!=", "cancelled"),
+		},
+		fields=["reference_name", "status"],
+		order_by="creation desc",
+	):
+		newest.setdefault(paper.reference_name, paper.status)
+
+	alerts = []
+	for row in rows:
+		status = newest.get(row.invoice)
+		alerts.append(
+			{
+				"kind": "receipt",
+				# A second failure is news again, though the first was read.
+				"key": f"{row.invoice} {row.at}",
+				"at": row.at,
+				"invoice": row.invoice,
+				"state": status
+				if status == "printed"
+				else ("printing" if status in ("queued", "claimed") else "failed"),
+				"unconfirmed": status == "unconfirmed",
+			}
+		)
+	return alerts
 
 
 def _tell_the_ticket(job, *, printed: bool, on_its_way: bool) -> None:

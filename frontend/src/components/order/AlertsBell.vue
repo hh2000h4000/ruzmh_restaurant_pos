@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
-import type { Announcement, BellItem } from "@/api/bell";
+import type { Announcement, BellItem, ReceiptAlert } from "@/api/bell";
 import { confirmPrinted, markKitchenTold, reprintKot, type PrintAlert } from "@/api/kitchen";
+import { reprintReceipt } from "@/api/printing";
 import AppIcon from "@/components/AppIcon.vue";
 import { useDismiss } from "@/composables/useDismiss";
 import { dateOnly, formatNumber, pick, t, timeOnly, type MessageKey } from "@/i18n";
 import { isUrgent, useAlertsStore } from "@/stores/alerts";
 import { useConnectionStore } from "@/stores/connection";
+import { useSessionStore } from "@/stores/session";
 
 /**
  * The bell (`D-299`): a small button in the corner of the action row that opens
@@ -30,7 +32,8 @@ import { useConnectionStore } from "@/stores/connection";
  * - **`click`, not `pointerdown`.** `main.css` explains it: a press acted on
  *   before the browser knows the finger is scrolling puts the wrong thing on
  *   the wrong bill. The list here scrolls.
- * - **✕ only on an alert that needs nothing.** Striking off a ticket that
+ * - **✕ only on an alert that needs nothing** — or a receipt: the guest may have
+ *   gone without it, and only the cashier knows. Striking off a ticket that
  *   never reached the kitchen would hide the one alert this bell exists for —
  *   and an announcement nobody has read would leave its sender waiting.
  */
@@ -38,6 +41,7 @@ defineProps<{ mayReprint: boolean }>();
 
 const alerts = useAlertsStore();
 const connection = useConnectionStore();
+const session = useSessionStore();
 
 const open = ref(false);
 type Tab = "unread" | "urgent" | "all";
@@ -112,8 +116,11 @@ function byline(row: Announcement): string {
 function source(row: PrintAlert): string {
   const bill = row.call_name || t("alerts.order", { number: formatNumber(row.daily_number ?? 0) });
   const where = row.table_number ? ` · ${t("card.table", { number: row.table_number })}` : "";
-  const ended = row.state === "failed" ? "" : ` · ${t(`alerts.state.${row.state}` as MessageKey)}`;
-  return `${bill}${where} · ${when(row.at)}${ended}`;
+  return `${bill}${where} · ${when(row.at)}${ended(row)}`;
+}
+
+function ended(row: PrintAlert | ReceiptAlert): string {
+  return row.state === "failed" ? "" : ` · ${t(`alerts.state.${row.state}` as MessageKey)}`;
 }
 
 /** The kind at a glance: ! needs a hand, ✓ is settled, i is the office talking. */
@@ -280,6 +287,31 @@ function badge(row: BellItem): { mark: string; tone: string } {
             </div>
 
             <div
+              v-else-if="row.kind === 'receipt'"
+              class="grid min-w-0 gap-1"
+            >
+              <p
+                class="text-[14.5px] text-content [text-wrap:pretty]"
+                :class="alerts.isUnread(row) ? 'font-semibold' : 'font-normal'"
+              >
+                {{ t(row.unconfirmed ? "alerts.receiptUnsure" : "alerts.receipt", { number: row.invoice }) }}
+              </p>
+              <p class="rpos-numeric text-[12.5px] text-muted">
+                {{ when(row.at) }}{{ ended(row) }}
+              </p>
+              <!-- One that never came out is the guest's; a second paper is a right (`D-486`). -->
+              <button
+                v-if="row.state === 'failed' && (!row.unconfirmed || session.can('can_reprint_receipt'))"
+                type="button"
+                class="mt-2 h-10 justify-self-start rounded-[11px] bg-primary px-4 text-[13px] font-medium text-primary-contrast transition-colors duration-150 hover:bg-primary/90 disabled:opacity-50"
+                :disabled="busy"
+                @click="act(row, () => reprintReceipt(row.invoice))"
+              >
+                {{ t("print.receiptAgain") }}
+              </button>
+            </div>
+
+            <div
               v-else
               class="grid min-w-0 gap-1"
             >
@@ -345,7 +377,7 @@ function badge(row: BellItem): { mark: string; tone: string } {
               <!-- An icon, not the ✕ character: the glyph came out in two colours
                    from one row to the next, whichever font drew it. -->
               <button
-                v-if="row.kind === 'announcement' ? row.read : row.state !== 'failed'"
+                v-if="row.kind === 'announcement' ? row.read : row.kind === 'receipt' || row.state !== 'failed'"
                 type="button"
                 class="grid h-9 w-9 place-items-center rounded-[10px] text-subtle transition-colors duration-150 hover:bg-background hover:text-content"
                 :aria-label="t('alerts.hide')"

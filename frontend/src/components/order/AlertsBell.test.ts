@@ -14,6 +14,7 @@ import * as bellApi from "@/api/bell";
 import type { Announcement, Bell, BellItem } from "@/api/bell";
 import * as kitchenApi from "@/api/kitchen";
 import type { PrintAlert } from "@/api/kitchen";
+import * as printing from "@/api/printing";
 import AlertsBell from "@/components/order/AlertsBell.vue";
 import { t } from "@/i18n";
 import { playTone } from "@/sound";
@@ -121,6 +122,23 @@ describe("the bell", () => {
     setActivePinia(createPinia());
     signIn();
     expect((await bell()).text()).toBe("2");
+  });
+
+  it("holds a receipt that did not print, prints it again, and lets it be put away", async () => {
+    const receipt = { kind: "receipt", key: "INV-1 a", at: NOW, invoice: "INV-1", state: "failed", unconfirmed: false };
+    vi.mocked(bellApi.getBell).mockResolvedValue(answer([receipt as BellItem]));
+    const again = vi.spyOn(printing, "reprintReceipt").mockResolvedValue({ invoice: "INV-1", order_name: "O", queued: true });
+    const wrapper = await opened();
+    expect(wrapper.text()).toContain(t("alerts.receipt", { number: "INV-1" }));
+    expect(useAlertsStore().unread).toBe(1);
+
+    await button(wrapper, t("print.receiptAgain")).trigger("click");
+    await flushPromises();
+    expect(again).toHaveBeenCalledWith("INV-1");
+    expect(useAlertsStore().unread).toBe(0);
+
+    useAlertsStore().hide("INV-1 a");
+    expect(useAlertsStore().rows).toEqual([]);
   });
 
   it("opens over the screen with the station, the bill and what to do", async () => {

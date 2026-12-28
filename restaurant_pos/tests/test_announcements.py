@@ -161,7 +161,7 @@ class TheBellListsBoth(AnnouncementTestBase):
 		doc = _sent(users=[CASHIER], urgent=1)
 
 		with patch.object(bell.kitchen, "print_alerts", return_value=[older]):
-			items = bell.feed("any branch", CASHIER)["items"]
+			items = bell.feed("any branch", CASHIER, pos_profile="any till")["items"]
 
 		keys = [item["key"] for item in items]
 		self.assertLess(keys.index(doc.name), keys.index("KOT-OLD"))
@@ -172,7 +172,8 @@ class TheBellListsBoth(AnnouncementTestBase):
 
 		with patch.object(bell.kitchen, "print_alerts", return_value=[]):
 			self.assertEqual(
-				bell.feed("any branch", CASHIER)["unread_announcements"], announcements.unread(CASHIER)
+				bell.feed("any branch", CASHIER, pos_profile="any till")["unread_announcements"],
+				announcements.unread(CASHIER),
 			)
 
 

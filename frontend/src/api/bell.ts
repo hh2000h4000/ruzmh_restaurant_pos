@@ -14,7 +14,17 @@ export interface Announcement {
   read: boolean;
 }
 
-export type BellItem = PrintAlert | Announcement;
+/** A guest's receipt of this till that did not print, or may not have (`D-487`). */
+export interface ReceiptAlert {
+  kind: "receipt";
+  key: string;
+  at: string;
+  invoice: string;
+  state: "failed" | "printing" | "printed";
+  unconfirmed: boolean;
+}
+
+export type BellItem = PrintAlert | ReceiptAlert | Announcement;
 
 export interface Bell {
   items: BellItem[];
@@ -26,7 +36,7 @@ export interface Bell {
   unread_announcements: number;
 }
 
-/** The bell: unprinted tickets and announcements, newest first, a page at a time (`D-298`, `D-303`). */
+/** The bell: unprinted tickets and receipts, and announcements, newest first, a page at a time (`D-298`, `D-303`). */
 export function getBell(posProfile: string, start = 0): Promise<Bell> {
   return query("bell.get_bell", { pos_profile: posProfile, start });
 }

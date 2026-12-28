@@ -1923,3 +1923,4 @@ Request for,المستودع,Item Reorder
 Check Availability in Warehouse,مجموعة المستودعات (اختياري),Item Reorder
 Nos,حبة
 Choose the print agent on the computer this printer is connected to.,اختر برنامج الطباعة اللي على الكمبيوتر الموصولة فيه هذي الطابعة.
+"The day is closed from the till, with Close Day. That is what gives it a Z number and posts its sales and stock.",اليوم ينقفل من شاشة الكاشير من «إقفال اليوم». هو اللي يعطيه رقم Z ويرحّل مبيعاته ومخزونه.

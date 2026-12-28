@@ -236,6 +236,7 @@ def close_day(
 	# refunded money read 0.00 on its own record (found in the full-day run).
 	day.total_returns = report["returns"]
 	day.settlement_data = frappe.as_json({"report": report, "tills": closed_tills})
+	day.flags.rpos_closing_day = True
 	day.save(ignore_permissions=True)
 
 	# Read before the loop below clears them: an audit row names the terminal an

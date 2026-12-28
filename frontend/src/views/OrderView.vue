@@ -53,6 +53,7 @@ import { useDismiss } from "@/composables/useDismiss";
 import { useOpenOrders } from "@/composables/useOpenOrders";
 import { formatNumber, t, tn } from "@/i18n";
 import { unlockSound } from "@/sound";
+import { receiptProblem } from "@/printing/direct";
 import { useAlertsStore } from "@/stores/alerts";
 import { useAuthStore } from "@/stores/auth";
 import { useOrderStore } from "@/stores/order";
@@ -179,6 +180,12 @@ watch(
  */
 const ALERTS_EVERY_MS = 30_000;
 let alertsTimer: ReturnType<typeof setInterval> | null = null;
+
+// A receipt just failed here (`D-487`): in the bell once the agent's report is in,
+// not at the next half minute.
+watch(receiptProblem, (problem) => {
+  if (problem) setTimeout(() => void alerts.refresh(), 2_000);
+});
 
 function startAlerts(): void {
   stopAlerts();

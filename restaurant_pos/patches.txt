@@ -29,3 +29,4 @@ restaurant_pos.patches.v1_0.coupon_sales_totals_itself
 restaurant_pos.patches.v1_0.reports_total_themselves
 restaurant_pos.patches.v1_0.reports_open_for_their_roles
 restaurant_pos.patches.v1_0.admin_edits_the_branch
+restaurant_pos.patches.v1_0.vat_number_from_the_link

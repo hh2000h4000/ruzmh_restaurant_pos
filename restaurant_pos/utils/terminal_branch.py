@@ -19,6 +19,27 @@ from frappe import _
 
 FIELD = "rpos_branch"
 
+#: Whose point of sale a device is (`D-489`): ours, or ERPNext's own.
+USED_FOR = "rpos_used_for"
+RESTAURANT = "Restaurant or Cafe"
+SHOP = "Retail Shop"
+
+#: What makes a profile one of our tills. A shop's device carries none of it.
+OURS = (
+	FIELD,
+	"restaurant_section",
+	"restaurant_shift",
+	"rpos_device_number",
+	"default_printer",
+	"rpos_print_agent",
+	"rpos_device_token_hash",
+	"rpos_device_name",
+	"rpos_paired_at",
+	"rpos_paired_by",
+	"rpos_pairing_code_hash",
+	"rpos_pairing_expires",
+)
+
 
 def _has_column() -> bool:
 	return frappe.get_meta("POS Profile").has_field(FIELD)
@@ -61,6 +82,43 @@ def branch_of_doc(doc) -> str | None:
 def is_till(pos_profile: str | None) -> bool:
 	"""A POS Profile somebody made a till of. Any other stays ERPNext's (`D-309`)."""
 	return bool(branch_of(pos_profile))
+
+
+def is_shop(doc) -> bool:
+	return doc.get(USED_FOR) == SHOP
+
+
+def hand_to_erpnext(doc) -> None:
+	"""A shop's device has no branch, so every place that asks `is_till` leaves it to ERPNext.
+
+	Not a till that has sold: its invoices carry its numbers and its day posts
+	them. And neither way over an open drawer, which the other side cannot count.
+	"""
+	was = branch_of(doc.name)
+	if was and frappe.db.exists("Restaurant Order", {"pos_profile": doc.name}):
+		frappe.throw(
+			_("{0} has sold as a restaurant device. Add a new device for the shop.").format(doc.name)
+		)
+	for field in OURS:
+		doc.set(field, None)
+
+
+def keep_use_while_open(doc) -> None:
+	"""A device changes hands with its drawer closed."""
+	if doc.is_new() or doc.get(USED_FOR) == frappe.db.get_value("POS Profile", doc.name, USED_FOR):
+		return
+	if frappe.db.exists("POS Opening Entry", {"pos_profile": doc.name, "status": "Open", "docstatus": 1}):
+		frappe.throw(_("The drawer of {0} is open. Close it before changing Used For.").format(doc.name))
+
+
+def mark_shops() -> None:
+	"""Profiles that were never tills, marked as what they are (`D-489`)."""
+	for name in frappe.get_all(
+		"POS Profile",
+		filters={FIELD: ("is", "not set"), "restaurant_section": ("is", "not set")},
+		pluck="name",
+	):
+		frappe.db.set_value("POS Profile", name, USED_FOR, SHOP, update_modified=False)
 
 
 def terminals_in(branch: str) -> list[str]:

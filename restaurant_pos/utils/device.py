@@ -24,7 +24,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
-from restaurant_pos.utils import pairing
+from restaurant_pos.utils import pairing, terminal_branch
 from restaurant_pos.utils.audit import log_audit
 
 #: Room for the token to be unguessable, and short enough to sit in a browser.
@@ -52,6 +52,8 @@ def issue_code(pos_profile: str) -> dict:
 	# terminal, and a code that can never work would send the cashier to retype it.
 	if doc.disabled:
 		frappe.throw(_("This terminal is disabled. Enable it before pairing a till."))
+	# A shop's device has no till screen to pair (`D-489`).
+	terminal_branch.required(doc.name)
 
 	code = pairing.new_code()
 	doc.db_set(

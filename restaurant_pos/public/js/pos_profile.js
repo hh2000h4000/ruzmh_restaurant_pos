@@ -31,7 +31,8 @@ frappe.ui.form.on("POS Profile", {
 	refresh(frm) {
 		// The till closes a bill paid in full or not at all: ERPNext's tick does nothing here.
 		frm.toggle_display("allow_partial_payment", !frm.doc.rpos_branch);
-		if (frm.is_new()) return;
+		// D-489 — a shop's device sells on ERPNext's own point of sale: nothing to pair.
+		if (frm.is_new() || frm.doc.rpos_used_for === "Retail Shop") return;
 
 		frm.add_custom_button(__("Pair a Till"), () => pair_till(frm));
 		frm.add_custom_button(__("Set Up Printing for This Device"), () => set_up_printing(frm));

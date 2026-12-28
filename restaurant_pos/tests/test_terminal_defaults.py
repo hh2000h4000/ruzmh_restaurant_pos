@@ -12,7 +12,9 @@ import frappe
 
 from restaurant_pos.setup.test_fixtures import BRANCH, PROFILE
 from restaurant_pos.tests.integration import RPOSTestCase
-from restaurant_pos.utils import terminal_defaults
+from restaurant_pos.tests.test_permissions import _make_user
+from restaurant_pos.utils import device, quick_setup, terminal_branch, terminal_defaults
+from restaurant_pos.utils.sale_doc import SALE
 
 
 def _new(**fields):
@@ -71,6 +73,134 @@ class ADeviceIsItsBranch(RPOSTestCase):
 			_new(company=self.company, taxes_and_charges=self.vat).insert(ignore_permissions=True)
 
 
+class AShopsDeviceIsERPNexts(RPOSTestCase):
+	"""`D-489` — a shop on the same site sells and closes on ERPNext's own point of sale."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.company = frappe.db.get_value("Branch", BRANCH, "company")
+		self.vat = frappe.db.get_value("POS Profile", PROFILE, "taxes_and_charges")
+
+	def _shop(self, **fields):
+		basics = quick_setup.company_basics(self.company)
+		return _new(
+			rpos_used_for=terminal_branch.SHOP,
+			company=self.company,
+			currency=frappe.db.get_value("Company", self.company, "default_currency"),
+			warehouse=basics.warehouse,
+			write_off_account=basics.write_off,
+			write_off_cost_center=basics.cost_center,
+			write_off_limit=1,
+			payments=[{"mode_of_payment": quick_setup.cash_method(self.company), "default": 1}],
+			**fields,
+		).insert(ignore_permissions=True)
+
+	def test_a_new_device_is_a_restaurants(self):
+		self.assertEqual(frappe.new_doc("POS Profile").rpos_used_for, terminal_branch.RESTAURANT)
+
+	def test_it_saves_with_no_branch_tax_or_customer(self):
+		shop = self._shop()
+
+		self.assertFalse(shop.taxes_and_charges or shop.customer)
+		self.assertFalse(terminal_branch.is_till(shop.name))
+		self.assertNotIn(shop.name, terminal_branch.all_terminals())
+		with self.assertRaises(frappe.ValidationError):
+			device.issue_code(shop.name)
+
+	def test_it_opens_sells_and_closes_as_erpnext_does(self):
+		"""The whole of ERPNext's own day: its closing lists the sale and takes it to the books."""
+		from erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry import (
+			make_closing_entry_from_opening,
+		)
+
+		shop = self._shop(customer=quick_setup.walk_in_customer())
+		cash = shop.payments[0].mode_of_payment
+		seller = _make_user("rpos.shop@example.com", "Accounts User")
+		opening = frappe.get_doc(
+			{
+				"doctype": "POS Opening Entry",
+				"pos_profile": shop.name,
+				"company": self.company,
+				"user": seller,
+				"period_start_date": frappe.utils.now_datetime(),
+				"balance_details": [{"mode_of_payment": cash, "opening_amount": 0}],
+			}
+		).insert()
+		opening.submit()
+
+		item = frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": f"Shop Thing {uuid.uuid4().hex[:6]}",
+				"item_group": frappe.db.get_value("Item Group", {"is_group": 0}, "name"),
+				"stock_uom": "Nos",
+				"is_stock_item": 0,
+			}
+		).insert(ignore_permissions=True)
+		sale = frappe.get_doc(
+			{
+				"doctype": SALE,
+				"is_pos": 1,
+				"pos_profile": shop.name,
+				"company": self.company,
+				"customer": shop.customer,
+				"items": [{"item_code": item.name, "qty": 1, "rate": 40}],
+				"payments": [{"mode_of_payment": cash, "amount": 40}],
+			}
+		)
+		sale.insert()
+		# ERPNext lists a drawer's sales by who made them.
+		sale.db_set("owner", seller)
+		sale.submit()
+		self.assertFalse(sale.rpos_branch)
+
+		# Mid-drawer it stays a shop's.
+		shop.reload()
+		shop.update({"rpos_used_for": terminal_branch.RESTAURANT, "rpos_branch": BRANCH})
+		with self.assertRaisesRegex(frappe.ValidationError, shop.name):
+			shop.save()
+
+		closing = make_closing_entry_from_opening(opening)
+		self.assertEqual([row.pos_invoice for row in closing.pos_invoices], [sale.name])
+		for row in closing.payment_reconciliation:
+			row.closing_amount = row.expected_amount
+		closing.insert()
+		closing.submit()
+
+		self.assertEqual(frappe.db.get_value("POS Opening Entry", opening.name, "status"), "Closed")
+		merged = frappe.db.get_value(SALE, sale.name, "consolidated_invoice")
+		self.assertEqual(frappe.db.get_value("Sales Invoice", merged, "docstatus"), 1)
+
+	def test_a_till_that_has_not_sold_can_become_one_and_drops_what_was_ours(self):
+		till = _new(rpos_branch=BRANCH, taxes_and_charges=self.vat).insert(ignore_permissions=True)
+		device.issue_code(till.name)
+		till.reload()
+		till.rpos_used_for = terminal_branch.SHOP
+		till.save()
+
+		self.assertFalse(any(till.get(field) for field in terminal_branch.OURS))
+
+	def test_a_till_that_sold_stays_a_till(self):
+		till = _new(rpos_branch=BRANCH, taxes_and_charges=self.vat).insert(ignore_permissions=True)
+		order = frappe.new_doc("Restaurant Order")
+		order.update({"name": f"SOLD-{till.name}", "pos_profile": till.name})
+		order.db_insert()
+		till.rpos_used_for = terminal_branch.SHOP
+		with self.assertRaisesRegex(frappe.ValidationError, till.name):
+			till.save()
+
+	def test_a_profile_from_before_the_app_is_marked_a_shops(self):
+		shop = self._shop()
+		frappe.db.set_value("POS Profile", shop.name, "rpos_used_for", terminal_branch.RESTAURANT)
+
+		terminal_branch.mark_shops()
+
+		self.assertEqual(frappe.db.get_value("POS Profile", shop.name, "rpos_used_for"), terminal_branch.SHOP)
+		self.assertEqual(
+			frappe.db.get_value("POS Profile", PROFILE, "rpos_used_for"), terminal_branch.RESTAURANT
+		)
+
+
 class TheFormFillsWhenTheBranchIsPicked(RPOSTestCase):
 	"""The browser checks required fields before a save reaches the server, so the
 	form asks for the answers as soon as the branch is chosen (`D-400`)."""
@@ -114,15 +244,10 @@ class TheFormAsksTheEssentialsFirst(RPOSTestCase):
 		self.assertFalse(
 			frappe.db.exists("Property Setter", {"doc_type": "POS Profile", "property": "field_order"})
 		)
-		for field in (
-			"rpos_branch",
-			"company",
-			"customer",
-			"taxes_and_charges",
-			"selling_price_list",
-			"payments",
-		):
+		for field in ("company", "payments"):
 			self.assertTrue(meta.get_field(field).reqd, field)
+		for field in ("rpos_branch", "customer", "taxes_and_charges", "selling_price_list"):
+			self.assertTrue(meta.get_field(field).mandatory_depends_on, field)
 
 	def test_the_device_list_shows_and_filters_by_branch(self):
 		"""`D-401` — the column that tells tills apart."""

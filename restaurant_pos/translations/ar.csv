@@ -1924,3 +1924,10 @@ Check Availability in Warehouse,مجموعة المستودعات (اختيار�
 Nos,حبة
 Choose the print agent on the computer this printer is connected to.,اختر برنامج الطباعة اللي على الكمبيوتر الموصولة فيه هذي الطابعة.
 "The day is closed from the till, with Close Day. That is what gives it a Z number and posts its sales and stock.",اليوم ينقفل من شاشة الكاشير من «إقفال اليوم». هو اللي يعطيه رقم Z ويرحّل مبيعاته ومخزونه.
+Used For,نوع النشاط
+Restaurant or Cafe,مطاعم وكافيهات
+Retail Shop,محل تجاري
+"Restaurant or Cafe: this device sells on the Restaurant POS screen. Retail Shop: it sells, opens and closes on ERPNext's own point of sale, and needs no branch.",مطاعم وكافيهات: الجهاز يبيع على شاشة نقاط بيع المطاعم. محل تجاري: يبيع ويفتح ويقفل على نقطة البيع الأصلية في النظام، وما يحتاج فرع.
+{0} has sold as a restaurant device. Add a new device for the shop.,{0} باع قبل كجهاز مطعم. أضف جهاز جديد للمحل.
+The drawer of {0} is open. Close it before changing Used For.,درج {0} مفتوح. أقفله قبل ما تغيّر نوع النشاط.
+{0} is required on this device.,{0} مطلوب على هذا الجهاز.

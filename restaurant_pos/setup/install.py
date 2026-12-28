@@ -24,7 +24,11 @@ from restaurant_pos.setup import (
 )
 from restaurant_pos.setup.defaults import create_default_data
 from restaurant_pos.setup.print_templates import create_default_templates
+from restaurant_pos.utils import terminal_branch
 from restaurant_pos.utils.sale_doc import LINE_COST, POSTED_ENTRY, SALE, SALE_ITEM, WASTED
+
+#: What a device of ERPNext's own point of sale is not asked, and not shown (`D-489`).
+OF_A_RESTAURANT = f"eval:doc.{terminal_branch.USED_FOR}!='{terminal_branch.SHOP}'"
 
 
 # ``Restaurant Branch`` in the database design is the ERPNext ``Branch`` DocType
@@ -822,11 +826,24 @@ CUSTOM_FIELDS = {
 			"label": "Restaurant POS",
 			"insert_after": "company_address",
 		},
+		# **Whose point of sale this is** (`D-489`). A shop on the same site sells
+		# on ERPNext's own, and `D-400` left it no way to save a device: no branch
+		# was refused, and a branch made the device ours.
+		{
+			"fieldname": terminal_branch.USED_FOR,
+			"fieldtype": "Select",
+			"options": f"{terminal_branch.RESTAURANT}\n{terminal_branch.SHOP}",
+			"default": terminal_branch.RESTAURANT,
+			"label": "Used For",
+			"description": "Restaurant or Cafe: this device sells on the Restaurant POS screen. Retail Shop: it sells, opens and closes on ERPNext's own point of sale, and needs no branch.",
+			"insert_after": "rpos_tab",
+		},
 		{
 			"fieldname": "rpos_section",
 			"fieldtype": "Section Break",
 			"label": "Essentials",
-			"insert_after": "rpos_tab",
+			"depends_on": OF_A_RESTAURANT,
+			"insert_after": terminal_branch.USED_FOR,
 		},
 		# **The terminal's own branch** (`D-391`). It reached its branch through its
 		# hall, and ten places in the code worked that out; this is where the
@@ -847,7 +864,10 @@ CUSTOM_FIELDS = {
 			# `D-400` — required: a terminal with no branch has no day, drawer or
 			# invoice number, and found out only at its first sale. One left from
 			# before keeps its hall and takes the branch from it before the check.
-			"reqd": 1,
+			# Of a restaurant's device only (`D-489`); the server asks in
+			# `terminal_defaults`. The 0 is written, or the old 1 stays.
+			"reqd": 0,
+			"mandatory_depends_on": OF_A_RESTAURANT,
 			# `D-401` — the device list tells tills apart by branch, not by
 			# company: a restaurant has one company and several branches.
 			"in_list_view": 1,
@@ -985,6 +1005,7 @@ CUSTOM_FIELDS = {
 			"fieldname": "rpos_order_types_section",
 			"fieldtype": "Section Break",
 			"label": "Allowed Order Types",
+			"depends_on": OF_A_RESTAURANT,
 			"insert_after": "rpos_theme",
 		},
 		{
@@ -1002,6 +1023,7 @@ CUSTOM_FIELDS = {
 			"fieldname": "rpos_device_section",
 			"fieldtype": "Section Break",
 			"label": "Paired Device",
+			"depends_on": OF_A_RESTAURANT,
 			"insert_after": "allowed_order_types",
 		},
 		{
@@ -1071,6 +1093,7 @@ CUSTOM_FIELDS = {
 			"fieldtype": "Section Break",
 			"label": "Alert Sound",
 			"collapsible": 1,
+			"depends_on": OF_A_RESTAURANT,
 			"insert_after": "rpos_pairing_code_hash",
 		},
 		{
@@ -1238,7 +1261,11 @@ REQUIRED_ERPNEXT_FIELDS = {
 
 
 def require_erpnext_fields() -> None:
-	"""Mark those fields required, and say why on the field itself.
+	"""Mark those fields required on a restaurant's device, and say why on the field itself.
+
+	Required by condition (`D-489`): a shop's device answers to ERPNext alone.
+	Frappe asks a condition only in the browser, so `terminal_defaults` asks it
+	again on the server.
 
 	A Property Setter, not an edit to ERPNext's own DocType (`CLAUDE.md` §3):
 	an upgrade replaces the DocType and leaves this standing.
@@ -1249,7 +1276,18 @@ def require_erpnext_fields() -> None:
 		if not frappe.db.exists("DocType", doctype):
 			continue
 
-		make_property_setter(doctype, fieldname, "reqd", 1, "Check", validate_fields_for_doctype=False)
+		# What this wrote before `D-489`: required of every device.
+		frappe.db.delete(
+			"Property Setter", {"doc_type": doctype, "field_name": fieldname, "property": "reqd"}
+		)
+		make_property_setter(
+			doctype,
+			fieldname,
+			"mandatory_depends_on",
+			OF_A_RESTAURANT,
+			"Code",
+			validate_fields_for_doctype=False,
+		)
 		make_property_setter(
 			doctype, fieldname, "description", description, "Text", validate_fields_for_doctype=False
 		)
@@ -1287,8 +1325,20 @@ def ensure_portion_uom():
 		)
 
 
-def after_install():
+def make_custom_fields() -> None:
+	"""Our fields, and on the day `Used For` arrives, what each device already is (`D-489`).
+
+	A profile with neither branch nor hall was ERPNext's all along; the default
+	would have called it a restaurant's and asked it for a branch.
+	"""
+	arrives = not frappe.db.has_column("POS Profile", terminal_branch.USED_FOR)
 	create_custom_fields(CUSTOM_FIELDS, ignore_validate=True)
+	if arrives:
+		terminal_branch.mark_shops()
+
+
+def after_install():
+	make_custom_fields()
 	ensure_portion_uom()
 	require_erpnext_fields()
 	grant_erpnext_permissions()
@@ -1338,7 +1388,7 @@ def after_setup_wizard(args=None) -> None:
 
 
 def after_migrate():
-	create_custom_fields(CUSTOM_FIELDS, ignore_validate=True)
+	make_custom_fields()
 	ensure_portion_uom()
 	require_erpnext_fields()
 	grant_erpnext_permissions()

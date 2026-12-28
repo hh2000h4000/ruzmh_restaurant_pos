@@ -139,7 +139,7 @@ doc_events = {
 	"POS Profile": {
 		# D-400 — what ERPNext asks of a terminal, filled from its branch where empty
 		# (its warehouse among them, `D-337`).
-		"before_validate": "restaurant_pos.utils.terminal_defaults.fill_from_branch",
+		"before_validate": "restaurant_pos.utils.terminal_defaults.on_device",
 		"validate": [
 			# D-391 — the terminal's own branch, kept equal to its hall's.
 			"restaurant_pos.utils.terminal_branch.keep_with_hall",

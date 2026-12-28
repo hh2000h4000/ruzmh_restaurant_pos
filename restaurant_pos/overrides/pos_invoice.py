@@ -114,7 +114,7 @@ def keep_sales_out_of_the_closing(doc, method=None) -> None:
 	hand at the desk, which fills the list by itself, would post every sale of
 	the drawer a second time.
 	"""
-	if doc.get("pos_transactions") and branch_of_profile(doc.pos_profile):
+	if doc.get("pos_invoices") and branch_of_profile(doc.pos_profile):
 		frappe.throw(
 			_(
 				"Close this drawer from the till. A closing entry that lists its invoices would post "

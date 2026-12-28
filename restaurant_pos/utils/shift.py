@@ -445,7 +445,7 @@ def close_till(
 			# POS Invoices (D-022), so there is nothing for ERPNext to
 			# consolidate — they are submitted and settled already. Verified that
 			# ERPNext submits the entry without them.
-			"pos_transactions": [],
+			"pos_invoices": [],
 			**_booked_totals(entry),
 		}
 	)

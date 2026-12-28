@@ -88,7 +88,7 @@ class TheDrawerClosesWithoutItsInvoices(ReturnTestBase):
 				"period_start_date": till.period_start_date,
 				"period_end_date": frappe.utils.now_datetime(),
 				"posting_date": frappe.utils.nowdate(),
-				"pos_transactions": [
+				"pos_invoices": [
 					{
 						"pos_invoice": invoice.name,
 						"posting_date": invoice.posting_date,

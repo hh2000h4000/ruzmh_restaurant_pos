@@ -13,7 +13,7 @@ So the form asks for the branch, and this fills **only what is empty**. A value
 somebody chose is never replaced — a terminal set apart from its branch on
 purpose stays apart (`D-392`, decision 4 of the plan).
 
-`POS Profile.before_validate`, so the fields are filled before Frappe checks
+`POS Profile.before_validate` (`on_device`), so the fields are filled before Frappe checks
 which of them are required.
 
 Refs: D-337, D-345, D-392, D-400
@@ -22,11 +22,28 @@ Refs: D-337, D-345, D-392, D-400
 import frappe
 from frappe import _
 
-from restaurant_pos.utils import quick_setup
+from restaurant_pos.utils import quick_setup, terminal_branch
 from restaurant_pos.utils.terminal_branch import branch_of_doc
 
 
-def fill_from_branch(doc, method=None) -> None:
+def on_device(doc, method=None) -> None:
+	"""`POS Profile.before_validate` — a restaurant's device is filled, a shop's is ERPNext's (`D-489`)."""
+	terminal_branch.keep_use_while_open(doc)
+	if terminal_branch.is_shop(doc):
+		terminal_branch.hand_to_erpnext(doc)
+		return
+
+	fill_from_branch(doc)
+	# Frappe asks a conditional requirement only in the browser.
+	for field in ("customer", "taxes_and_charges", "selling_price_list"):
+		if not doc.get(field):
+			frappe.throw(
+				_("{0} is required on this device.").format(_(doc.meta.get_label(field))),
+				frappe.MandatoryError,
+			)
+
+
+def fill_from_branch(doc) -> None:
 	branch = branch_of_doc(doc)
 	if not branch:
 		# Said here, before ERPNext's own checks: without a branch nothing below

@@ -11,8 +11,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 import frappe
+from frappe import _
 from frappe.utils import add_days, flt, get_datetime, today
 
+from restaurant_pos.restaurant_pos.report.gift_card_activity.gift_card_activity import KINDS
 from restaurant_pos.restaurant_pos.report.item_sales import item_sales
 from restaurant_pos.setup.install import create_jobs
 from restaurant_pos.tests.test_order import _ensure_shift
@@ -92,31 +94,71 @@ class TestTheList(CatalogTestBase):
 				with self.subTest(report=key, option=option):
 					self.assertIn(f'fieldname: "{option}"', page)
 
+	def test_every_report_of_ours_is_offered_but_the_vat_return(self):
+		"""Ruzmh has a VAT return of its own: two under one name could be filed wrong."""
+		ours = frappe.get_all("Report", filters={"module": "Restaurant POS", "disabled": 0}, pluck="name")
+		offered = [spec["report"] for spec in report_catalog.catalog()["reports"].values()]
+		self.assertCountEqual([*offered, "VAT Return"], ours)
+
+	def test_one_read_with_no_date_waits_for_a_ruzmh_that_knows_it(self):
+		for key, spec in report_catalog.catalog()["reports"].items():
+			with self.subTest(report=key):
+				self.assertEqual(bool(spec.get("more")), spec["filters"] == "none")
+
 	def test_every_word_has_its_arabic(self):
 		with open(frappe.get_app_path("restaurant_pos", "translations", "ar.csv"), encoding="utf-8") as file:
 			known = {row[0] for row in csv.reader(file) if row and (len(row) < 3 or not row[2])}
-		core = {"Branch", "Order Type", "Item Group", "Cashier"}  # said by ERPNext, or in a context of ours
+		# Said by ERPNext, or in a context of ours.
+		core = {"Branch", "Order Type", "Item Group", "Cashier", "Action Type", "Warehouse", "Customer"}
+		core.update(KINDS)
 		for key, spec in report_catalog.catalog()["reports"].items():
-			words = {spec["label"]}
+			words = {spec["label"], spec["group"]}
 			for option in spec["options"].values():
 				words.add(option["definition"]["label"])
 				words.update(row["label"] for row in option["definition"].get("options", []))
 			with self.subTest(report=key):
 				self.assertFalse(words - known - core)
 
+	def test_a_report_the_desk_adds_up_is_not_said_to_add_itself_up(self):
+		"""Both, and Ruzmh would lift a real line off as the total."""
+		for key, spec in report_catalog.catalog()["reports"].items():
+			if frappe.db.get_value("Report", spec["report"], "add_total_row"):
+				with self.subTest(report=key):
+					self.assertFalse(spec["total_in_rows"])
+
 	def test_the_last_line_of_each_is_its_total(self):
 		"""Ruzmh lifts it off: a cashier lifted off as the total would go missing."""
 		self._sold()
 		self._closed_a_drawer()
 		for spec in report_catalog.catalog()["reports"].values():
+			if not spec["total_in_rows"] or spec["filters"] == "none":
+				continue
 			with self.subTest(report=spec["report"]):
-				*lines, total = _report(spec["report"], from_date=add_days(today(), -30))
+				*lines, total = _report(spec["report"], from_date=add_days(today(), -30)) or [None]
+				if total is None:  # nothing of its kind was sold
+					continue
 				self.assertTrue(lines)
 				for field in ("bills", "total", "amount", "net"):
 					if field in total and field in lines[0]:
 						self.assertAlmostEqual(
 							flt(total[field]), sum(flt(line[field]) for line in lines), places=1
 						)
+
+	def test_four_ways_of_reading_the_sales_come_to_one_net(self):
+		order = self._sold()
+		self._gave_back_one(order)
+		net = _report("Daily Sales")[-1]["net"]
+		self.assertAlmostEqual(_report("Hourly Sales", slot_minutes="60")[-1]["net"], net, places=2)
+		self.assertAlmostEqual(_report("Channel Sales")[-1]["net"], net, places=2)
+		self.assertAlmostEqual(_report("Invoice Sales")[-1]["total"], net, places=2)
+
+	def test_an_exception_is_said_in_words(self):
+		self._gave_back_one(self._sold())
+		frappe.local.lang = "ar"
+		self.addCleanup(setattr, frappe.local, "lang", "en")
+		said = {row["action_type"] for row in _report("Sales Exceptions", action_type="return_created")}
+		self.assertEqual(said, {_("return_created")})
+		self.assertNotIn("return_created", said)
 
 	def test_drawers_by_cashier_have_a_total_too(self):
 		self._closed_a_drawer()
@@ -193,15 +235,30 @@ class TestWhatIsGivenBeside(CatalogTestBase):
 		asked = (company, today(), today())
 		before = report_catalog.not_posted(*asked)
 		order = self._sold()
-		vat = frappe.db.get_value(report_catalog.SALE, order.sales_invoice, "base_total_taxes_and_charges")
+		net, vat = frappe.db.get_value(
+			report_catalog.SALE, order.sales_invoice, ["base_net_total", "base_total_taxes_and_charges"]
+		)
 
 		after = report_catalog.not_posted(*asked)
 		self.assertEqual(after["days"], 1)
 		self.assertAlmostEqual(after["vat"] - before["vat"], flt(vat), places=2)
+		self.assertAlmostEqual(after["net"] - before["net"], flt(net), places=2)
+		self.assertEqual(after["count"] - before["count"], 1)
+
+		self._gave_back_one(order)
+		returned = report_catalog.not_posted(*asked)
+		self.assertEqual(returned["count"] - after["count"], 1)
+		self.assertLess(returned["net"], after["net"])
+		credit = frappe.db.get_value(
+			report_catalog.SALE,
+			{"return_against": order.sales_invoice, "is_return": 1},
+			"base_total_taxes_and_charges",
+		)
+		self.assertAlmostEqual(returned["vat"] - after["vat"], flt(credit), places=2)
 
 		waiting = {"company": company, "docstatus": 1, "posting_date": today()}
 		frappe.db.set_value(report_catalog.SALE, waiting, "consolidated_invoice", "RPOS-BOOKED")
-		self.assertEqual(report_catalog.not_posted(*asked), {"days": 0, "vat": 0})
+		self.assertEqual(report_catalog.not_posted(*asked), {"days": 0, "count": 0, "net": 0, "vat": 0})
 
 	def test_the_cashiers_offered_are_those_who_closed_a_drawer(self):
 		closed = set(frappe.get_all("POS Closing Entry", filters={"docstatus": 1}, pluck="user"))

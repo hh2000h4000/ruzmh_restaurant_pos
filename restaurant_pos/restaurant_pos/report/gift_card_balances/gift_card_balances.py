@@ -34,7 +34,8 @@ from restaurant_pos.utils.totals import money
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	on = getdate(filters.on or today())
+	# `report_date` is the name ERPNext gives the one date of a report, and Ruzmh with it.
+	on = getdate(filters.on or filters.report_date or today())
 
 	within = reporting.branches(filters)
 	cards = frappe.get_all(

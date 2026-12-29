@@ -19,12 +19,23 @@ from datetime import timedelta
 import erpnext
 import frappe
 from frappe import _
-from frappe.query_builder.functions import Sum
-from frappe.utils import add_days, cint, flt, get_datetime, getdate, now_datetime
+from frappe.query_builder import Order
+from frappe.query_builder.functions import Count, Sum
+from frappe.utils import (
+	add_days,
+	flt,
+	format_date,
+	format_time,
+	get_datetime,
+	getdate,
+	now_datetime,
+)
 
 from restaurant_pos.restaurant_pos.report.daily_sales.daily_sales import money_of
+from restaurant_pos.restaurant_pos.report.gift_card_activity.gift_card_activity import KINDS
 from restaurant_pos.restaurant_pos.report.item_sales.item_sales import dishes
-from restaurant_pos.utils import reporting
+from restaurant_pos.restaurant_pos.report.sales_exceptions.sales_exceptions import AMOUNT_KEYS
+from restaurant_pos.utils import low_stock, reporting
 from restaurant_pos.utils.order import branch_of_profile
 from restaurant_pos.utils.sale_doc import SALE
 
@@ -37,35 +48,36 @@ def _link(doctype: str, label: str) -> dict:
 	return {"definition": {"kind": "link", "doctype": doctype, "label": label}}
 
 
+def _from(function: str, label: str) -> dict:
+	"""Chosen from a list a function here gives, `(query="") -> [{"value", "label"}]`."""
+	return {"definition": {"kind": "link", "label": label, "options_from": f"{HERE}.{function}"}}
+
+
 def _check(label: str, default: int = 0) -> dict:
 	return {"definition": {"kind": "check", "label": label, "default": default}}
 
 
-BRANCH = {"branch": _link("Branch", "Branch")}
-DEVICE = {"pos_profile": _link("POS Profile", "Cashier Device")}
-ORDER_TYPE = {
-	"order_type": {
-		"definition": {"kind": "link", "label": "Order Type", "options_from": f"{HERE}.order_types"}
-	}
-}
-DAY = {
-	"count_day_by": {
+def _select(label: str, choices: dict[str, str]) -> dict:
+	"""The first choice is the one it opens with."""
+	return {
 		"definition": {
 			"kind": "select",
-			"label": "Count the Day",
-			"options": [
-				{"value": "business_day", "label": "By Business Day"},
-				{"value": "date", "label": "By Date"},
-			],
-			"default": "business_day",
+			"label": label,
+			"options": [{"value": value, "label": text} for value, text in choices.items()],
+			"default": next(iter(choices)),
 		}
 	}
-}
+
+
+BRANCH = {"branch": _link("Branch", "Branch")}
+DEVICE = {"pos_profile": _link("POS Profile", "Cashier Device")}
+ORDER_TYPE = {"order_type": _from("order_types", "Order Type")}
+DAY = {"count_day_by": _select("Count the Day", {"business_day": "By Business Day", "date": "By Date"})}
 SALES = {**BRANCH, **DEVICE, **ORDER_TYPE}
 
 
 def _report(name: str, options: dict, **more) -> dict:
-	"""One report; the last line of each is its own total, because ratios do not add up."""
+	"""One report; the last line of most is its own total, because ratios do not add up."""
 	return {
 		"report": name,
 		"label": name,
@@ -77,49 +89,203 @@ def _report(name: str, options: dict, **more) -> dict:
 	}
 
 
+#: The headings of the list, and the reports under each, in the order they are shown.
+GROUPS = {
+	"Sales": (
+		"pos-daily-sales",
+		"pos-hourly-sales",
+		"pos-item-sales",
+		"pos-modifier-sales",
+		"pos-channel-sales",
+		"pos-invoice-sales",
+		"pos-invoices-zatca-refused",
+	),
+	"Drawer and Day": ("pos-payment-types", "pos-drawer-variances", "pos-business-days"),
+	"Offers and Discounts": (
+		"pos-sales-exceptions",
+		"pos-voids-and-comps-cost",
+		"pos-promotion-sales",
+		"pos-coupon-sales",
+	),
+	"Customers and Staff": (
+		"pos-customer-sales",
+		"pos-guests-and-tables",
+		"pos-staff-sales",
+		"pos-hours-worked",
+	),
+	"Cards and Points": (
+		"pos-gift-card-activity",
+		"pos-gift-card-balances",
+		"pos-loyalty-points-balance",
+	),
+	"Stock": ("pos-items-to-buy", "pos-actual-vs-theoretical-usage"),
+}
+
+
 def catalog() -> dict:
 	"""What Ruzmh's menu is built from, on every page: no database here."""
+	cashier = {"cashier": _from("cashiers", _("Cashier", context="RPOS report"))}
+	reports = {
+		# `not_added`: where the report writes the word "Total" for the desk;
+		# Ruzmh writes its own in the first column.
+		"pos-daily-sales": _report("Daily Sales", {**SALES, **DAY}, not_added=("weekday",)),
+		"pos-item-sales": _report(
+			"Item Sales",
+			{
+				**SALES,
+				"item_group": _link("Item Group", "Item Group"),
+				"group_by_item_group": _check("One row per group, not per dish"),
+				"show_cost": _check("Show cost and profit"),
+				"combos_as_meals": _check("Combos as meals"),
+				**DAY,
+			},
+		),
+		"pos-payment-types": _report("Payment Types", {**SALES, **DAY}),
+		"pos-staff-sales": _report("Staff Sales", {**SALES, **DAY}, not_added=("staff_name",)),
+		"pos-drawer-variances": _report(
+			"Drawer Variances",
+			{
+				**BRANCH,
+				**DEVICE,
+				**cashier,
+				"only_differences": _check("Differences only", 1),
+				"by_cashier": _check("By cashier"),
+				**DAY,
+			},
+		),
+		"pos-business-days": _report("Business Days", BRANCH, not_added=("status",)),
+		"pos-hourly-sales": _report(
+			"Hourly Sales",
+			{
+				**SALES,
+				"slot_minutes": _select(
+					"Slot", {"60": "Every hour", "30": "Every half hour", "15": "Every quarter hour"}
+				),
+				**DAY,
+			},
+		),
+		"pos-channel-sales": _report("Channel Sales", {**BRANCH, **DEVICE, **DAY}),
+		"pos-invoice-sales": _report(
+			"Invoice Sales",
+			{
+				**SALES,
+				"view": _select("Show", {"invoice": "One line per invoice", "item": "One line per item"}),
+				"discounted_only": _check("Discounted bills only"),
+				**DAY,
+			},
+			period="today",
+		),
+		"pos-sales-exceptions": _report(
+			"Sales Exceptions",
+			{
+				**BRANCH,
+				**DEVICE,
+				"action_type": _select(
+					_("Action Type", context="RPOS report"),
+					{"": "Everything", **{act: act for act in AMOUNT_KEYS}},
+				),
+				**cashier,
+				"group_by_staff": _check("One row per person, not per act"),
+				**DAY,
+			},
+			total_in_rows=False,
+		),
+		"pos-voids-and-comps-cost": _report("Voids and Comps Cost", {**SALES, **DAY}, total_in_rows=False),
+		"pos-modifier-sales": _report("Modifier Sales", {**SALES, **DAY}),
+		"pos-promotion-sales": _report("Promotion Sales", {**SALES, **DAY}),
+		"pos-coupon-sales": _report(
+			"Coupon Sales",
+			{
+				**BRANCH,
+				**DEVICE,
+				"campaign": {"definition": {"kind": "text", "label": "Campaign"}},
+				"coupon": _link("POS Coupon", "Coupon"),
+				"group_by_coupon": _check("One row per code, not per campaign"),
+				**DAY,
+			},
+		),
+		"pos-customer-sales": _report("Customer Sales", {**BRANCH, **DEVICE, **DAY}, total_in_rows=False),
+		"pos-guests-and-tables": _report("Guests and Tables", {**BRANCH, **DEVICE, **DAY}),
+		"pos-hours-worked": _report("Hours Worked", {**BRANCH, **DAY}),
+		"pos-gift-card-activity": _report(
+			"Gift Card Activity",
+			{
+				**BRANCH,
+				**DEVICE,
+				"entry_type": _select(
+					"Movement",
+					{
+						"": "Everything",
+						**{kind: _(kind, context="POS Gift Card Entry") for kind in KINDS},
+					},
+				),
+			},
+			total_in_rows=False,
+		),
+		"pos-gift-card-balances": _report(
+			"Gift Card Balances",
+			{
+				"branch": _link("Branch", "Issued Branch"),
+				"hide_empty": _check("Hide cards with nothing left", 1),
+			},
+			filters="as_of",
+			total_in_rows=False,
+		),
+		"pos-loyalty-points-balance": _report(
+			"Loyalty Points Balance",
+			{
+				"loyalty_program": _link("Loyalty Program", "Loyalty Program"),
+				"customer": _link("Customer", _("Customer", context="RPOS report")),
+			},
+			filters="as_of",
+			total_in_rows=False,
+		),
+		# `more`: read with no date at all, which a Ruzmh that does not know
+		# "none" would refuse, and the whole section with it.
+		"pos-items-to-buy": _report(
+			"Items to Buy",
+			{
+				**BRANCH,
+				"show": _select(
+					"Show",
+					{
+						"low": "What Is Running Out",
+						"all": "Everything With a Level",
+						"gaps": "What Cannot Be Watched Yet",
+					},
+				),
+			},
+			filters="none",
+			total_in_rows=False,
+			more=True,
+		),
+		"pos-invoices-zatca-refused": _report(
+			"Invoices ZATCA Refused",
+			BRANCH,
+			filters="none",
+			total_in_rows=False,
+			hide_columns=("send",),  # a button of the desk's
+			more=True,
+		),
+		"pos-actual-vs-theoretical-usage": _report(
+			"Actual vs Theoretical Usage",
+			{
+				"warehouse": _from("stores", _("Warehouse", context="RPOS report")),
+				"opening_count": _from("counts", "Opening Count"),
+				"closing_count": _from("counts", "Closing Count"),
+				"item_group": _link("Item Group", "Item Group"),
+			},
+			filters="none",
+			required=("warehouse", "opening_count"),
+			more=True,
+		),
+	}
 	return {
 		"version": 1,
 		"today": f"{HERE}.today",
 		"overview": f"{HERE}.overview",
 		"not_posted": f"{HERE}.not_posted",
-		"reports": {
-			# `not_added`: where the report writes the word "Total" for the desk;
-			# Ruzmh writes its own in the first column.
-			"pos-daily-sales": _report("Daily Sales", {**SALES, **DAY}, not_added=("weekday",)),
-			"pos-item-sales": _report(
-				"Item Sales",
-				{
-					**SALES,
-					"item_group": _link("Item Group", "Item Group"),
-					"group_by_item_group": _check("One row per group, not per dish"),
-					"show_cost": _check("Show cost and profit"),
-					"combos_as_meals": _check("Combos as meals"),
-					**DAY,
-				},
-			),
-			"pos-payment-types": _report("Payment Types", {**SALES, **DAY}),
-			"pos-staff-sales": _report("Staff Sales", {**SALES, **DAY}, not_added=("staff_name",)),
-			"pos-drawer-variances": _report(
-				"Drawer Variances",
-				{
-					**BRANCH,
-					**DEVICE,
-					"cashier": {
-						"definition": {
-							"kind": "link",
-							"label": _("Cashier", context="RPOS report"),
-							"options_from": f"{HERE}.cashiers",
-						}
-					},
-					"only_differences": _check("Differences only", 1),
-					"by_cashier": _check("By cashier"),
-					**DAY,
-				},
-			),
-			"pos-business-days": _report("Business Days", BRANCH, not_added=("status",)),
-		},
+		"reports": {key: {**reports[key], "group": group} for group, keys in GROUPS.items() for key in keys},
 	}
 
 
@@ -256,21 +422,72 @@ def cashiers(query: str = "") -> list[dict]:
 	]
 
 
-def not_posted(company: str, from_date, to_date) -> dict:
-	"""How many dates of till sales the company's own registers do not have yet, and their VAT.
+def _stores() -> list[str]:
+	return sorted(low_stock.places(reporting.branches(frappe._dict())))
 
-	The whole company's, as the VAT summary it is said beside is. Read off what
-	reached the books and not off the batch: a batch that failed is still missing.
+
+def stores(query: str = "") -> list[dict]:
+	"""The stores the reader's tills sell from: a count is of one of them, never of a group."""
+	reporting.assert_may_read("Actual vs Theoretical Usage")
+	return [{"value": name, "label": name} for name in _stores() if query.lower() in name.lower()][:CHOICES]
+
+
+def counts(query: str = "") -> list[dict]:
+	"""The submitted stock counts of the stores the reader's tills sell from, newest first.
+
+	By date and store: the number of the document says neither.
+	"""
+	reporting.assert_may_read("Actual vs Theoretical Usage")
+	within = _stores()
+	if not within:
+		return []
+	count, line = frappe.qb.DocType("Stock Reconciliation"), frappe.qb.DocType("Stock Reconciliation Item")
+	found = (
+		frappe.qb.from_(count)
+		.join(line)
+		.on(line.parent == count.name)
+		.select(count.name, count.posting_date, count.posting_time, line.warehouse)
+		.distinct()
+		.where((count.docstatus == 1) & line.warehouse.isin(within))
+		.orderby(count.posting_date, count.posting_time, order=Order.desc)
+	)
+	if query:
+		like = f"%{query}%"
+		found = found.where(count.name.like(like) | line.warehouse.like(like) | count.posting_date.like(like))
+	labels: dict[str, str] = {}
+	for row in found.limit(CHOICES).run(as_dict=True):
+		at = f"{format_date(row.posting_date)} {format_time(row.posting_time, 'HH:mm')}"
+		labels[row.name] = (
+			f"{labels[row.name]}, {row.warehouse}" if row.name in labels else f"{at} - {row.warehouse}"
+		)
+	return [{"value": name, "label": label} for name, label in labels.items()]
+
+
+def not_posted(company: str, from_date, to_date) -> dict:
+	"""The till sales the company's own registers do not have yet: dates, bills, net and VAT.
+
+	The whole company's, as the VAT summary they are added to is; refunds come off.
+	Read off what reached the books and not off the batch: a batch that failed is
+	still missing.
 	"""
 	invoice = frappe.qb.DocType(SALE)
 	days = (
 		frappe.qb.from_(invoice)
-		.select(invoice.posting_date, Sum(invoice.base_total_taxes_and_charges))
+		.select(
+			Count(invoice.name).as_("count"),
+			Sum(invoice.base_net_total).as_("net"),
+			Sum(invoice.base_total_taxes_and_charges).as_("vat"),
+		)
 		.where(invoice.company == company)
 		.where(invoice.docstatus == 1)
 		.where(invoice.posting_date[getdate(from_date) : getdate(to_date)])
 		.where(invoice.consolidated_invoice.isnull() | (invoice.consolidated_invoice == ""))
 		.groupby(invoice.posting_date)
-		.run()
+		.run(as_dict=True)
 	)
-	return {"days": cint(len(days)), "vat": flt(sum(flt(vat) for _on, vat in days), 2)}
+	return {
+		"days": len(days),
+		"count": sum(day["count"] for day in days),
+		"net": flt(sum(flt(day.net) for day in days), 2),
+		"vat": flt(sum(flt(day.vat) for day in days), 2),
+	}

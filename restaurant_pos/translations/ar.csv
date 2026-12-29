@@ -1895,8 +1895,8 @@ Out of stock: {0},خلص: {0}
 No email address is written on the branch.,ما فيه إيميل مكتوب في صفحة الفرع.
 No outgoing email account is set up on this system.,ما فيه حساب بريد للإرسال مضبوط في النظام.
 This email reaches nobody yet. {0},هذا الإيميل ما يوصل لأحد لين الحين. {0}
-<b>The low stock email of {0} reaches nobody</b>. {1},<b>إيميل نقص المخزون لفرع {0} ما يوصل لأحد</b>. {1}
-"<b>{0} items cannot be watched</b>: they have no level, or are sold without a recipe. Choose «What Cannot Be Watched Yet» to see them.","<b>{0} صنف ما نقدر نتابعه</b>: ما له حد، أو ينباع بدون وصفة. اختر «اللي ما نقدر نتابعه» عشان تشوفها."
+<b>The low stock email of {0} reaches nobody</b>.,<b>إيميل نقص المخزون لفرع {0} ما يوصل لأحد</b>.
+"<b>{0} items cannot be watched</b>: no level, or no recipe.",<b>{0} صنف ما نقدر نتابعه</b>: بدون حد، أو بدون وصفة.
 {0} and {1} more,{0} و{1} غيرها
 "{0}: {1} {2} left, its level is {3}",{0}: باقي {1} {2}، وحدّه {3}
 No re-order level,بدون حد,RPOS report
@@ -1904,9 +1904,9 @@ Sold without a recipe,ينباع بدون وصفة,RPOS report
 Out,خلص,RPOS report
 Low,قرب يخلص,RPOS report
 Enough,يكفي,RPOS report
-"<b>The automatic check is not running</b>, so the bell and the email say nothing. The figures here are right now's. Check that the scheduler is on.",<b>الفحص التلقائي ما يشتغل</b>، فالجرس والإيميل ما راح ينبّهونك. الأرقام هنا محسوبة الحين. تأكد إن المجدول (Scheduler) شغّال.
+<b>The automatic check is not running</b>: no bell and no email. The figures are right now's.,<b>الفحص التلقائي متوقف</b>: لا جرس ولا إيميل. الأرقام محسوبة الحين.
 Last automatic check: {0}.,آخر فحص تلقائي: {0}.
-"ERPNext also writes a Material Request by itself, once a day, for what reaches its level. To stop it, turn off «Raise Material Request when stock reaches re-order level» in Stock Settings.",ERPNext كمان يسوي طلب مواد لحاله، مرة في اليوم، للي وصل حده. عشان توقفه، اطفِ «إنشاء طلب مواد عندما يصل المخزون إلى مستوى إعادة الطلب» من إعدادات المخزون.
+"A purchase request is also written by itself, once a day (Stock Settings).",النظام كمان يكتب طلب شراء لحاله مرة في اليوم (إعدادات المخزون).
 Left (Estimated),الباقي (تقديري),RPOS report
 Re-order Level,الحد,RPOS report
 On the Way,في الطريق,RPOS report
@@ -1951,3 +1951,6 @@ Rounding Difference,فرق التقريب
 "This is the last item on the bill. Add another item first, or cancel the bill.",هذا آخر صنف في الفاتورة. أضف صنف ثاني أول، أو ألغِ الفاتورة.
 {0} in {1},{0} في {1}
 {0} in {1} (there are {2}),{0} في {1} (وموجود {2})
+Drawer and Day,الدرج واليوم
+Customers and Staff,العملاء والموظفون
+Cards and Points,البطاقات والنقاط

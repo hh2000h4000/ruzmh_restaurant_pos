@@ -39,7 +39,8 @@ def execute(filters=None):
 	if not company:
 		frappe.throw(_("Choose the company to report on."))
 
-	on = getdate(filters.on or today())
+	# `report_date` is the name ERPNext gives the one date of a report, and Ruzmh with it.
+	on = getdate(filters.on or filters.report_date or today())
 	share = 100.0 if filters.expected_redemption in (None, "") else flt(filters.expected_redemption)
 	currency = frappe.get_cached_value("Company", company, "default_currency")
 

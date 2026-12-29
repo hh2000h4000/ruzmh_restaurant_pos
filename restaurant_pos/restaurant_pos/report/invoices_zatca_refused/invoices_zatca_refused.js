@@ -30,7 +30,7 @@ const may_send = () =>
 	["Restaurant Admin", "Accounts Manager", "System Manager"].some((role) => frappe.user.has_role(role));
 
 frappe.query_reports["Invoices ZATCA Refused"] = {
-	filters: [],
+	filters: [{ fieldname: "branch", label: __("Branch"), fieldtype: "Link", options: "Branch" }],
 	onload(report) {
 		if (!may_send()) return;
 		report.page.add_inner_button(__("Send all again"), () => {

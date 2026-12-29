@@ -24,7 +24,7 @@ from restaurant_pos.restaurant_pos.report.actual_vs_theoretical_usage import (
 from restaurant_pos.tests.test_order import BRANCH, TEST_PRICE_LIST
 from restaurant_pos.tests.test_payment import PaymentTestBase
 from restaurant_pos.utils import order as orders
-from restaurant_pos.utils import posting
+from restaurant_pos.utils import posting, report_catalog
 
 COST = 2.00
 
@@ -120,6 +120,19 @@ class ActualAgainstTheoretical(PaymentTestBase):
 			frappe._dict(warehouse=self.warehouse, opening_count=opening, closing_count=closing)
 		)
 		return next(row for row in rows if row["item_code"] == self.item)
+
+	def test_a_count_is_chosen_by_its_store_and_only_once_submitted(self):
+		count = self._opening(100)
+		listed = {row["value"]: row["label"] for row in report_catalog.counts()}
+		self.assertIn(self.warehouse, listed[count])
+		self.assertIn(count, [row["value"] for row in report_catalog.counts(query=self.warehouse)])
+		self.assertFalse(report_catalog.counts(query="no such store"))
+		stores = [row["value"] for row in report_catalog.stores()]
+		self.assertIn(self.warehouse, stores)
+		self.assertFalse(frappe.get_all("Warehouse", filters={"name": ("in", stores), "is_group": 1}))
+
+		frappe.get_doc("Stock Reconciliation", count).cancel()
+		self.assertNotIn(count, [row["value"] for row in report_catalog.counts()])
 
 	def test_the_variance_is_what_the_count_found_that_sales_and_waste_do_not_explain(self):
 		# The clock on the test machine steps back under load (`D-261`), so the

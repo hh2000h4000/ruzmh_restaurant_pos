@@ -39,46 +39,29 @@ def execute(filters=None):
 
 
 def _notes(branches: list[str] | None, blind: int = 0) -> str:
-	"""When it was last worked out, what it cannot say, and what else writes requests."""
+	"""When it was last worked out, what it cannot say, and what else writes requests. A line each."""
 	checked = low_stock.last_checked()
 	if not checked or time_diff_in_seconds(now_datetime(), get_datetime(checked)) > LATE_SECONDS:
 		notes = [
-			_(
-				"<b>The automatic check is not running</b>, so the bell and the email say nothing. "
-				"The figures here are right now's. Check that the scheduler is on."
-			)
+			_("<b>The automatic check is not running</b>: no bell and no email. The figures are right now's.")
 		]
 	else:
 		notes = [_("Last automatic check: {0}.").format(pretty_date(checked))]
-
 	if blind:
-		notes.append(
-			_(
-				"<b>{0} items cannot be watched</b>: they have no level, or are sold without a recipe. "
-				"Choose «What Cannot Be Watched Yet» to see them."
-			).format(blind)
+		notes.append(_("<b>{0} items cannot be watched</b>: no level, or no recipe.").format(blind))
+	unread = [
+		frappe.utils.escape_html(row.name)
+		for row in frappe.get_all(
+			"Branch",
+			filters={} if branches is None else {"name": ("in", branches)},
+			fields=["name", "rpos_report_emails", report_email.LOW_STOCK],
 		)
-
-	for row in frappe.get_all(
-		"Branch",
-		filters={} if branches is None else {"name": ("in", branches)},
-		fields=["name", "rpos_report_emails", report_email.LOW_STOCK],
-	):
-		why = report_email.missing(row)
-		if why:
-			notes.append(
-				_("<b>The low stock email of {0} reaches nobody</b>. {1}").format(
-					frappe.utils.escape_html(row.name), why
-				)
-			)
-
+		if report_email.missing(row)  # why is said on the branch's own page
+	]
+	if unread:
+		notes.append(_("<b>The low stock email of {0} reaches nobody</b>.").format(", ".join(unread)))
 	if cint(frappe.db.get_single_value("Stock Settings", "auto_indent")):
-		notes.append(
-			_(
-				"ERPNext also writes a Material Request by itself, once a day, for what reaches its level. "
-				"To stop it, turn off «Raise Material Request when stock reaches re-order level» in Stock Settings."
-			)
-		)
+		notes.append(_("A purchase request is also written by itself, once a day (Stock Settings)."))
 	return "<br>".join(notes)
 
 

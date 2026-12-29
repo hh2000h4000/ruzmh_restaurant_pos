@@ -108,6 +108,8 @@ def _events(filters, period: reporting.Period) -> list[dict]:
 		row["amount"] = _amount_of(row)
 		row["by"] = people.get(row.cashier, row.cashier)
 		row["approver"] = people.get(row.approved_by, row.approved_by)
+		# Said in words, once the amount has been read by its code.
+		row["action_type"] = _(row.action_type)
 
 	return rows
 

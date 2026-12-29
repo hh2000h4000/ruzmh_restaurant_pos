@@ -63,7 +63,7 @@ def execute(filters=None):
 		# A refund this period on a visit before it has no visit here to sit beside.
 		if note.customer in people:
 			people[note.customer]["returns_count"] += 1
-			people[note.customer]["returns"] += abs(flt(note.rounded_total or note.grand_total))
+			people[note.customer]["returns"] += abs(reporting.billed(note))
 
 	names = (
 		dict(

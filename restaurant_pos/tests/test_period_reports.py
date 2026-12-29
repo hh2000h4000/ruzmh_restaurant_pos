@@ -24,7 +24,7 @@ from restaurant_pos.restaurant_pos.report.daily_sales import daily_sales as dail
 from restaurant_pos.restaurant_pos.report.hourly_sales import hourly_sales as hourly
 from restaurant_pos.restaurant_pos.report.staff_sales import staff_sales
 from restaurant_pos.tests.test_payment import PaymentTestBase
-from restaurant_pos.utils import returns
+from restaurant_pos.utils import reporting, returns
 from restaurant_pos.utils.sale_doc import SALE
 
 REASON = "goods_returned"
@@ -62,6 +62,22 @@ class TestTheDay(PaymentTestBase):
 		self.assertEqual(after["bills"] - before["bills"], 1)
 		self.assertGreater(after["total"], before["total"])
 
+	def test_every_report_says_what_the_guest_paid_after_the_rounding(self):
+		"""`D-496` — the day said 100.48 where the drawer and the staff said 100.50."""
+		order = self._payable_order(qty=1)
+		self._pay(order)
+		day, slot = _today_row(), _slot_row()
+		exact, billed = frappe.db.get_value(SALE, order.sales_invoice, ["grand_total", "rounded_total"])
+		frappe.db.set_value(SALE, order.sales_invoice, "rounded_total", flt(exact) + 0.02)
+		moved = flt(flt(exact) + 0.02 - flt(billed or exact), 2)
+
+		after = _today_row()
+		self.assertAlmostEqual(after["total"] - day["total"], moved, places=2)
+		self.assertAlmostEqual(after["rounding"] - day["rounding"], moved, places=2)
+		self.assertAlmostEqual(after["sales"], day["sales"], places=2)
+		self.assertAlmostEqual(after["sales"] + after["tax"] + after["rounding"], after["total"], places=2)
+		self.assertAlmostEqual(_slot_row()["total"] - slot["total"], moved, places=2)
+
 	def test_the_takings_carry_their_vat_and_the_sales_line_does_not(self):
 		before = _today_row()
 
@@ -70,7 +86,7 @@ class TestTheDay(PaymentTestBase):
 
 		invoice = frappe.get_doc(SALE, order.sales_invoice)
 		after = _today_row()
-		self.assertAlmostEqual(after["total"] - before["total"], flt(invoice.grand_total), places=2)
+		self.assertAlmostEqual(after["total"] - before["total"], reporting.billed(invoice), places=2)
 		self.assertAlmostEqual(after["sales"] - before["sales"], flt(invoice.net_total), places=2)
 
 	def test_a_refund_comes_off_the_day_it_was_paid_out(self):

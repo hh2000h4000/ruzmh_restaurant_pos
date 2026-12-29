@@ -40,7 +40,9 @@ class TestTheChannels(PaymentTestBase):
 		after = self._line(order.order_type)
 		invoice = frappe.get_doc(SALE, order.sales_invoice)
 		self.assertEqual(after["bills"] - before["bills"], 1)
-		self.assertAlmostEqual(after["total"] - before["total"], flt(invoice.grand_total), places=2)
+		self.assertAlmostEqual(
+			after["total"] - before["total"], flt(invoice.rounded_total or invoice.grand_total), places=2
+		)
 
 	def test_a_refund_comes_off_the_channel_of_its_bill(self):
 		order = self._payable_order(qty=2)

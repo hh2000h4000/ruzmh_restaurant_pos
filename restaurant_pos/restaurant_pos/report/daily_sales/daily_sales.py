@@ -19,7 +19,7 @@ report makes, so the two cannot disagree about the same fortnight.
 sells at two in the morning is last evening's, as its Z report says. «By
 Date» reads it the way the books do.
 
-Refs: FR-11.2, D-217, D-244, D-468
+Refs: FR-11.2, D-217, D-244, D-468, D-496
 """
 
 import frappe
@@ -64,7 +64,7 @@ def execute(filters=None):
 	for refund in refunds:
 		day = line(period.day_of(refund.branch, refund.at))
 		day["returns_count"] += 1
-		day["returns"] += abs(flt(credits[refund.name].grand_total))
+		day["returns"] += abs(reporting.billed(credits[refund.name]))
 
 	rows = sorted(days.values(), key=lambda row: row["day"])
 	for row in rows:
@@ -101,7 +101,7 @@ def add_sale(day: dict, money) -> None:
 	day["bills"] += 1
 	day["sales"] += flt(money.net_total)
 	day["tax"] += flt(money.total_taxes_and_charges)
-	day["total"] += flt(money.grand_total)
+	day["total"] += reporting.billed(money)
 
 
 def money_of(invoices: list[str]) -> dict[str, frappe._dict]:
@@ -111,7 +111,7 @@ def money_of(invoices: list[str]) -> dict[str, frappe._dict]:
 	rows = get_all_in(
 		SALE,
 		filters={"name": ("in", invoices), "docstatus": 1},
-		fields=["name", "net_total", "total_taxes_and_charges", "grand_total"],
+		fields=["name", "net_total", "total_taxes_and_charges", "grand_total", "rounded_total"],
 	)
 	return {row.name: row for row in rows}
 
@@ -121,6 +121,8 @@ def finish(row: dict) -> None:
 	row["average"] = flt(row["total"] / row["bills"], 2) if row["bills"] else 0.0
 	for field in ("sales", "tax", "total", "returns"):
 		row[field] = flt(row[field], 2)
+	# What makes the sales and their VAT come to the total, halala for halala.
+	row["rounding"] = flt(row["total"] - row["sales"] - row["tax"], 2)
 
 
 def _total(rows: list[dict]) -> dict:
@@ -145,6 +147,7 @@ def _columns() -> list[dict]:
 		{"fieldname": "bills", "label": _("Bills"), "fieldtype": "Int", "width": 90},
 		{"fieldname": "sales", "label": _("Sales (excl. VAT)"), "fieldtype": "Currency", "width": 150},
 		{"fieldname": "tax", "label": _("VAT"), "fieldtype": "Currency", "width": 120},
+		{"fieldname": "rounding", "label": _("Rounding Difference"), "fieldtype": "Currency", "width": 110},
 		{"fieldname": "total", "label": _("Total Taken"), "fieldtype": "Currency", "width": 140},
 		{"fieldname": "returns_count", "label": _("Number of Returns"), "fieldtype": "Int", "width": 110},
 		{"fieldname": "returns", "label": _("Refunded"), "fieldtype": "Currency", "width": 130},

@@ -181,7 +181,7 @@ def _so_far(filters, within: list[str] | None, days_ago: int = 0) -> tuple[list,
 			day = add_days(calendar, -days_ago - (branch in late))
 			if name in money and at <= until and period.day_of(branch, at) == day:
 				hour = (at.date() - day).days * 24 + at.hour
-				rows.append(frappe._dict(name=name, amount=abs(flt(money[name].grand_total)), hour=hour))
+				rows.append(frappe._dict(name=name, amount=abs(reporting.billed(money[name])), hour=hour))
 		return rows
 
 	orders = reporting.settled_orders(filters, period, ["sales_invoice"])

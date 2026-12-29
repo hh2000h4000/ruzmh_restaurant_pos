@@ -335,7 +335,14 @@ def paid_back(filters, period: Period) -> dict[str, float]:
 		if credits
 		else []
 	):
-		back[note.return_against] = back.get(note.return_against, 0.0) + abs(
-			flt(note.rounded_total or note.grand_total)
-		)
+		back[note.return_against] = back.get(note.return_against, 0.0) + abs(billed(note))
 	return back
+
+
+def billed(invoice) -> float:
+	"""What the guest was asked for: after the rounding, where the site rounds (`D-496`).
+
+	Every report's money goes through here. Half of them once read the figure before
+	the rounding, and two pages of one month differed by a few halalas.
+	"""
+	return flt(invoice.rounded_total or invoice.grand_total)

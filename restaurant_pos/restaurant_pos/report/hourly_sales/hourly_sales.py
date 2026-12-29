@@ -57,13 +57,13 @@ def execute(filters=None):
 		closed = get_datetime(order.closed_at)
 		row = rows[(closed.hour * 60 + closed.minute) // slot * slot]
 		row["bills"] += 1
-		row["total"] += flt(taken.grand_total)
+		row["total"] += reporting.billed(taken)
 
 	for refund in _refunds(filters, period):
 		paid_out = get_time(refund.posting_time)
 		row = rows[(paid_out.hour * 60 + paid_out.minute) // slot * slot]
 		row["returns_count"] += 1
-		row["returns"] += abs(flt(refund.grand_total))
+		row["returns"] += abs(reporting.billed(refund))
 
 	listed = list(rows.values())
 	for row in listed:
@@ -83,7 +83,9 @@ def _refunds(filters, period: reporting.Period) -> list:
 	credits = reporting.credit_notes(filters, period)
 	if not credits:
 		return []
-	return get_all_in(SALE, filters={"name": ("in", credits)}, fields=["posting_time", "grand_total"])
+	return get_all_in(
+		SALE, filters={"name": ("in", credits)}, fields=["posting_time", "grand_total", "rounded_total"]
+	)
 
 
 def _total(rows: list[dict]) -> dict:

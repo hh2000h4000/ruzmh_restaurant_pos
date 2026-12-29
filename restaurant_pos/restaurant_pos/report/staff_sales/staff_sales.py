@@ -71,7 +71,7 @@ def _refunds(credits: list[str]) -> list[tuple]:
 		return []
 
 	return [
-		(row.owner, abs(flt(row.rounded_total or row.grand_total)))
+		(row.owner, abs(reporting.billed(row)))
 		for row in get_all_in(
 			SALE, filters={"name": ("in", credits)}, fields=["owner", "rounded_total", "grand_total"]
 		)

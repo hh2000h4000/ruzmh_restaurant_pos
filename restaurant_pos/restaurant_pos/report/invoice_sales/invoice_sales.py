@@ -97,6 +97,7 @@ def _bills(orders: list, credits: list[str]) -> dict[str, dict]:
 				"net_total",
 				"total_taxes_and_charges",
 				"grand_total",
+				"rounded_total",
 			],
 		)
 	}
@@ -140,7 +141,10 @@ def _bills(orders: list, credits: list[str]) -> dict[str, dict]:
 			"customer": invoice.customer,
 			"sales": flt(invoice.net_total, 2),
 			"tax": flt(invoice.total_taxes_and_charges, 2),
-			"total": flt(invoice.grand_total, 2),
+			"rounding": flt(
+				reporting.billed(invoice) - flt(invoice.net_total) - flt(invoice.total_taxes_and_charges), 2
+			),
+			"total": flt(reporting.billed(invoice), 2),
 			"paid_by": paid.get(name, ""),
 			**({} if invoice.is_return else _reductions(order, offers, names_of)),
 		}
@@ -260,7 +264,7 @@ def _invoice_total(rows: list[dict]) -> dict:
 		"invoice": _("Total", context="RPOS report"),
 		"paid_by": _("{0} bills").format(len(rows)),
 	}
-	for field in ("sales", "tax", "total"):
+	for field in ("sales", "tax", "rounding", "total"):
 		total[field] = flt(sum(row[field] for row in rows), 2)
 	for field in ("discount", "offer_amount", "manual_discount", "loyalty"):
 		total[field] = flt(sum(row.get(field) or 0 for row in rows), 2)
@@ -323,6 +327,7 @@ def _invoice_columns() -> list[dict]:
 		},
 		{"fieldname": "sales", "label": _("Sales before VAT"), "fieldtype": "Currency", "width": 120},
 		{"fieldname": "tax", "label": _("VAT"), "fieldtype": "Currency", "width": 90},
+		{"fieldname": "rounding", "label": _("Rounding Difference"), "fieldtype": "Currency", "width": 110},
 		{
 			"fieldname": "total",
 			"label": _("Total", context="RPOS report"),

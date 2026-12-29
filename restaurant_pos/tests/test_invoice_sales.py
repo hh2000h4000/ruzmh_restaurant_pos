@@ -38,11 +38,9 @@ class TestTheBills(PaymentTestBase):
 		row = next(row for row in self._rows("invoice") if row.get("invoice") == order.sales_invoice)
 		self.assertEqual(str(row["number"]), str(order.daily_number))
 		self.assertIn(CASH, row["paid_by"])
-		self.assertAlmostEqual(
-			row["total"],
-			flt(frappe.db.get_value(SALE, order.sales_invoice, "grand_total")),
-			places=2,
-		)
+		invoice = frappe.get_doc(SALE, order.sales_invoice)
+		self.assertAlmostEqual(row["total"], flt(invoice.rounded_total or invoice.grand_total), places=2)
+		self.assertAlmostEqual(row["sales"] + row["tax"] + row["rounding"], row["total"], places=2)
 
 	def test_the_item_lines_add_up_to_the_bill(self):
 		order = self._sold()

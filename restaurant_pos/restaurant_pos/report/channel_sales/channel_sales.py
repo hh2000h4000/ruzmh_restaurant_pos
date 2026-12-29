@@ -89,7 +89,9 @@ def _refunds_by_channel(filters, period: reporting.Period) -> list[tuple]:
 	if not credits:
 		return []
 
-	notes = get_all_in(SALE, filters={"name": ("in", credits)}, fields=["return_against", "grand_total"])
+	notes = get_all_in(
+		SALE, filters={"name": ("in", credits)}, fields=["return_against", "grand_total", "rounded_total"]
+	)
 	channel_of = {
 		row.sales_invoice: row.order_type
 		for row in get_all_in(
@@ -98,7 +100,7 @@ def _refunds_by_channel(filters, period: reporting.Period) -> list[tuple]:
 			fields=["sales_invoice", "order_type"],
 		)
 	}
-	return [(channel_of.get(note.return_against), abs(flt(note.grand_total))) for note in notes]
+	return [(channel_of.get(note.return_against), abs(reporting.billed(note))) for note in notes]
 
 
 def _total(rows: list[dict]) -> dict:
@@ -116,6 +118,7 @@ def _columns() -> list[dict]:
 		{"fieldname": "bills", "label": _("Bills"), "fieldtype": "Int", "width": 80},
 		{"fieldname": "sales", "label": _("Sales before VAT"), "fieldtype": "Currency", "width": 130},
 		{"fieldname": "tax", "label": _("VAT"), "fieldtype": "Currency", "width": 100},
+		{"fieldname": "rounding", "label": _("Rounding Difference"), "fieldtype": "Currency", "width": 110},
 		{
 			"fieldname": "total",
 			"label": _("Total", context="RPOS report"),

@@ -1947,3 +1947,4 @@ You may not read the report {0}.,ما عندك صلاحية تشوف تقرير 
 Cost and profit are shown to whoever may read the report {0}.,التكلفة والربح تطلع لمن عنده صلاحية تقرير «{0}».
 Paid,مدفوع,RPOS report
 On Account,آجل,RPOS report
+Rounding Difference,فرق التقريب

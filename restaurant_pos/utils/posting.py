@@ -826,11 +826,16 @@ def _waste_entry(batch, wasted: list) -> str | None:
 
 
 def _assert_priced(sold: dict, batch) -> None:
-	"""Refuse to start while an ingredient has no cost — rather than fail half way."""
+	"""Refuse to start while an ingredient has no cost — rather than fail half way.
+
+	**The warehouse is said, and where else the item is.** A cost is kept per
+	warehouse: told only to «enter a purchase», the owner had entered one, into
+	another warehouse, and read the same words again (`D-499`).
+	"""
 	from erpnext.stock.stock_ledger import get_valuation_rate
 
 	unpriced = sorted(
-		item
+		(item, warehouse)
 		for item, warehouse in sold
 		if not flt(
 			# The voucher is "any but this one"; a name no document has, because a
@@ -846,11 +851,31 @@ def _assert_priced(sold: dict, batch) -> None:
 		)
 	)
 	if unpriced:
+		elsewhere = {}
+		for row in frappe.get_all(
+			"Bin",
+			filters={
+				"item_code": ("in", [item for item, _warehouse in unpriced]),
+				"warehouse": ("in", frappe.get_all("Warehouse", {"company": batch.company}, pluck="name")),
+				"actual_qty": (">", 0),
+			},
+			fields=["item_code", "warehouse", "actual_qty"],
+			order_by="actual_qty desc",
+		):
+			elsewhere.setdefault(row.item_code, _("{0} in {1}").format(f"{row.actual_qty:g}", row.warehouse))
 		frappe.throw(
 			_(
-				"These items have no cost yet, so what was sold of them cannot be valued: {0}. "
-				"Enter a purchase for each, or a Valuation Rate on its item card, then post again."
-			).format(", ".join(unpriced))
+				"These items have no cost yet in the warehouse the till sells from, so what was sold of "
+				"them cannot be valued: {0}. Transfer or purchase them into that warehouse, or enter a "
+				"Valuation Rate on the item card, then post again."
+			).format(
+				", ".join(
+					_("{0} in {1} (there are {2})").format(item, warehouse, elsewhere[item])
+					if item in elsewhere
+					else _("{0} in {1}").format(item, warehouse)
+					for item, warehouse in unpriced
+				)
+			)
 		)
 
 

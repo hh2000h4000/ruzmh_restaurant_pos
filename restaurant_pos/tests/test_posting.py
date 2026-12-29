@@ -288,6 +288,25 @@ class PostingIsSafeToRunAgain(PostingTestBase):
 		self.assertIn(code, batch.error)
 		self.assertEqual(frappe.db.count("Stock Entry", {"rpos_posting_batch": batch.name}), 0)
 
+		# D-499 — bought into another warehouse: which one is short, and where it is.
+		sells_from = frappe.db.get_value("POS Profile", self.profile, "warehouse")
+		other = frappe.db.get_value(
+			"Warehouse",
+			{"company": batch.company, "is_group": 0, "disabled": 0, "name": ("!=", sells_from)},
+		)
+		entry = frappe.get_doc(
+			{
+				"doctype": "Stock Entry",
+				"stock_entry_type": "Material Receipt",
+				"company": batch.company,
+				"items": [{"item_code": code, "qty": 20, "t_warehouse": other, "basic_rate": 2}],
+			}
+		).insert(ignore_permissions=True)
+		entry.submit()
+		posting.run(batch.name)
+		batch.reload()
+		self.assertIn(f"{code} in {sells_from} (there are 20 in {other})", batch.error)
+
 
 class ReturnsArePostedAsReturns(PostingTestBase):
 	def _returned(self, order, qty: float = 1):

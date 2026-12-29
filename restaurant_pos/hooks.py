@@ -173,6 +173,7 @@ doc_events = {
 	# D-210 — Company → Delete Transactions clears the till too, in the same
 	# transaction. Without it the books emptied and every order stayed (D-061).
 	"Transaction Deletion Record": {
+		"before_validate": "restaurant_pos.utils.transaction_deletion.keep_setup",
 		"on_submit": "restaurant_pos.utils.transaction_deletion.on_submit",
 	},
 	# D-264 — the gift card method is known by its tick, so the tick is kept

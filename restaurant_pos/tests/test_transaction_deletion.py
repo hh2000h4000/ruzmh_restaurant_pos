@@ -8,15 +8,17 @@ button does first, so what is proven is the hook — not a function called by
 hand. Submitting only *queues* ERPNext's own half; `start_deletion_tasks` runs
 it, and nothing here calls that, so the test site's invoices are left alone.
 
-Refs: D-061, D-210
+Refs: D-061, D-210, D-495
 """
+
+from unittest.mock import patch
 
 import frappe
 from frappe.model.naming import NamingSeries
 
 from restaurant_pos.tests.test_order import BRANCH, OrderTestBase, _ensure_shift
 from restaurant_pos.tests.test_permissions import _make_user
-from restaurant_pos.utils import idempotency, invoice_number
+from restaurant_pos.utils import idempotency, invoice_number, transaction_deletion
 from restaurant_pos.utils.audit import log_audit
 
 #: Setup a restaurant made before its first order. Never touched.
@@ -218,6 +220,38 @@ class TestDeleteTransactionsClearsTheTill(OrderTestBase):
 		self._delete_transactions()
 
 		self.assertTrue(frappe.db.exists("Restaurant Order", order.name))
+
+	def _listed(self):
+		"""The record as the Company button makes it, up to its list of what to delete."""
+		record = frappe.get_doc({"doctype": "Transaction Deletion Record", "company": self.company})
+		record.insert()
+		self.addCleanup(frappe.db.delete, "Transaction Deletion Record", {"name": record.name})
+		record.generate_to_delete_list()
+		return record.reload()
+
+	def test_the_branches_and_the_zatca_link_are_not_deleted_with_the_bills(self):
+		"""`D-495` — both carry a company, and ERPNext listed them beside the invoices."""
+		record = self._listed()
+		listed = {row.doctype_name for row in record.doctypes_to_delete}
+
+		self.assertIn("POS Invoice", listed, "nothing is listed, so this proves nothing")
+		self.assertFalse(listed & set(transaction_deletion.SETUP))
+		# And nothing ERPNext keeps by itself was lost to our three.
+		self.assertIn("Warehouse", {row.doctype_name for row in record.doctypes_to_be_ignored})
+
+	def test_a_branch_put_back_on_the_list_is_refused(self):
+		"""By hand, or by a draft made before `D-495`."""
+		record = self._listed()
+		record.doctypes_to_be_ignored = [
+			row for row in record.doctypes_to_be_ignored if row.doctype_name != "Branch"
+		]
+		record.append("doctypes_to_delete", {"doctype_name": "Branch", "company_field": "company"})
+		with self.assertRaises(frappe.ValidationError):
+			record.save()
+
+	def test_a_site_without_the_zatca_app_can_still_delete(self):
+		with patch.object(transaction_deletion, "SETUP", ("Branch", "_RPOS No Such DocType")):
+			self.assertTrue(self._listed().name)
 
 	def test_only_a_system_manager_can_press_it(self):
 		"""ERPNext's own rule, and the only thing between a Restaurant Admin and

@@ -23,7 +23,7 @@ ERPNext is edited. ERPNext restricts the record to System Manager, and so this.
 **Nothing here can be excluded.** ERPNext only lets its exclusion table lose
 rows, never gain them, so these doctypes cannot be put on it.
 
-Refs: D-061, D-210
+Refs: D-061, D-210, D-495
 """
 
 import operator
@@ -60,6 +60,26 @@ NUMBERED = (
 	"Restaurant Shift",
 	"Restaurant Reservation",
 )
+
+
+#: Setup that carries a `company`, so ERPNext took it for a transaction and deleted
+#: it with the bills (`D-495`): the branches, and the link to ZATCA with its keys.
+SETUP = ("Branch", "ZATCA Business Settings", "ZATCA Phase 1 Business Settings")
+
+
+def keep_setup(doc, method=None):
+	"""`Transaction Deletion Record.before_validate` — put ``SETUP`` on its excluded list.
+
+	Not ERPNext's `company_data_to_be_ignored` hook: that list is fixed in `hooks.py`,
+	and one name a site does not have (ZATCA's, without its app) stops the record from
+	being saved at all. ERPNext fills the list only when it is empty, so it goes first.
+	"""
+	if not doc.doctypes_to_be_ignored:
+		doc.populate_doctypes_to_be_ignored_table()
+	listed = {row.doctype_name for row in doc.doctypes_to_be_ignored}
+	for doctype in SETUP:
+		if doctype not in listed and frappe.db.exists("DocType", doctype):
+			doc.append("doctypes_to_be_ignored", {"doctype_name": doctype})
 
 
 def on_submit(doc, method=None):

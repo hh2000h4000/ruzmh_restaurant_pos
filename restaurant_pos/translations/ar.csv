@@ -1945,3 +1945,5 @@ Branch Manager,مدير الفرع
 You do not have access to company {0}.,ما عندك صلاحية على الشركة {0}.
 You may not read the report {0}.,ما عندك صلاحية تشوف تقرير {0}.
 Cost and profit are shown to whoever may read the report {0}.,التكلفة والربح تطلع لمن عنده صلاحية تقرير «{0}».
+Paid,مدفوع,RPOS report
+On Account,آجل,RPOS report

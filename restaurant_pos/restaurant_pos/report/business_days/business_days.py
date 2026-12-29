@@ -104,6 +104,13 @@ def _report_of(day) -> dict:
 def _columns() -> list[dict]:
 	return [
 		{"fieldname": "date", "label": _("Day"), "fieldtype": "Date", "width": 110},
+		{
+			"fieldname": "branch",
+			"label": _("Branch", context="RPOS report"),
+			"fieldtype": "Link",
+			"options": "Branch",
+			"width": 130,
+		},
 		{"fieldname": "z_number", "label": _("Z Number"), "fieldtype": "Data", "width": 90},
 		{
 			"fieldname": "opened_at",
@@ -130,13 +137,6 @@ def _columns() -> list[dict]:
 		{"fieldname": "net", "label": _("Net"), "fieldtype": "Currency", "width": 130},
 		{"fieldname": "difference", "label": _("Drawer Difference"), "fieldtype": "Currency", "width": 130},
 		{"fieldname": "closed_by", "label": _("Closed By"), "fieldtype": "Data", "width": 150},
-		{
-			"fieldname": "branch",
-			"label": _("Branch", context="RPOS report"),
-			"fieldtype": "Link",
-			"options": "Branch",
-			"width": 130,
-		},
 		{
 			"fieldname": "day",
 			"label": _("Restaurant Shift"),

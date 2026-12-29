@@ -109,7 +109,7 @@ def catalog() -> dict:
 					"cashier": {
 						"definition": {
 							"kind": "link",
-							"label": "Cashier",
+							"label": _("Cashier", context="RPOS report"),
 							"options_from": f"{HERE}.cashiers",
 						}
 					},

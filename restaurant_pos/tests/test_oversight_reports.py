@@ -173,4 +173,4 @@ class TestPaymentTypes(PaymentTestBase):
 
 		for row in rows[:-1]:
 			with self.subTest(method=row["method"]):
-				self.assertIn(row["kind"], ("till", "credit"))
+				self.assertIn(row["kind"], ("Paid", "On Account"))

@@ -67,7 +67,9 @@ def _tally(invoices: list[str]) -> list[dict]:
 			row.mode_of_payment,
 			{
 				"method": row.mode_of_payment,
-				"kind": "credit" if is_credit_method(row.mode_of_payment) else "till",
+				"kind": _("On Account", context="RPOS report")
+				if is_credit_method(row.mode_of_payment)
+				else _("Paid", context="RPOS report"),
 				"taken": 0.0,
 				"refunded": 0.0,
 			},

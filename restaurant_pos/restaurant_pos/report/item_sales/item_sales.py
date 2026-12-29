@@ -38,33 +38,63 @@ from restaurant_pos.utils import posting, reporting
 from restaurant_pos.utils.bulk import get_all_in
 from restaurant_pos.utils.sale_doc import LINE_COST, SALE, SALE_ITEM, WASTED
 
+#: Whoever may read this one may read what a dish costs (`D-494`): the shift's
+#: manager reads what sold, and its margin only if the owner gives them this.
+COST_REPORT = "Voids and Comps Cost"
+COST_FIGURES = ("cost", "uncosted_qty", "short_costed_qty", "expected_qty")
+
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	period = reporting.window(filters)
 	by_group = bool(filters.group_by_item_group)
-	costed = bool(filters.show_cost)
+	costed = bool(filters.show_cost) and reporting.may_read(COST_REPORT)
 	meals = bool(filters.combos_as_meals)
 
 	orders = reporting.settled_orders(filters, period, ["sales_invoice"])
-	sold = _lines_of([row.sales_invoice for row in orders], filters.item_group)
-	returned = _lines_of(reporting.credit_notes(filters, period), filters.item_group)
-
-	rows = _tally(sold, returned, by_group=by_group, meals=meals)
-	rows = [row for row in rows if row["qty"] or row["returned_qty"]]
-	rows.sort(key=lambda row: row["amount"], reverse=True)
+	rows = dishes(
+		[row.sales_invoice for row in orders],
+		reporting.credit_notes(filters, period),
+		filters.item_group,
+		by_group=by_group,
+		meals=meals,
+	)
 
 	total = sum(row["amount"] for row in rows)
 	for row in rows:
 		row["share"] = flt(row["amount"] / total * 100, 2) if total else 0.0
 		if costed:
 			_cost_columns(row)
+		else:
+			# Off the row and not only off the screen: the browser is sent every key.
+			for figure in COST_FIGURES:
+				del row[figure]
 
 	return (
 		_columns(by_group=by_group, costed=costed, meals=meals),
 		[*rows, _total(rows, "item_group" if by_group else "item_code", costed=costed)] if rows else rows,
-		(_message(rows) if costed else None),
+		_message(rows) if costed else _no_cost() if filters.show_cost else None,
 	)
+
+
+def _no_cost() -> str:
+	return _("Cost and profit are shown to whoever may read the report {0}.").format(_(COST_REPORT))
+
+
+def dishes(
+	invoices: list[str],
+	credits: list[str],
+	item_group: str | None = None,
+	*,
+	by_group: bool = False,
+	meals: bool = False,
+) -> list[dict]:
+	"""What these bills sold less what these credit notes took back, the most money first."""
+	rows = _tally(
+		_lines_of(invoices, item_group), _lines_of(credits, item_group), by_group=by_group, meals=meals
+	)
+	rows = [row for row in rows if row["qty"] or row["returned_qty"]]
+	return sorted(rows, key=lambda row: row["amount"], reverse=True)
 
 
 def _total(rows: list[dict], heading: str, *, costed: bool) -> dict:

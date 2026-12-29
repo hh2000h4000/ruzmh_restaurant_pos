@@ -40,8 +40,10 @@ def execute(filters=None):
 		if money:
 			add_sale(_channel_in(channels, order.order_type), money)
 
-	for order_type, total in _refunds_by_channel(filters, period).items():
-		_channel_in(channels, order_type)["returns"] += total
+	for order_type, total in _refunds_by_channel(filters, period):
+		row = _channel_in(channels, order_type)
+		row["returns_count"] += 1
+		row["returns"] += total
 
 	rows = sorted(channels.values(), key=lambda row: -row["total"])
 	for row in rows:
@@ -76,14 +78,16 @@ def _channel(order_type: str | None) -> dict:
 		"sales": 0.0,
 		"tax": 0.0,
 		"total": 0.0,
+		"returns_count": 0,
 		"returns": 0.0,
 	}
 
 
-def _refunds_by_channel(filters, period: reporting.Period) -> dict[str, float]:
+def _refunds_by_channel(filters, period: reporting.Period) -> list[tuple]:
+	"""Each refund, by the channel its sale came through."""
 	credits = reporting.credit_notes(filters, period)
 	if not credits:
-		return {}
+		return []
 
 	notes = get_all_in(SALE, filters={"name": ("in", credits)}, fields=["return_against", "grand_total"])
 	channel_of = {
@@ -94,16 +98,12 @@ def _refunds_by_channel(filters, period: reporting.Period) -> dict[str, float]:
 			fields=["sales_invoice", "order_type"],
 		)
 	}
-	refunds: dict[str, float] = {}
-	for note in notes:
-		order_type = channel_of.get(note.return_against)
-		refunds[order_type] = refunds.get(order_type, 0.0) + abs(flt(note.grand_total))
-	return refunds
+	return [(channel_of.get(note.return_against), abs(flt(note.grand_total))) for note in notes]
 
 
 def _total(rows: list[dict]) -> dict:
 	total = {"order_type": None, "channel": _("Period Total")}
-	for field in ("bills", "sales", "tax", "total", "returns"):
+	for field in ("bills", "sales", "tax", "total", "returns_count", "returns"):
 		total[field] = flt(sum(row[field] for row in rows), 2)
 	finish(total)
 	total["share"] = 100.0 if rows else 0.0
@@ -122,6 +122,7 @@ def _columns() -> list[dict]:
 			"fieldtype": "Currency",
 			"width": 120,
 		},
+		{"fieldname": "returns_count", "label": _("Number of Returns"), "fieldtype": "Int", "width": 110},
 		{"fieldname": "returns", "label": _("Refunded"), "fieldtype": "Currency", "width": 110},
 		{"fieldname": "net", "label": _("Net"), "fieldtype": "Currency", "width": 120},
 		{"fieldname": "share", "label": _("Share %"), "fieldtype": "Percent", "width": 90},

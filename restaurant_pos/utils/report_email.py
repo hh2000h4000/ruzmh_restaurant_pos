@@ -138,7 +138,7 @@ def _can_send() -> bool:
 def _to_buy(branch: str) -> list[dict]:
 	"""The shopping list under the day's figures — which are sent whatever becomes of it."""
 	try:
-		return low_stock.low(branch)
+		return low_stock.low([branch])
 	except Exception:
 		frappe.log_error(title=f"RPOS low stock list for {branch}")
 		return []

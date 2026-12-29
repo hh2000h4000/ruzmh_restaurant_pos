@@ -3,13 +3,28 @@
 
 """Every invoice ZATCA refused or never received, why, and a button to send it again (`D-442`)."""
 
+import frappe
 from frappe import _
 
-from restaurant_pos.utils import zatca_watch
+from restaurant_pos.utils import reporting, zatca_watch
+from restaurant_pos.utils.bulk import get_all_in
+from restaurant_pos.utils.sale_doc import SALE
 
 
 def execute(filters=None):
-	return _columns(), zatca_watch.rows()
+	rows = zatca_watch.rows()
+	within = reporting.branches(frappe._dict(filters or {}))
+	if rows and within is not None:
+		# The office's own invoices have no branch: they are not a branch manager's.
+		sold_here = set(
+			get_all_in(
+				SALE,
+				filters={"name": ("in", [row["invoice"] for row in rows]), "rpos_branch": ("in", within)},
+				pluck="name",
+			)
+		)
+		rows = [row for row in rows if row["invoice"] in sold_here]
+	return _columns(), rows
 
 
 def _columns() -> list[dict]:

@@ -32,6 +32,11 @@ add_to_apps_screen = [
 required_apps = ["frappe/erpnext", "frappe/hrms"]
 
 # ---------------------------------------------------------------------------
+# Ruzmh's simple screens (D-494) — read by them where they are installed
+# ---------------------------------------------------------------------------
+simple_screens_reports = ["restaurant_pos.utils.report_catalog.catalog"]
+
+# ---------------------------------------------------------------------------
 # Installation
 # ---------------------------------------------------------------------------
 after_install = "restaurant_pos.setup.install.after_install"

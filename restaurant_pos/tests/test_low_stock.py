@@ -54,7 +54,7 @@ class LowStockTestBase(RecipeTestBase):
 		).db_insert()
 
 	def _row(self, item: str = BEEF):
-		return next(row for row in low_stock.watched(BRANCH) if row.item == item)
+		return next(row for row in low_stock.watched([BRANCH]) if row.item == item)
 
 	def _check(self) -> list[list[str]]:
 		"""Run the check; what each ring named."""
@@ -164,7 +164,9 @@ class ItIsSaidOnce(LowStockTestBase):
 		real = low_stock.places
 		shelf = {self.warehouse: names}
 		with (
-			patch.object(low_stock, "places", lambda branch=None: shelf if branch in names else real(branch)),
+			patch.object(
+				low_stock, "places", lambda among=None: shelf if among and among[0] in names else real(among)
+			),
 			patch.object(report_email.frappe, "sendmail") as sendmail,
 		):
 			self._check()

@@ -1220,6 +1220,25 @@ REPORT_FILTERS = {
 OFFICE_FORMS = {"Branch": ("Restaurant Admin",)}
 
 
+#: The two who read the restaurant's figures in the office, as jobs an
+#: administrator picks on a user (`D-494`). ERPNext takes from a user with a job
+#: every role no job of theirs has, so our roles need jobs of their own. Never
+#: System Manager for a branch's manager: it is kept to no branch.
+JOBS = {
+	"Restaurant Owner": ("Restaurant Admin",),
+	"Branch Manager": ("Restaurant Manager",),
+}
+
+
+def create_jobs() -> None:
+	"""Each made where it is missing; what an administrator changed on it is kept."""
+	for job, roles in JOBS.items():
+		if not frappe.db.exists("Role Profile", job):
+			frappe.get_doc(
+				{"doctype": "Role Profile", "role_profile": job, "roles": [{"role": role} for role in roles]}
+			).insert(ignore_permissions=True)
+
+
 def grant_erpnext_permissions() -> None:
 	"""Give the POS roles the ERPNext rights their work requires.
 
@@ -1362,6 +1381,7 @@ def after_install():
 	ensure_portion_uom()
 	require_erpnext_fields()
 	grant_erpnext_permissions()
+	create_jobs()
 	use_pos_invoices()
 	create_default_templates()
 	add_guide_to_help_menu()
@@ -1412,6 +1432,7 @@ def after_migrate():
 	ensure_portion_uom()
 	require_erpnext_fields()
 	grant_erpnext_permissions()
+	create_jobs()
 
 	# Unlike the defaults above, templates are re-checked on every migrate: they
 	# are keyed by title and an existing one is never touched, and a site that

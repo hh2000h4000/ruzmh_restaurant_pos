@@ -1937,3 +1937,11 @@ Customer Display Token Hash,بصمة رمز شاشة العميل,POS Profile
 This customer display is not paired. Get a new code from the till.,شاشة العميل هذي غير مرتبطة. خذ رمزاً جديداً من شاشة الكاشير.
 This is too large for the customer display.,المحتوى أكبر من اللي تعرضه شاشة العميل.
 Enter a mobile number that starts with 05.,اكتب رقم جوال يبدأ بـ 05.
+"This report covers every branch, and you have access to some of them only.",هذا التقرير لكل الفروع، وصلاحيتك على بعضها فقط.
+Your branch does not sell from {0}.,فرعك لا يبيع من {0}.
+Number of Returns,عدد المرتجعات
+Restaurant Owner,مالك المطعم
+Branch Manager,مدير الفرع
+You do not have access to company {0}.,ما عندك صلاحية على الشركة {0}.
+You may not read the report {0}.,ما عندك صلاحية تشوف تقرير {0}.
+Cost and profit are shown to whoever may read the report {0}.,التكلفة والربح تطلع لمن عنده صلاحية تقرير «{0}».

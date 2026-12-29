@@ -53,7 +53,7 @@ from restaurant_pos.utils.permissions import (
 	server_rights,
 	validate_branch_access,
 )
-from restaurant_pos.utils.sale_doc import SALE
+from restaurant_pos.utils.sale_doc import SALE, SALE_ITEM
 from restaurant_pos.utils.totals import money
 
 #: An order still on the floor. Closing over one strands a bill nobody can pay.
@@ -767,6 +767,7 @@ def _report(
 	# beside it are what was taken, and the methods below add up to both.
 	for row in refund_rows:
 		row.paid_back = abs(flt(row.rounded_total or row.grand_total))
+	returned = sum(row.paid_back for row in refund_rows)
 	sales = sum(flt(row.total_amount) for row in closed)
 	discounts = sum(flt(row.discount_amount) for row in closed)
 	cancelled = [row.name for row in orders if row.status == "cancelled"]
@@ -801,7 +802,7 @@ def _report(
 		},
 		"by_order_type": _by_order_type(closed),
 		# FR-8.3 — the last figure that requirement asked for and the page lacked.
-		"top_items": _top_items([row.name for row in closed]),
+		"top_items": _top_items([row.name for row in closed], refunds),
 		"by_method": methods,
 		"voids": voids,
 		# D-219 — by amount as well as count: one plate at two hundred is not five
@@ -817,7 +818,11 @@ def _report(
 		"gross_sales": money(sales + discounts),
 		# FR-8.3 — its own line, not netted off the takings: a shift that sold
 		# 1000 and refunded 200 is a different day from one that sold 800.
-		"returns": money(sum(row.paid_back for row in refund_rows)),
+		"returns": money(returned),
+		# D-493 — a return is counted, and never among the bills: two sold and one
+		# given back is two bills and one return, as Square and Foodics write it.
+		"returns_count": len(refund_rows),
+		"net_sales": money(sales - returned),
 		"by_cashier": _by_cashier(closed, refund_rows),
 		"taxes": taxes,
 		"tax_amount": money(sum(row["tax"] for row in taxes)),
@@ -1021,7 +1026,7 @@ def _by_method(
 TOP_ITEMS = 5
 
 
-def _top_items(order_names: list[str], limit: int = TOP_ITEMS) -> list[dict]:
+def _top_items(order_names: list[str], refunds: list[str], limit: int = TOP_ITEMS) -> list[dict]:
 	"""The dishes that took the most money, biggest first (`FR-8.3`, `D-254`).
 
 	**Ranked by money, not by count**, the same way `Item Sales` ranks (`D-243`) —
@@ -1035,7 +1040,9 @@ def _top_items(order_names: list[str], limit: int = TOP_ITEMS) -> list[dict]:
 	up against the lines beside it. It is a glance at one shift; the weekly
 	product mix is where the ex-VAT, cost-aware numbers live.
 
-	Voided lines are not sales and are counted above, on their own line.
+	Voided lines are not sales and are counted above, on their own line. **What
+	came back is taken off** (`D-493`): a dish sold ten times and returned nine
+	was at the top of the page.
 	"""
 	if not order_names:
 		return []
@@ -1048,7 +1055,7 @@ def _top_items(order_names: list[str], limit: int = TOP_ITEMS) -> list[dict]:
 			"status": ("!=", "void"),
 		},
 		fields=["item", "item_name", "qty", "amount"],
-	)
+	) + _given_back(refunds)
 
 	tally: dict[str, dict] = {}
 	for row in rows:
@@ -1058,10 +1065,49 @@ def _top_items(order_names: list[str], limit: int = TOP_ITEMS) -> list[dict]:
 		dish["qty"] += flt(row.qty)
 		dish["amount"] += flt(row.amount)
 
-	ranked = sorted(tally.values(), key=lambda dish: dish["amount"], reverse=True)[:limit]
+	ranked = sorted(
+		(dish for dish in tally.values() if dish["qty"] > 0), key=lambda dish: dish["amount"], reverse=True
+	)[:limit]
 	for dish in ranked:
 		dish["amount"] = money(dish["amount"])
 	return ranked
+
+
+def _given_back(refunds: list[str]) -> list[frappe._dict]:
+	"""The order lines these credit notes reverse, each less by the share that came back.
+
+	By share and not by the credit's own lines: a combo is one line on the order
+	and several on the invoice, and add-ons are lines of their own there.
+	"""
+	if not refunds:
+		return []
+
+	back: dict[str, float] = {}
+	for row in get_all_in(
+		SALE_ITEM,
+		filters={"parent": ("in", refunds), "rpos_order_item": ("is", "set")},
+		fields=["rpos_order_item", "qty"],
+	):
+		back[row.rpos_order_item] = back.get(row.rpos_order_item, 0.0) + abs(flt(row.qty))
+
+	sold: dict[str, float] = {}
+	sales = get_all_in(SALE, filters={"name": ("in", refunds)}, pluck="return_against")
+	for row in get_all_in(
+		SALE_ITEM,
+		filters={"parent": ("in", sales), "rpos_order_item": ("in", list(back))},
+		fields=["rpos_order_item", "qty"],
+	):
+		sold[row.rpos_order_item] = sold.get(row.rpos_order_item, 0.0) + flt(row.qty)
+
+	lines = get_all_in(
+		"Restaurant Order Item",
+		filters={"name": ("in", list(sold))},
+		fields=["name", "item", "item_name", "qty", "amount"],
+	)
+	for line in lines:
+		share = back[line.name] / sold[line.name]
+		line.qty, line.amount = -flt(line.qty) * share, -flt(line.amount) * share
+	return lines
 
 
 def _next_z_number(branch: str) -> int:

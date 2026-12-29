@@ -19,8 +19,10 @@ Refs: FR-11.2, D-217, D-244
 import frappe
 from frappe.utils import add_days, flt, get_datetime, now_datetime, today
 
+from restaurant_pos.restaurant_pos.report.channel_sales import channel_sales
 from restaurant_pos.restaurant_pos.report.daily_sales import daily_sales as daily
 from restaurant_pos.restaurant_pos.report.hourly_sales import hourly_sales as hourly
+from restaurant_pos.restaurant_pos.report.staff_sales import staff_sales
 from restaurant_pos.tests.test_payment import PaymentTestBase
 from restaurant_pos.utils import returns
 from restaurant_pos.utils.sale_doc import SALE
@@ -82,6 +84,27 @@ class TestTheDay(PaymentTestBase):
 		after = _today_row()
 		self.assertGreater(after["returns"], before["returns"])
 		self.assertLess(after["net"] - before["net"], 0)
+
+	def test_a_return_is_counted_on_every_sales_report_and_is_no_bill(self):
+		"""`D-493` — the amount was there with no number beside it."""
+
+		def totals() -> dict:
+			asked = {"from_date": today(), "to_date": today()}
+			return {
+				report.__name__: report.execute(asked)[1][-1]
+				for report in (daily, hourly, channel_sales, staff_sales)
+			}
+
+		order = self._payable_order(qty=2)
+		self._pay(order)
+		before = totals()
+		line = returns.returnable(order)["items"][0]["row"]
+		returns.create_return(order, items=[{"row": line, "qty": 1}], reason_code=REASON)
+
+		for name, after in totals().items():
+			with self.subTest(report=name):
+				self.assertEqual(after["returns_count"] - before[name]["returns_count"], 1)
+				self.assertEqual(after["bills"], before[name]["bills"])
 
 	def test_the_last_line_averages_the_period_and_does_not_add_up_averages(self):
 		order = self._payable_order(qty=1)

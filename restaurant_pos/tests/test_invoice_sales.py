@@ -95,7 +95,7 @@ class TestTheBills(PaymentTestBase):
 		"""The one place fourteen reports take their scope from."""
 		chosen = reporting.scope(frappe._dict(branch="B", pos_profile="T", order_type="O"))
 
-		self.assertEqual(chosen, {"branch": "B", "pos_profile": "T", "order_type": "O"})
+		self.assertEqual(chosen, {"branch": ("in", ["B"]), "pos_profile": "T", "order_type": "O"})
 
 
 class TheTableColumn(PaymentTestBase):

@@ -40,8 +40,10 @@ def execute(filters=None):
 		row["bills"] += 1
 		row["sales"] += flt(order.total_amount)
 
-	for owner, amount in refunds.items():
-		_person(people, owner)["returns"] += amount
+	for owner, amount in refunds:
+		row = _person(people, owner)
+		row["returns_count"] += 1
+		row["returns"] += amount
 
 	rows = sorted(people.values(), key=lambda row: row["sales"], reverse=True)
 	_name_them(rows)
@@ -55,24 +57,25 @@ def execute(filters=None):
 
 
 def _person(people: dict, user: str | None) -> dict:
-	return people.setdefault(user or "", {"cashier": user, "bills": 0, "sales": 0.0, "returns": 0.0})
+	return people.setdefault(
+		user or "", {"cashier": user, "bills": 0, "sales": 0.0, "returns_count": 0, "returns": 0.0}
+	)
 
 
-def _refunds(credits: list[str]) -> dict[str, float]:
-	"""What each person paid back, by whoever made the credit note.
+def _refunds(credits: list[str]) -> list[tuple]:
+	"""Each refund and who paid it out: whoever made the credit note.
 
 	The rounded figure, as the sales beside it are (`D-449`).
 	"""
 	if not credits:
-		return {}
+		return []
 
-	tally: dict[str, float] = {}
-	for row in get_all_in(
-		SALE, filters={"name": ("in", credits)}, fields=["owner", "rounded_total", "grand_total"]
-	):
-		tally[row.owner] = tally.get(row.owner, 0.0) + abs(flt(row.rounded_total or row.grand_total))
-
-	return tally
+	return [
+		(row.owner, abs(flt(row.rounded_total or row.grand_total)))
+		for row in get_all_in(
+			SALE, filters={"name": ("in", credits)}, fields=["owner", "rounded_total", "grand_total"]
+		)
+	]
 
 
 def _name_them(rows: list[dict]) -> None:
@@ -100,7 +103,7 @@ def _finish(row: dict) -> None:
 def _total(rows: list[dict]) -> dict:
 	"""Its own, because Frappe's total row would add up the averages (`D-244`)."""
 	total = {"cashier": None, "staff_name": _("Period Total"), "share": 100.0}
-	for field in ("bills", "sales", "returns"):
+	for field in ("bills", "sales", "returns_count", "returns"):
 		total[field] = flt(sum(row[field] for row in rows), 2)
 
 	_finish(total)
@@ -119,6 +122,7 @@ def _columns() -> list[dict]:
 		{"fieldname": "staff_name", "label": _("Name"), "fieldtype": "Data", "width": 200},
 		{"fieldname": "bills", "label": _("Bills"), "fieldtype": "Int", "width": 90},
 		{"fieldname": "sales", "label": _("Sales"), "fieldtype": "Currency", "width": 150},
+		{"fieldname": "returns_count", "label": _("Number of Returns"), "fieldtype": "Int", "width": 110},
 		{"fieldname": "returns", "label": _("Refunded"), "fieldtype": "Currency", "width": 140},
 		{"fieldname": "net", "label": _("Net"), "fieldtype": "Currency", "width": 150},
 		{"fieldname": "average", "label": _("Average Bill"), "fieldtype": "Currency", "width": 140},

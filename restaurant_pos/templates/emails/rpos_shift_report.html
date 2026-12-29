@@ -26,8 +26,9 @@
 	<table {{ table }}>
 		{{ row("قبل الخصم", sar(report.gross_sales)) }}
 		{{ row("الخصومات", sar(report.discounts)) }}
-		{{ row("المبيعات", sar(report.sales), True) }}
-		{{ row("المرتجعات", sar(report.returns)) }}
+		{{ row("المبيعات", sar(report.sales)) }}
+		{{ row("المرتجعات (" ~ report.returns_count ~ ")", sar(-report.returns)) }}
+		{{ row("صافي المبيعات", sar(report.net_sales), True) }}
 		{{ row("فواتير مدفوعة", report.orders.closed) }}
 		{% if report.orders.still_open %}{{ row("فواتير مفتوحة (" ~ report.orders.still_open ~ ")", sar(report.open_amount)) }}{% endif %}
 	</table>

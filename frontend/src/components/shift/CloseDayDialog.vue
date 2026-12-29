@@ -5,6 +5,7 @@ import type { ShiftReport } from "@/api/shift";
 import AppIcon from "@/components/AppIcon.vue";
 import BaseDialog from "@/components/BaseDialog.vue";
 import CashierTakings from "@/components/shift/CashierTakings.vue";
+import SalesLines from "@/components/shift/SalesLines.vue";
 import { formatNumber, pick, t } from "@/i18n";
 import { useSessionStore } from "@/stores/session";
 import { useShiftStore } from "@/stores/shift";
@@ -109,18 +110,7 @@ function money(value: number): string {
 
     <template v-else>
       <dl class="mb-4 grid grid-cols-2 gap-x-4 gap-y-1 rounded-rpos bg-background p-3 text-sm">
-        <dt class="text-muted">
-          {{ t("shift.ordersClosed") }}
-        </dt>
-        <dd class="rpos-numeric text-end font-semibold">
-          {{ formatNumber(report.orders.closed) }}
-        </dd>
-        <dt class="text-muted">
-          {{ t("shift.sales") }}
-        </dt>
-        <dd class="rpos-numeric text-end font-semibold">
-          {{ money(report.sales) }}
-        </dd>
+        <SalesLines :report="report" />
         <dt class="text-muted">
           {{ t("totals.tax") }}
         </dt>

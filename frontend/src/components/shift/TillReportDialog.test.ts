@@ -35,6 +35,9 @@ const REPORT = {
     { item: "SOUP", item_name: "شوربة", qty: 4, amount: 28 },
   ],
   sales: 420,
+  returns_count: 1,
+  returns: 25,
+  net_sales: 395,
   tax_amount: 54.78,
   discounts: 15,
   void_amount: 53,
@@ -54,6 +57,16 @@ function dialog() {
 describe("the X report on screen", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+  });
+
+  it("counts the return beside its amount, and writes the net", async () => {
+    useShiftStore().tillSummary = vi.fn().mockResolvedValue(REPORT);
+    const wrapper = dialog();
+    await flushPromises();
+
+    const lines = wrapper.find("dl").text().replace(/\s+/g, " ");
+    expect(lines).toMatch(/1 · \D?-25\.00/);
+    expect(lines).toContain("395.00");
   });
 
   it("shows the drawer's figures without touching the cash drawer", async () => {

@@ -475,8 +475,9 @@ SHIFT_REPORT = """
 	<div class="b">المبيعات</div>
 	<div class="row"><span>قبل الخصم</span><span class="amt">{{{{ "%.2f" | format(report.gross_sales) }}}}</span></div>
 	<div class="row"><span>الخصومات</span><span class="amt">{{{{ "%.2f" | format(report.discounts) }}}}</span></div>
-	<div class="row total"><span>الصافي</span><span class="amt">{{{{ "%.2f" | format(report.sales) }}}}</span></div>
-	<div class="row"><span>المرتجعات</span><span class="amt">{{{{ "%.2f" | format(report.returns) }}}}</span></div>
+	<div class="row"><span>المبيعات</span><span class="amt">{{{{ "%.2f" | format(report.sales) }}}}</span></div>
+	<div class="row"><span>المرتجعات</span><span class="amt">{{{{ report.returns_count }}}} / {{{{ "%.2f" | format(report.returns) }}}}</span></div>
+	<div class="row total"><span>صافي المبيعات</span><span class="amt">{{{{ "%.2f" | format(report.net_sales) }}}}</span></div>
 
 	{{% if report.taxes %}}
 	<hr>

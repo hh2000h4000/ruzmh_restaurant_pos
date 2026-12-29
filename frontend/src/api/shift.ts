@@ -90,6 +90,10 @@ export interface ShiftReport {
   removals: number;
   removal_amount: number;
   sales: number;
+  /** Refunds paid out: how many, what they came to, and the sales without them (`D-493`). */
+  returns_count: number;
+  returns: number;
+  net_sales: number;
   /** VAT the period owes, its refunds taken off (`D-477`). */
   tax_amount: number;
   discounts: number;

@@ -28,6 +28,8 @@ import frappe
 from frappe import _
 from frappe.utils import flt, get_datetime, now_datetime
 
+from restaurant_pos.utils import low_stock, reporting
+
 #: The stock a sale took, net of what its returns brought back.
 SALES = {"Sales Invoice", "POS Invoice", "Delivery Note"}
 
@@ -36,6 +38,11 @@ def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	if not filters.warehouse or not filters.opening_count:
 		return _columns(), []
+	within = reporting.branches(filters)
+	if within is not None and filters.warehouse not in low_stock.places(within):
+		frappe.throw(
+			_("Your branch does not sell from {0}.").format(filters.warehouse), frappe.PermissionError
+		)
 
 	start = _moment(filters.opening_count)
 	end = _moment(filters.closing_count) if filters.closing_count else now_datetime()

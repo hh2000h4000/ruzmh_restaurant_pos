@@ -62,7 +62,9 @@ def execute(filters=None):
 			add_sale(line(period.day_of(order.branch, order.closed_at)), money)
 
 	for refund in refunds:
-		line(period.day_of(refund.branch, refund.at))["returns"] += abs(flt(credits[refund.name].grand_total))
+		day = line(period.day_of(refund.branch, refund.at))
+		day["returns_count"] += 1
+		day["returns"] += abs(flt(credits[refund.name].grand_total))
 
 	rows = sorted(days.values(), key=lambda row: row["day"])
 	for row in rows:
@@ -90,6 +92,7 @@ def _day(date) -> dict:
 		"sales": 0.0,
 		"tax": 0.0,
 		"total": 0.0,
+		"returns_count": 0,
 		"returns": 0.0,
 	}
 
@@ -128,7 +131,7 @@ def _total(rows: list[dict]) -> dict:
 	off and the last line is computed the way the question is asked.
 	"""
 	total = {"day": None, "weekday": _("Period Total")}
-	for field in ("bills", "sales", "tax", "total", "returns"):
+	for field in ("bills", "sales", "tax", "total", "returns_count", "returns"):
 		total[field] = flt(sum(row[field] for row in rows), 2)
 
 	finish(total)
@@ -143,6 +146,7 @@ def _columns() -> list[dict]:
 		{"fieldname": "sales", "label": _("Sales (excl. VAT)"), "fieldtype": "Currency", "width": 150},
 		{"fieldname": "tax", "label": _("VAT"), "fieldtype": "Currency", "width": 120},
 		{"fieldname": "total", "label": _("Total Taken"), "fieldtype": "Currency", "width": 140},
+		{"fieldname": "returns_count", "label": _("Number of Returns"), "fieldtype": "Int", "width": 110},
 		{"fieldname": "returns", "label": _("Refunded"), "fieldtype": "Currency", "width": 130},
 		{"fieldname": "net", "label": _("Net"), "fieldtype": "Currency", "width": 140},
 		{"fieldname": "average", "label": _("Average Bill"), "fieldtype": "Currency", "width": 130},

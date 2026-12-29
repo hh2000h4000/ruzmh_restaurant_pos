@@ -13,7 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, get_datetime, now_datetime, pretty_date, time_diff_in_seconds
 
-from restaurant_pos.utils import low_stock, report_email
+from restaurant_pos.utils import low_stock, report_email, reporting
 
 #: Three missed checks: the scheduler has stopped, and so has the bell.
 LATE_SECONDS = 3 * 60 * 60
@@ -21,10 +21,11 @@ LATE_SECONDS = 3 * 60 * 60
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
+	branches = reporting.branches(filters)
 	if filters.show == "gaps":
-		return _columns(gaps=True), low_stock.gaps(filters.branch), _notes(filters.branch)
+		return _columns(gaps=True), low_stock.gaps(branches), _notes(branches)
 
-	rows = low_stock.watched(filters.branch) if filters.show == "all" else low_stock.low(filters.branch)
+	rows = low_stock.watched(branches) if filters.show == "all" else low_stock.low(branches)
 	words = {
 		low_stock.OUT: _("Out", context="RPOS report"),
 		low_stock.LOW: _("Low", context="RPOS report"),
@@ -33,11 +34,11 @@ def execute(filters=None):
 	return (
 		_columns(),
 		[{**row, "problem": words[row.state]} for row in rows],
-		_notes(filters.branch, blind=len(low_stock.gaps(filters.branch))),
+		_notes(branches, blind=len(low_stock.gaps(branches))),
 	)
 
 
-def _notes(branch: str | None, blind: int = 0) -> str:
+def _notes(branches: list[str] | None, blind: int = 0) -> str:
 	"""When it was last worked out, what it cannot say, and what else writes requests."""
 	checked = low_stock.last_checked()
 	if not checked or time_diff_in_seconds(now_datetime(), get_datetime(checked)) > LATE_SECONDS:
@@ -60,7 +61,7 @@ def _notes(branch: str | None, blind: int = 0) -> str:
 
 	for row in frappe.get_all(
 		"Branch",
-		filters={"name": branch} if branch else {},
+		filters={} if branches is None else {"name": ("in", branches)},
 		fields=["name", "rpos_report_emails", report_email.LOW_STOCK],
 	):
 		why = report_email.missing(row)

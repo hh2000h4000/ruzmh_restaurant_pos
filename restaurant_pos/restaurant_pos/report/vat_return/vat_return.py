@@ -67,6 +67,7 @@ def execute(filters=None):
 	# The site's company when nothing is chosen — the user's has no default set
 	# anywhere, and one company is not a guess (`gift_card_accounts`).
 	filters.company = site_company(filters.company)
+	reporting.assert_every_branch()
 	if not filters.company:
 		frappe.throw(_("Choose the company."))
 	# By the date on each invoice, never by the business day: that is how the

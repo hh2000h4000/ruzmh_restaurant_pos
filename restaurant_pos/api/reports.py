@@ -12,4 +12,4 @@ from restaurant_pos.utils import reporting
 def business_today() -> str:
 	"""The date tonight's sales are under, for whoever may read the business days."""
 	frappe.has_permission("Restaurant Shift", "read", throw=True)
-	return str(reporting.business_today())
+	return str(reporting.business_today(reporting.branches(frappe._dict())))

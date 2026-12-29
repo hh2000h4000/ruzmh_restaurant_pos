@@ -43,6 +43,7 @@ def execute(filters=None):
 				"customer": order.customer,
 				"bills": 0,
 				"total": 0.0,
+				"returns_count": 0,
 				"returns": 0.0,
 				"first": order.closed_at,
 				"last": order.closed_at,
@@ -61,6 +62,7 @@ def execute(filters=None):
 	):
 		# A refund this period on a visit before it has no visit here to sit beside.
 		if note.customer in people:
+			people[note.customer]["returns_count"] += 1
 			people[note.customer]["returns"] += abs(flt(note.rounded_total or note.grand_total))
 
 	names = (
@@ -100,6 +102,7 @@ def _columns() -> list[dict]:
 		{"fieldname": "customer_name", "label": _("Name"), "fieldtype": "Data", "width": 180},
 		{"fieldname": "bills", "label": _("Visits"), "fieldtype": "Int", "width": 80},
 		{"fieldname": "total", "label": _("Total Spent"), "fieldtype": "Currency", "width": 130},
+		{"fieldname": "returns_count", "label": _("Number of Returns"), "fieldtype": "Int", "width": 110},
 		{"fieldname": "returns", "label": _("Refunded"), "fieldtype": "Currency", "width": 120},
 		{"fieldname": "net", "label": _("Net"), "fieldtype": "Currency", "width": 130},
 		{"fieldname": "average", "label": _("Average Bill"), "fieldtype": "Currency", "width": 120},

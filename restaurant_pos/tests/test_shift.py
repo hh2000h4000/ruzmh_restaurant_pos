@@ -449,6 +449,30 @@ class TestASharedDrawerCountsEveryone(ShiftTestBase):
 
 		self.assertAlmostEqual(after["returns"] - before["returns"], refund["refund_amount"], places=2)
 
+	def test_two_sold_and_one_given_back_is_two_bills_and_one_return(self):
+		"""`D-493` — it read «two bills» with the return nowhere, and the net left to be worked out."""
+		entry = self._opened("multi")
+		self._sold_by(frappe.session.user)
+		order = self._sold_by(frappe.session.user)
+		before = service.summarise_till(entry)
+		row = frappe.db.get_value(SALE_ITEM, {"parent": order.sales_invoice}, ["name", "qty"], as_dict=True)
+
+		refund = returns.create_return(
+			order, items=[{"row": row.name, "qty": row.qty}], reason_code="goods_returned"
+		)["refund_amount"]
+		after = service.summarise_till(entry)
+
+		self.assertEqual(after["orders"]["closed"], before["orders"]["closed"])
+		self.assertEqual(after["returns_count"] - before["returns_count"], 1)
+		self.assertAlmostEqual(after["sales"], before["sales"], places=2)
+		self.assertAlmostEqual(after["net_sales"], before["net_sales"] - refund, places=2)
+		self.assertAlmostEqual(after["net_sales"], after["sales"] - after["returns"], places=2)
+
+		sold, left = before["top_items"][0], after["top_items"][0]
+		self.assertEqual(sold["item"], left["item"])
+		self.assertAlmostEqual(left["qty"], sold["qty"] - row.qty)
+		self.assertAlmostEqual(left["amount"], sold["amount"] - flt(order.items[0].amount), places=2)
+
 	def test_the_report_says_what_each_of_them_took(self):
 		"""FR-8.3 — counted once for everybody, and still traced to a name, as Vitec's report does."""
 		entry = self._opened("single")

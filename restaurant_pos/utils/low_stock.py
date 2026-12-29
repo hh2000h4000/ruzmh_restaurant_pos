@@ -51,10 +51,10 @@ RECENT_DAYS = 30
 # --------------------------------------------------------------------------- #
 
 
-def places(branch: str | None = None) -> dict[str, list[str]]:
-	"""warehouse -> the branches whose tills sell from it."""
+def places(among: list[str] | None = None) -> dict[str, list[str]]:
+	"""warehouse -> the branches whose tills sell from it; every branch when none are named."""
 	found: dict[str, list[str]] = {}
-	for name in [branch] if branch else frappe.get_all("Branch", pluck="name"):
+	for name in frappe.get_all("Branch", pluck="name") if among is None else among:
 		tills = terminal_branch.terminals_in(name)
 		for warehouse in frappe.get_all(
 			"POS Profile",
@@ -66,20 +66,20 @@ def places(branch: str | None = None) -> dict[str, list[str]]:
 	return found
 
 
-def watched(branch: str | None = None) -> list[frappe._dict]:
+def watched(among: list[str] | None = None) -> list[frappe._dict]:
 	"""Every item with a level where a branch sells from, with what is left of it."""
 	# Every branch on the shelf counts, though one was asked for: two of them
 	# selling from one store room empty it together.
 	everywhere = places()
 	rows = []
-	for warehouse in places(branch):
+	for warehouse in places(among):
 		rows += _in_warehouse(warehouse, everywhere.get(warehouse, []))
 	return rows
 
 
-def low(branch: str | None = None) -> list[frappe._dict]:
+def low(among: list[str] | None = None) -> list[frappe._dict]:
 	"""What is at its level or under it: what is out first, then the shortest."""
-	return sorted((row for row in watched(branch) if row.state), key=_urgency)
+	return sorted((row for row in watched(among) if row.state), key=_urgency)
 
 
 def _urgency(row) -> tuple:
@@ -230,7 +230,7 @@ def _tell(news: list) -> None:
 
 	found = {}
 	for branch in frappe.get_all("Branch", pluck="name"):
-		here = places(branch)
+		here = places([branch])
 		found[branch] = [row for row in news if row.warehouse in here]
 	report_email.send_low_stock(found)
 
@@ -260,10 +260,10 @@ def plain(qty: float) -> str:
 # --------------------------------------------------------------------------- #
 
 
-def gaps(branch: str | None = None) -> list[frappe._dict]:
+def gaps(among: list[str] | None = None) -> list[frappe._dict]:
 	"""What would run out in silence: no level, or sold with no recipe to count by."""
 	rows = []
-	for warehouse, branches in places(branch).items():
+	for warehouse, branches in places(among).items():
 		has_level = set(
 			frappe.get_all(
 				"Item Reorder", filters={"warehouse": warehouse, "parenttype": "Item"}, pluck="parent"

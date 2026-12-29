@@ -34,7 +34,12 @@ def execute(filters=None):
 	if not attendance.is_available():
 		return _columns(), []
 
-	employees = attendance.staff_of(filters.branch)
+	within = reporting.branches(filters)
+	employees = [
+		row
+		for row in attendance.staff_of(filters.branch)
+		if within is None or not row.branch or row.branch in within
+	]
 	if not employees:
 		return _columns(), []
 

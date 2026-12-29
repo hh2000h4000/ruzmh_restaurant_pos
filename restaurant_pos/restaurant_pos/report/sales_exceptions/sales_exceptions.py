@@ -77,8 +77,9 @@ def _events(filters, period: reporting.Period) -> list[dict]:
 	wanted = [filters.action_type] if filters.action_type else list(AMOUNT_KEYS)
 
 	scope = {"action_type": ("in", wanted), "timestamp": ("between", period.reach)}
-	if filters.branch:
-		scope["branch"] = filters.branch
+	within = reporting.branches(filters)
+	if within is not None:
+		scope["branch"] = ("in", within)
 	if filters.pos_profile:
 		scope["pos_profile"] = filters.pos_profile
 	if filters.cashier:

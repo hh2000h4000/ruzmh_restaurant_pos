@@ -27,8 +27,9 @@ def execute(filters=None):
 	first, last = reporting.dates(filters)
 
 	chosen = {"opened_at": ("between", [f"{first} 00:00:00", f"{last} 23:59:59.999999"])}
-	if filters.branch:
-		chosen["branch"] = filters.branch
+	within = reporting.branches(filters)
+	if within is not None:
+		chosen["branch"] = ("in", within)
 
 	days = frappe.get_all(
 		"Restaurant Shift",
@@ -64,6 +65,8 @@ def _row(day) -> dict:
 		"closed_by": _closer(day),
 		"bills": report["orders"]["closed"],
 		"sales": sales,
+		# Blank for a day closed before returns were counted, never a zero.
+		"returns_count": report.get("returns_count"),
 		"returns": returns,
 		"net": flt(sales - returns, 2),
 		"difference": flt(sum(flt(till["difference"]) for till in report.get("tills") or []), 2),
@@ -83,10 +86,12 @@ def _when(moment) -> str | None:
 
 def _total(rows: list[dict]) -> dict:
 	"""Its own, because Frappe's would add up the Z numbers."""
+	counts = [row["returns_count"] for row in rows]
 	summed = ("bills", "sales", "returns", "net", "difference")
 	return {
 		"status": _("Total", context="RPOS report"),
 		**{field: flt(sum(row[field] for row in rows), 2) for field in summed},
+		"returns_count": None if None in counts else sum(counts),
 	}
 
 
@@ -120,6 +125,7 @@ def _columns() -> list[dict]:
 		},
 		{"fieldname": "bills", "label": _("Bills"), "fieldtype": "Int", "width": 90},
 		{"fieldname": "sales", "label": _("Total Taken"), "fieldtype": "Currency", "width": 130},
+		{"fieldname": "returns_count", "label": _("Number of Returns"), "fieldtype": "Int", "width": 110},
 		{"fieldname": "returns", "label": _("Refunded"), "fieldtype": "Currency", "width": 120},
 		{"fieldname": "net", "label": _("Net"), "fieldtype": "Currency", "width": 130},
 		{"fieldname": "difference", "label": _("Drawer Difference"), "fieldtype": "Currency", "width": 130},

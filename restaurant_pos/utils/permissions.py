@@ -211,11 +211,20 @@ def allowed_branches(user: str | None = None) -> set[str] | None:
 	``None`` rather than "all branches": no ``User Permission`` rows means no
 	restriction, and an empty set would lock every cashier out of everything.
 	"""
+	return _kept_to("Branch", user)
+
+
+def allowed_companies(user: str | None = None) -> set[str] | None:
+	"""The companies ``user`` is restricted to, or ``None`` for unrestricted (`D-492`)."""
+	return _kept_to("Company", user)
+
+
+def _kept_to(doctype: str, user: str | None) -> set[str] | None:
 	user = user or frappe.session.user
 	if is_superuser(user):
 		return None
 
-	restricted_to = frappe.permissions.get_user_permissions(user).get("Branch") or []
+	restricted_to = frappe.permissions.get_user_permissions(user).get(doctype) or []
 	if not restricted_to:
 		return None
 

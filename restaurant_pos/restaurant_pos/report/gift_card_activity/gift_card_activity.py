@@ -22,6 +22,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, getdate
 
+from restaurant_pos.utils import reporting
 from restaurant_pos.utils.gift_card import ADDS
 from restaurant_pos.utils.sale_doc import SALE
 from restaurant_pos.utils.totals import money
@@ -36,8 +37,9 @@ def execute(filters=None):
 	# Up to the start of the day after, then trimmed: `between` on a datetime
 	# against a bare date stops at midnight and loses the last day's evening.
 	conditions = {"recorded_at": ("between", [from_date, add_days(to_date, 1)])}
-	if filters.branch:
-		conditions["branch"] = filters.branch
+	within = reporting.branches(filters)
+	if within is not None:
+		conditions["branch"] = ("in", within)
 	if filters.pos_profile:
 		conditions["pos_profile"] = filters.pos_profile
 	if filters.entry_type:

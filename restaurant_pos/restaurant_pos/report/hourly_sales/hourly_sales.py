@@ -61,7 +61,9 @@ def execute(filters=None):
 
 	for refund in _refunds(filters, period):
 		paid_out = get_time(refund.posting_time)
-		rows[(paid_out.hour * 60 + paid_out.minute) // slot * slot]["returns"] += abs(flt(refund.grand_total))
+		row = rows[(paid_out.hour * 60 + paid_out.minute) // slot * slot]
+		row["returns_count"] += 1
+		row["returns"] += abs(flt(refund.grand_total))
 
 	listed = list(rows.values())
 	for row in listed:
@@ -94,6 +96,7 @@ def _total(rows: list[dict]) -> dict:
 		"slot": _("Period Total"),
 		"bills": bills,
 		"total": total,
+		"returns_count": sum(row["returns_count"] for row in rows),
 		"returns": returns,
 		"net": flt(total - returns, 2),
 		"average": flt(total / bills, 2) if bills else 0.0,
@@ -114,6 +117,7 @@ def _slot_row(start: int, slot: int) -> dict:
 		"slot": f"{start // 60:02d}:{start % 60:02d} - {end // 60 % 24:02d}:{end % 60:02d}",
 		"bills": 0,
 		"total": 0.0,
+		"returns_count": 0,
 		"returns": 0.0,
 	}
 
@@ -123,6 +127,7 @@ def _columns() -> list[dict]:
 		{"fieldname": "slot", "label": _("Time Slot"), "fieldtype": "Data", "width": 140},
 		{"fieldname": "bills", "label": _("Bills"), "fieldtype": "Int", "width": 100},
 		{"fieldname": "total", "label": _("Total Taken"), "fieldtype": "Currency", "width": 140},
+		{"fieldname": "returns_count", "label": _("Number of Returns"), "fieldtype": "Int", "width": 110},
 		{"fieldname": "returns", "label": _("Refunded"), "fieldtype": "Currency", "width": 120},
 		{"fieldname": "net", "label": _("Net"), "fieldtype": "Currency", "width": 120},
 		{"fieldname": "average", "label": _("Average Bill"), "fieldtype": "Currency", "width": 140},

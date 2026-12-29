@@ -80,10 +80,22 @@ class TestTheBusinessDay(unittest.TestCase):
 		for opened, expected in ((_at(5, 16), FIFTH), (_at(6, 9), SIXTH), (_at(1, 9), SIXTH)):
 			with (
 				self.subTest(opened=opened),
-				patch.object(reporting.frappe, "get_all", return_value=[opened]),
+				patch.object(
+					reporting.frappe, "get_all", return_value=[frappe._dict(branch="A", opened_at=opened)]
+				),
 				patch.object(reporting, "getdate", return_value=SIXTH),
 			):
 				self.assertEqual(reporting.business_today(), expected)
+
+	def test_a_branch_still_open_does_not_hold_its_neighbour_back(self):
+		"""`D-492` — asked for the whole site, one café open past midnight kept every branch in yesterday."""
+		rows = [frappe._dict(branch="A", opened_at=_at(5, 16)), frappe._dict(branch="B", opened_at=_at(6, 0))]
+		with (
+			patch.object(reporting.frappe, "get_all", return_value=rows),
+			patch.object(reporting, "getdate", return_value=SIXTH),
+		):
+			self.assertEqual(reporting.business_today(["A"]), FIFTH)
+			self.assertEqual(reporting.business_today(["B"]), SIXTH)
 
 	def _stops(self, period) -> None:
 		self.assertEqual(period.day_of("A", _at(6, 15)), FIFTH)

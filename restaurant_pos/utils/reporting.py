@@ -24,6 +24,7 @@ from frappe import _
 from frappe.utils import add_days, flt, get_datetime, getdate, now_datetime
 
 from restaurant_pos.utils.bulk import get_all_in
+from restaurant_pos.utils.permissions import allowed_branches, allowed_companies
 from restaurant_pos.utils.sale_doc import SALE
 
 #: A bill that took money. Cancelled ones sold nothing.
@@ -61,11 +62,11 @@ class Period:
 	`reach` is wide enough for all of them, and `holds` decides.
 	"""
 
-	def __init__(self, first: date, last: date, *, by_date: bool = False):
+	def __init__(self, first: date, last: date, *, by_date: bool = False, among: list[str] | None = None):
 		self.first, self.last = first, last
 		#: Everything any branch's days could hold — for the query, not the answer.
 		self.reach = [_midnight(first), _midnight(add_days(last, 2)) - TICK]
-		self._nights, self.forgotten = ({}, []) if by_date else _nights(add_days(first, -1), last)
+		self._nights, self.forgotten = ({}, []) if by_date else _nights(add_days(first, -1), last, among)
 		self._spans: dict[str | None, tuple[datetime, datetime]] = {}
 		branches = {branch for branch, _opened_on in self._nights}
 		self._only = branches.pop() if len(branches) == 1 else None
@@ -94,12 +95,21 @@ class Period:
 		return closed + TICK if closed else _midnight(on)
 
 
-def _nights(first: date, last: date) -> tuple[dict[tuple[str, date], datetime], list[date]]:
-	"""When each day opened in this range closed, if past midnight; and those forgotten open."""
+def _nights(
+	first: date, last: date, among: list[str] | None
+) -> tuple[dict[tuple[str, date], datetime], list[date]]:
+	"""When each day opened in this range closed, if past midnight; and those forgotten open.
+
+	Of the reader's branches only (`D-492`): a report names the days left open, and
+	named another branch's to a manager kept from it.
+	"""
 	nights, forgotten = {}, set()
 	for day in frappe.get_all(
 		"Restaurant Shift",
-		filters={"opened_at": ("between", [_midnight(first), _midnight(add_days(last, 1)) - TICK])},
+		filters={
+			"opened_at": ("between", [_midnight(first), _midnight(add_days(last, 1)) - TICK]),
+			**({"branch": ("in", among)} if among is not None else {}),
+		},
 		fields=["branch", "opened_at", "closed_at"],
 	):
 		on = day.opened_at.date()
@@ -112,11 +122,20 @@ def _nights(first: date, last: date) -> tuple[dict[tuple[str, date], datetime], 
 	return nights, sorted(forgotten)
 
 
-def business_today() -> date:
-	"""The date tonight's sales are under: yesterday's, while its day is still open."""
+def still_in_yesterday(among: list[str] | None = None) -> set[str]:
+	"""The branches whose day opened yesterday and has not closed."""
 	yesterday = add_days(getdate(), -1)
-	open_since = frappe.get_all("Restaurant Shift", filters={"status": "open"}, pluck="opened_at")
-	return yesterday if yesterday in {opened.date() for opened in open_since} else getdate()
+	running = frappe.get_all("Restaurant Shift", filters={"status": "open"}, fields=["branch", "opened_at"])
+	return {
+		day.branch
+		for day in running
+		if day.opened_at.date() == yesterday and (among is None or day.branch in among)
+	}
+
+
+def business_today(among: list[str] | None = None) -> date:
+	"""The date tonight's sales are under: yesterday's, while its day is still open."""
+	return add_days(getdate(), -1) if still_in_yesterday(among) else getdate()
 
 
 def _midnight(on: date) -> datetime:
@@ -125,7 +144,77 @@ def _midnight(on: date) -> datetime:
 
 def window(filters) -> Period:
 	"""The reported period, in business days unless the calendar's were asked for."""
-	return Period(*dates(filters), by_date=filters.count_day_by == "date")
+	return Period(*dates(filters), by_date=filters.count_day_by == "date", among=branches(filters))
+
+
+def branches(filters) -> list[str] | None:
+	"""The branches this reader's report may cover; ``None`` when nothing narrows it (`D-492`).
+
+	**Every report asks here**, whatever it reads. `frappe.get_all` answers with
+	everybody's rows and the branch was a filter the reader could leave empty, so
+	a manager kept to one branch read the takings of all of them. A branch of
+	somebody else's is refused, not quietly left out: an empty report reads as a
+	branch that sold nothing.
+	"""
+	allowed = allowed_branches()
+	if filters.branch:
+		if allowed is not None and filters.branch not in allowed:
+			frappe.throw(
+				_("You do not have access to branch {0}.").format(filters.branch), frappe.PermissionError
+			)
+		chosen = {filters.branch}
+	else:
+		chosen = allowed
+
+	companies = _companies(filters)
+	if companies is not None:
+		its_own = branches_with_tills(companies)
+		chosen = its_own if chosen is None else chosen & its_own
+	return None if chosen is None else sorted(chosen)
+
+
+def _companies(filters) -> set[str] | None:
+	"""The companies to keep to; ``None`` where there is one, which is nearly everywhere.
+
+	A company is named by the simple screens, never by the desk's own filters.
+	"""
+	if frappe.db.count("Company") < 2:
+		return None
+	allowed = allowed_companies()
+	if not filters.company:
+		return allowed
+	if allowed is not None and filters.company not in allowed:
+		frappe.throw(
+			_("You do not have access to company {0}.").format(filters.company), frappe.PermissionError
+		)
+	return {filters.company}
+
+
+def branches_with_tills(companies: set[str] | None = None) -> set[str]:
+	from restaurant_pos.utils.order import branch_of_profile
+
+	of = {"company": ("in", list(companies))} if companies is not None else {}
+	tills = frappe.get_all("POS Profile", filters=of, pluck="name")
+	return {branch for till in tills if (branch := branch_of_profile(till))}
+
+
+def may_read(report: str) -> bool:
+	"""Whether this reader is given a report, as its own roles say."""
+	return frappe.get_doc("Report", report).is_permitted()
+
+
+def assert_may_read(report: str) -> None:
+	if not may_read(report):
+		frappe.throw(_("You may not read the report {0}.").format(_(report)), frappe.PermissionError)
+
+
+def assert_every_branch() -> None:
+	"""For a figure that is the whole company's and has no branch to narrow it by."""
+	if allowed_branches() is not None:
+		frappe.throw(
+			_("This report covers every branch, and you have access to some of them only."),
+			frappe.PermissionError,
+		)
 
 
 def scope(filters) -> dict:
@@ -137,8 +226,9 @@ def scope(filters) -> dict:
 	offers it at once rather than fourteen of them learning it one by one.
 	"""
 	chosen = {}
-	if filters.branch:
-		chosen["branch"] = filters.branch
+	within = branches(filters)
+	if within is not None:
+		chosen["branch"] = ("in", within)
 	if filters.pos_profile:
 		chosen["pos_profile"] = filters.pos_profile
 	if filters.order_type:

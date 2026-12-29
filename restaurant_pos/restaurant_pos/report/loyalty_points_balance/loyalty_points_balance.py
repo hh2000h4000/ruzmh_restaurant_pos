@@ -28,11 +28,13 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, today
 
-from restaurant_pos.utils import loyalty, totals
+from restaurant_pos.utils import loyalty, reporting, totals
 
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
+	# Points belong to the company's customers, wherever they earned them.
+	reporting.assert_every_branch()
 	company = filters.company or frappe.defaults.get_user_default("Company")
 	if not company:
 		frappe.throw(_("Choose the company to report on."))

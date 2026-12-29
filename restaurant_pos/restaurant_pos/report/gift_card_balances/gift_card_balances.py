@@ -26,6 +26,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate, today
 
+from restaurant_pos.utils import reporting
 from restaurant_pos.utils.bulk import get_all_in
 from restaurant_pos.utils.gift_card import ADDS, TAKES
 from restaurant_pos.utils.totals import money
@@ -35,9 +36,10 @@ def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	on = getdate(filters.on or today())
 
+	within = reporting.branches(filters)
 	cards = frappe.get_all(
 		"POS Gift Card",
-		filters={"issued_branch": filters.branch} if filters.branch else None,
+		filters=None if within is None else {"issued_branch": ("in", within)},
 		fields=[
 			"name",
 			"card_number",

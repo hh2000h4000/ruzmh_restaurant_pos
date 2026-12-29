@@ -47,12 +47,14 @@ def execute(filters=None):
 		rows = [row for row in rows if row["methods"]]
 
 	if filters.by_cashier:
-		return _cashier_columns(), _by_cashier(rows)
+		people = _by_cashier(rows)
+		return _cashier_columns(), ([*people, _cashiers_total(people)] if people else people)
 	return _columns(), ([*rows, _total(rows)] if rows else rows)
 
 
 def closings(filters, period: reporting.Period) -> list[dict]:
 	"""One line per submitted closing in the period, summed over its methods."""
+	within = reporting.branches(filters)
 	conditions = {"docstatus": 1, "period_end_date": ("between", period.reach)}
 	if filters.cashier:
 		conditions["user"] = filters.cashier
@@ -88,7 +90,7 @@ def closings(filters, period: reporting.Period) -> list[dict]:
 		if filters.pos_profile and entry.pos_profile != filters.pos_profile:
 			continue
 		branch = branch_of_profile(entry.pos_profile)
-		if filters.branch and branch != filters.branch:
+		if within is not None and branch not in within:
 			continue
 		if not period.holds(branch, entry.period_end_date):
 			continue
@@ -134,6 +136,17 @@ def _total(rows: list[dict]) -> dict:
 		"expected": flt(sum(row["expected"] for row in rows), 2),
 		"counted": flt(sum(row["counted"] for row in rows), 2),
 		"difference": flt(sum(row["difference"] for row in rows), 2),
+	}
+
+
+def _cashiers_total(people: list[dict]) -> dict:
+	return {
+		"cashier": None,
+		"cashier_name": _("Total", context="RPOS report"),
+		**{
+			field: flt(sum(line[field] for line in people), 2)
+			for field in ("drawers", "short_drawers", "short", "over", "net")
+		},
 	}
 
 

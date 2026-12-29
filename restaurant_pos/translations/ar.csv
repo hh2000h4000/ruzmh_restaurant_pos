@@ -1948,3 +1948,4 @@ Cost and profit are shown to whoever may read the report {0}.,التكلفة و�
 Paid,مدفوع,RPOS report
 On Account,آجل,RPOS report
 Rounding Difference,فرق التقريب
+"This is the last item on the bill. Add another item first, or cancel the bill.",هذا آخر صنف في الفاتورة. أضف صنف ثاني أول، أو ألغِ الفاتورة.

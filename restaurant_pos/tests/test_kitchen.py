@@ -174,6 +174,7 @@ class TestVoidKot(KitchenTestBase):
 		order = self._order_with((ITEM, self.grill))
 		service.send_to_kitchen(order)
 
+		orders.add_item(order, item=ITEM, qty=1)
 		outcome = orders.void_item(order, item_idx=1, reason="Dropped on the floor")
 
 		self.assertEqual(len(outcome["void_kots"]), 1)
@@ -185,6 +186,7 @@ class TestVoidKot(KitchenTestBase):
 	def test_voiding_an_unsent_line_raises_nothing(self):
 		"""The kitchen never saw it, so there is nothing to withdraw."""
 		order = self._order_with((ITEM, self.grill))
+		orders.add_item(order, item=ITEM, qty=1)
 		outcome = orders.void_item(order, item_idx=1, reason="Changed mind")
 		self.assertEqual(outcome["void_kots"], [])
 
@@ -392,6 +394,7 @@ class TestItemNotesAreAlwaysReachable(KitchenTestBase):
 
 	def test_a_voided_line_is_refused(self):
 		order = self._order_with((ITEM, self.grill))
+		orders.add_item(order, item=ITEM, qty=1)
 		orders.void_item(order, item_idx=1, reason="test")
 
 		with self.assertRaises(frappe.ValidationError):

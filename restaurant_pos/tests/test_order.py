@@ -562,10 +562,11 @@ class TestVoidAndCancel(OrderTestBase):
 		service.add_item(order, item=self.item, qty=2)
 		before = order.subtotal
 
+		service.add_item(order, item=self.item, qty=1)
 		service.void_item(order, item_idx=1, reason="Customer changed mind")
 
 		self.assertEqual(before, 50)
-		self.assertEqual(order.subtotal, 0)
+		self.assertEqual(order.subtotal, 25, "the other line's")
 		self.assertEqual(order.items[0].status, "void")
 		self.assertEqual(order.items[0].voided_by, frappe.session.user)
 
@@ -573,8 +574,27 @@ class TestVoidAndCancel(OrderTestBase):
 	# end to end against real tickets in test_kitchen.TestVoidKot, rather than
 	# with a hand-forged "sent" status here.
 
+	def test_the_last_line_never_comes_off_by_itself(self):
+		"""`D-498` — emptying a bill was cancelling it with no manager and no reason."""
+		order = self._order()
+		service.add_item(order, item=self.item, qty=1)
+		with self.assertRaises(frappe.ValidationError):
+			service.remove_item(order, item_idx=1)
+		with self.assertRaises(frappe.ValidationError):
+			service.void_item(order, item_idx=1, reason="RPOS test")
+
+		# The next guest's dish goes on, and the old one comes off.
+		service.add_item(order, item=self.item, qty=2)
+		service.void_item(order, item_idx=1, reason="RPOS test")
+		with self.assertRaises(frappe.ValidationError, msg="a voided line is not one left"):
+			service.remove_item(order, item_idx=2)
+
+		service.cancel_order(order, reason="RPOS test")
+		self.assertEqual(order.status, "cancelled")
+
 	def test_voiding_is_audited(self):
 		order = self._order()
+		service.add_item(order, item=self.item, qty=1)
 		service.add_item(order, item=self.item, qty=1)
 		service.void_item(order, item_idx=1, reason="Wrong item")
 
@@ -898,9 +918,10 @@ class TestRemovingBeforeTheKitchenSeesIt(OrderTestBase):
 		order = self._order()
 		service.add_item(order, item=self.item, qty=1)
 
+		service.add_item(order, item=self.item, qty=1)
 		service.remove_item(order, item_idx=1)
 
-		self.assertEqual(len(order.items), 0)
+		self.assertEqual(len(order.items), 1)
 
 	def test_the_total_follows(self):
 		order = self._order()
@@ -918,6 +939,7 @@ class TestRemovingBeforeTheKitchenSeesIt(OrderTestBase):
 		order = self._order()
 		service.add_item(order, item=self.item, qty=1)
 
+		service.add_item(order, item=self.item, qty=1)
 		service.remove_item(order, item_idx=1)
 
 		entries = frappe.get_all("POS Audit Log", filters={"restaurant_order": order.name})

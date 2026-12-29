@@ -64,6 +64,7 @@ class WhatIsLeftIsTheShelfLessWhatWasSold(AvailabilityTestBase):
 		order = self._order()
 		orders.add_item(order, item=WATER, qty=3)
 		order.reload()
+		orders.add_item(order, item=ITEM, qty=1)
 		orders.remove_item(order, item_idx=order.items[0].idx)
 
 		self.assertEqual(self._left(), self.shelf)

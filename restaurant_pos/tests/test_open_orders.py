@@ -79,10 +79,11 @@ class TestOpenOrders(OrderTestBase):
 	def test_a_voided_line_is_not_counted(self):
 		order = self._order()
 		service.add_item(order, item=ITEM, qty=1)
+		service.add_item(order, item=ITEM, qty=1)
 		service.void_item(order, item_idx=1, reason="RPOS test")
 
 		row = next(entry for entry in api.list_orders(self.profile) if entry["name"] == order.name)
-		self.assertEqual(row["item_count"], 0)
+		self.assertEqual(row["item_count"], 1)
 
 	def test_the_oldest_order_comes_first(self):
 		"""The card that has waited longest is the one that needs attention."""

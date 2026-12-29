@@ -24,7 +24,7 @@ from frappe.utils import add_to_date, flt, now_datetime
 from restaurant_pos.tests.integration import RPOSTestCase
 from restaurant_pos.tests.test_order import BRANCH, ITEM, OrderTestBase
 from restaurant_pos.tests.test_payment import CASH, _ensure_fiscal_year
-from restaurant_pos.utils import kitchen, payment, printing, returns
+from restaurant_pos.utils import kitchen, payment, printing, reporting, returns
 from restaurant_pos.utils import order as orders
 from restaurant_pos.utils import shift as service
 from restaurant_pos.utils.sale_doc import SALE, SALE_ITEM
@@ -139,6 +139,12 @@ class ShiftTestBase(OrderTestBase):
 		frappe.db.set_value("Restaurant Order", order.name, "cashier", cashier, update_modified=False)
 		return frappe.get_doc("Restaurant Order", order.name)
 
+	def _open_bill(self):
+		"""A bill with a dish on it: a blank one holds no day (`D-498`)."""
+		order = self._order()
+		orders.add_item(order, item=ITEM, qty=1)
+		return order
+
 	def _opened(self, shift_type: str) -> str:
 		frappe.db.set_value("Branch", BRANCH, "shift_type", shift_type)
 		return service.open_till(pos_profile=self.profile, opening_floats={"Cash": 100})["entry"]
@@ -200,6 +206,22 @@ class TestTheFinancialReport(ShiftTestBase):
 		self.assertAlmostEqual(cash["refunded"], refund["refund_amount"], places=2)
 		self.assertAlmostEqual(cash["sales"], cash["taken"] - cash["refunded"], places=2)
 
+	def test_the_methods_and_the_tax_both_end_at_the_net_sales(self):
+		"""`D-497` — three cash figures and no total read as a wrong report."""
+		entry = self._opened("multi")
+		first = self._sold_by(frappe.session.user)
+		self._sold_by(frappe.session.user)
+		self._refund_one(first)
+
+		report = service.summarise_till(entry)
+		cash = next(row for row in report["by_method"] if row["method"] == CASH)
+
+		self.assertEqual(cash["bills"], 2, "a return is no bill")
+		self.assertAlmostEqual(report["methods_total"], report["net_sales"], places=2)
+		self.assertAlmostEqual(sum(row["gross"] for row in report["taxes"]), report["net_sales"], places=2)
+		for row in report["taxes"]:
+			self.assertAlmostEqual(row["net"] + row["tax"] + row["rounding"], row["gross"], places=2)
+
 	def test_the_tax_table_adds_up_to_what_was_charged(self):
 		entry = self._opened("multi")
 		order = self._sold_by(frappe.session.user)
@@ -208,10 +230,7 @@ class TestTheFinancialReport(ShiftTestBase):
 
 		self.assertTrue(taxes)
 		gross = sum(row["gross"] for row in taxes)
-		self.assertAlmostEqual(
-			gross, flt(frappe.db.get_value(SALE, order.sales_invoice, "grand_total")), places=2
-		)
-		self.assertAlmostEqual(sum(row["net"] + row["tax"] for row in taxes), gross, places=2)
+		self.assertAlmostEqual(gross, reporting.billed(frappe.get_doc(SALE, order.sales_invoice)), places=2)
 
 	def test_a_voided_line_is_counted_by_what_it_was_worth(self):
 		entry = self._opened("multi")
@@ -331,6 +350,7 @@ class TestTheZReportPrintsItself(ShiftTestBase):
 		order = self._order()
 		orders.add_item(order, item=ITEM, qty=1)
 		order.reload()
+		orders.add_item(order, item=ITEM, qty=1)
 		orders.remove_item(order, item_idx=order.items[0].idx)
 		service.close_day(shift_name=outcome["shift"], force=True)
 
@@ -716,6 +736,7 @@ class TestLinesTakenOffBeforeTheKitchenSawThem(ShiftTestBase):
 		order.reload()
 		amount = flt(order.items[0].amount)
 
+		orders.add_item(order, item=ITEM, qty=1)
 		orders.remove_item(order, item_idx=order.items[0].idx)
 
 		after = service.summarise(outcome["shift"])
@@ -730,6 +751,7 @@ class TestLinesTakenOffBeforeTheKitchenSawThem(ShiftTestBase):
 		orders.add_item(order, item=ITEM, qty=1)
 		order.reload()
 
+		orders.add_item(order, item=ITEM, qty=1)
 		orders.remove_item(order, item_idx=order.items[0].idx)
 
 		after = service.summarise(outcome["shift"])
@@ -740,10 +762,27 @@ class TestLinesTakenOffBeforeTheKitchenSawThem(ShiftTestBase):
 class TestEndOfDay(ShiftTestBase):
 	def test_an_open_order_blocks_it(self):
 		outcome = service.open_till(pos_profile=self.profile)
-		self._order()
+		self._open_bill()
 
 		with self.assertRaises(frappe.ValidationError):
 			service.close_day(shift_name=outcome["shift"])
+
+	def test_a_blank_bill_does_not_and_is_cancelled_with_its_number(self):
+		"""`D-498` — the user's own day stood behind order 6, which nothing was ever put on."""
+		day = service.open_till(pos_profile=self.profile)["shift"]
+		blank = self._order()
+		named = self._order(call_name="RPOS Guest")
+
+		report = service.summarise(day)
+		self.assertEqual([row["name"] for row in report["open_orders"]], [named.name])
+		self.assertEqual(report["orders"]["still_open"], 1)
+
+		orders.cancel_order(named, reason="RPOS test")
+		service.close_day(shift_name=day)
+
+		blank.reload()
+		self.assertEqual((blank.status, blank.cancel_reason), ("cancelled", "Nothing was ordered"))
+		self.assertTrue(blank.daily_number)
 
 	def test_a_branch_may_let_bills_run_past_midnight(self):
 		"""D-105 — the restaurant decides what an open bill means at closing.
@@ -755,7 +794,7 @@ class TestEndOfDay(ShiftTestBase):
 		"""
 		frappe.db.set_value("Branch", BRANCH, "close_open_orders_with_day", 0)
 		outcome = service.open_till(pos_profile=self.profile)
-		order = self._order()
+		order = self._open_bill()
 
 		service.close_day(shift_name=outcome["shift"])
 
@@ -778,7 +817,7 @@ class TestEndOfDay(ShiftTestBase):
 
 		frappe.db.set_value("Branch", BRANCH, "close_open_orders_with_day", 0)
 		yesterday = service.open_till(pos_profile=self.profile)
-		order = self._order()
+		order = self._open_bill()
 		service.close_day(shift_name=yesterday["shift"])
 
 		# A new day, a new drawer — the cashier is at work and the bill is on the
@@ -792,7 +831,7 @@ class TestEndOfDay(ShiftTestBase):
 
 	def test_a_manager_may_close_over_it(self):
 		outcome = service.open_till(pos_profile=self.profile)
-		self._order()
+		self._open_bill()
 
 		service.close_day(shift_name=outcome["shift"], force=True)
 
@@ -991,7 +1030,7 @@ class TheDayDoesNotCloseOverBillsOnATickBox(ShiftTestBase):
 		"""
 		self._as(user)
 		outcome = service.open_till(pos_profile=self.profile)
-		self._order()
+		self._open_bill()
 		return outcome["shift"]
 
 	def test_a_cashier_cannot_tick_past_it(self):
@@ -1136,7 +1175,7 @@ class CarryingTooManyIsSaidNotRefused(ShiftTestBase):
 		)
 		outcome = service.open_till(pos_profile=self.profile)
 		for _ in range(bills):
-			self._order()
+			self._open_bill()
 		return outcome["shift"]
 
 	def test_the_day_closes_however_many_are_carried(self):
@@ -1180,7 +1219,7 @@ class CarryingTooManyIsSaidNotRefused(ShiftTestBase):
 			"Branch", BRANCH, {"close_open_orders_with_day": 1, "carried_orders_warning_at": 1}
 		)
 		outcome = service.open_till(pos_profile=self.profile)
-		self._order()
+		self._open_bill()
 		self._order()
 
 		report = service.summarise(outcome["shift"])
@@ -1327,6 +1366,26 @@ class TheReportToldApart(ShiftTestBase):
 		made_of = printing.shift_report_context(opening_entry=entry, pos_profile=self.profile)["made_of"]
 		self.assertAlmostEqual(made_of["cash"], report["cash_expected"], places=2)
 		self.assertAlmostEqual(made_of["non_cash"], flt(card.total_amount), places=2)
+
+	def test_a_bill_paid_two_ways_is_counted_under_each(self):
+		entry = self._opened("multi")
+		order = self._order()
+		orders.add_item(order, item=ITEM, qty=1)
+		order.reload()
+		card = self._card()
+		payment.process_payment(
+			order,
+			payments=[
+				{"method": CASH, "amount": 1},
+				{"method": card, "amount": flt(order.total_amount) - 1},
+			],
+		)
+
+		report = service.summarise_till(entry)
+
+		bills = {row["method"]: row["bills"] for row in report["by_method"]}
+		self.assertEqual((bills[CASH], bills[card]), (1, 1))
+		self.assertEqual(report["orders"]["closed"], 1)
 
 	def test_an_order_cancelled_after_the_kitchen_is_counted_by_what_it_was_worth(self):
 		entry = self._opened("multi")

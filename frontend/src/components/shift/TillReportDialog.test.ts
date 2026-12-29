@@ -24,9 +24,12 @@ const REPORT = {
   by_order_type: [{ order_type: "OT-007", title_ar: "محلي", count: 8, sales: 420 }],
   by_cashier: [{ user: "a@b.c", name: "نورة", count: 8, sales: 420, returns: 0 }],
   by_method: [
-    { method: "Cash", kind: "till", sales: 300, refunds: 0, opening: 0, expected: 300 },
-    { method: "HungerStation", kind: "credit", sales: 120, refunds: 0, opening: 0, expected: 0 },
+    { method: "Cash", kind: "till", bills: 5, sales: 300, taken: 325, refunded: 25, opening: 500, expected: 800 },
+    { method: "HungerStation", kind: "credit", bills: 1, sales: 95, taken: 95, refunded: 0, opening: 0, expected: 0 },
   ],
+  methods_total: 395,
+  taxes: [{ rate: 15, net: 343.49, tax: 51.52, rounding: -0.01, gross: 395 }],
+  drawer: { opening: 500, taken: 325, refunded: 25, moved_in: 0, moved_out: 0, cards_sold: 0 },
   voids: 2,
   removals: 3,
   removal_amount: 45,
@@ -42,7 +45,7 @@ const REPORT = {
   discounts: 15,
   void_amount: 53,
   till_expected: 420,
-  cash_expected: 300,
+  cash_expected: 800,
   non_cash_expected: 120.5,
   credit_total: 120,
 } as unknown as ShiftReport;
@@ -83,14 +86,21 @@ describe("the X report on screen", () => {
     expect(view.text()).toContain("محلي");
   });
 
-  it("tells the notes in the drawer apart from the card (D-473)", async () => {
+  it("adds up in every block: the drawer, the methods and the VAT (D-497)", async () => {
     vi.spyOn(useShiftStore(), "tillSummary").mockResolvedValue(REPORT);
 
     const view = dialog();
     await flushPromises();
 
-    expect(view.text()).toMatch(/النقد المتوقَّع في الدرج\s*300/);
-    expect(view.text()).toMatch(/بطاقة وغيرها\s*120\.50/);
+    // The float is in the drawer's figure, and written among what makes it up.
+    expect(view.text()).toMatch(/رصيد الافتتاح\s*500\.00/);
+    expect(view.text()).toMatch(/الكاش في الدرج\s*800\.00/);
+    // The methods and the VAT both end at the net sales.
+    const methods = view.find("[data-methods]").text();
+    expect(methods).toMatch(/المجموع\s*395\.00/);
+    expect(methods).toContain("ما يدخل الدرج");
+    expect(methods).not.toContain("800");
+    expect(view.find("[data-tax]").text()).toMatch(/الإجمالي مع الضريبة\s*395\.00/);
     expect(view.text()).toMatch(/أصناف ملغاة\s*2 · 53/);
   });
 

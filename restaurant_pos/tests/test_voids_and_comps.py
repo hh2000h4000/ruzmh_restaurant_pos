@@ -42,6 +42,7 @@ class VoidsAndComps(RecipeTestBase):
 		if sent:
 			kitchen.send_to_kitchen(order)
 			order.reload()
+		orders.add_item(order, item=ITEM, qty=1)
 		orders.void_item(order, item_idx=1, reason=REASON)
 
 	def test_a_dish_voided_after_the_kitchen_costs_its_recipe(self):

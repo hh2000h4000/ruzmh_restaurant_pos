@@ -20,25 +20,25 @@ function money(value: number): string {
   <dt class="text-muted">
     {{ t("shift.ordersClosed") }}
   </dt>
-  <dd class="rpos-numeric text-end font-semibold">
+  <dd class="rpos-numeric justify-self-end font-semibold">
     {{ formatNumber(report.orders.closed) }}
   </dd>
   <dt class="text-muted">
     {{ t("shift.sales") }}
   </dt>
-  <dd class="rpos-numeric text-end">
+  <dd class="rpos-numeric justify-self-end">
     {{ money(report.sales) }}
   </dd>
   <dt class="text-muted">
     {{ t("shift.returns") }}
   </dt>
-  <dd class="rpos-numeric text-end">
+  <dd class="rpos-numeric justify-self-end">
     {{ formatNumber(report.returns_count) }} · {{ money(-report.returns) }}
   </dd>
   <dt class="font-semibold">
     {{ t("shift.netSales") }}
   </dt>
-  <dd class="rpos-numeric text-end font-semibold">
+  <dd class="rpos-numeric justify-self-end font-semibold">
     {{ money(report.net_sales) }}
   </dd>
 </template>

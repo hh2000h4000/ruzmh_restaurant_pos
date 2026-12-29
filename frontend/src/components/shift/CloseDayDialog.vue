@@ -5,7 +5,7 @@ import type { ShiftReport } from "@/api/shift";
 import AppIcon from "@/components/AppIcon.vue";
 import BaseDialog from "@/components/BaseDialog.vue";
 import CashierTakings from "@/components/shift/CashierTakings.vue";
-import SalesLines from "@/components/shift/SalesLines.vue";
+import ReportFigures from "@/components/shift/ReportFigures.vue";
 import { formatNumber, pick, t } from "@/i18n";
 import { useSessionStore } from "@/stores/session";
 import { useShiftStore } from "@/stores/shift";
@@ -109,56 +109,10 @@ function money(value: number): string {
     </p>
 
     <template v-else>
-      <dl class="mb-4 grid grid-cols-2 gap-x-4 gap-y-1 rounded-rpos bg-background p-3 text-sm">
-        <SalesLines :report="report" />
-        <dt class="text-muted">
-          {{ t("totals.tax") }}
-        </dt>
-        <dd class="rpos-numeric text-end">
-          {{ money(report.tax_amount) }}
-        </dd>
-        <dt class="text-muted">
-          {{ t("totals.discount") }}
-        </dt>
-        <dd class="rpos-numeric text-end">
-          {{ money(report.discounts) }}
-        </dd>
-        <dt class="text-muted">
-          {{ t("shift.voids") }}
-        </dt>
-        <dd class="rpos-numeric text-end">
-          {{ formatNumber(report.voids) }} · {{ money(report.void_amount) }}
-        </dd>
-        <dt class="text-muted">
-          <!-- `D-334` — not "expected in the till": a day has no float, so this is
-               what the day's sales put in the drawers, and the drawer's own X
-               report showed a different figure under the same words. -->
-          {{ t("shift.dayTillNet") }}
-        </dt>
-        <dd class="rpos-numeric text-end font-semibold">
-          {{ money(report.cash_expected) }}
-        </dd>
-        <template v-if="report.non_cash_expected">
-          <dt class="text-muted">
-            {{ t("shift.nonCashExpected") }}
-          </dt>
-          <dd class="rpos-numeric text-end">
-            {{ money(report.non_cash_expected) }}
-          </dd>
-        </template>
-        <dt
-          v-if="report.credit_total"
-          class="text-muted"
-        >
-          {{ t("shift.creditTotal") }}
-        </dt>
-        <dd
-          v-if="report.credit_total"
-          class="rpos-numeric text-end"
-        >
-          {{ money(report.credit_total) }}
-        </dd>
-      </dl>
+      <ReportFigures
+        :report="report"
+        day
+      />
 
       <!-- FR-8.3 — how the day split, which is the first thing a manager looks at. -->
       <div
@@ -178,6 +132,25 @@ function money(value: number): string {
       </div>
 
       <CashierTakings :rows="report.by_cashier" />
+
+      <!-- Which bills, or «1 still open» sends somebody looking for it (`D-498`). -->
+      <ul
+        v-if="report.open_orders?.length"
+        data-open-orders
+        class="mb-2 max-h-40 space-y-1 overflow-y-auto rounded-rpos bg-background p-3 text-sm"
+      >
+        <li
+          v-for="row in report.open_orders"
+          :key="row.name"
+          class="flex items-center justify-between gap-3"
+        >
+          <span class="min-w-0 truncate">
+            #{{ row.daily_number }} · {{ pick(row.title_ar, row.order_type) }}
+            <template v-if="row.table"> · {{ row.table }}</template>
+          </span>
+          <span class="rpos-numeric shrink-0">{{ money(row.amount) }}</span>
+        </li>
+      </ul>
 
       <!-- The override, for whoever may actually use it. -->
       <label

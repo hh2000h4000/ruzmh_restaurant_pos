@@ -129,7 +129,7 @@ watch(rows, async (current) => {
 });
 
 async function confirm(): Promise<void> {
-  if (!props.order || !rows.value.length || busy.value) return;
+  if (!props.order || !rows.value.length || !staying.value.length || busy.value) return;
 
   busy.value = true;
   failure.value = null;
@@ -195,7 +195,7 @@ async function confirm(): Promise<void> {
       <button
         type="button"
         class="min-h-tap flex-1 rounded-rpos bg-primary font-medium text-primary-contrast disabled:opacity-50"
-        :disabled="!rows.length || busy"
+        :disabled="!rows.length || !staying.length || busy"
         @click="confirm"
       >
         {{ t("split.confirm") }}

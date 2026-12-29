@@ -5,8 +5,10 @@ import type { ShiftReport } from "@/api/shift";
 import AppIcon from "@/components/AppIcon.vue";
 import BaseDialog from "@/components/BaseDialog.vue";
 import CashierTakings from "@/components/shift/CashierTakings.vue";
+import DrawerCash from "@/components/shift/DrawerCash.vue";
 import SalesLines from "@/components/shift/SalesLines.vue";
 import TillCount, { type CountRow } from "@/components/shift/TillCount.vue";
+import { varianceText } from "@/components/shift/variance";
 import { formatNumber, methodName, t } from "@/i18n";
 import { useShiftStore } from "@/stores/shift";
 
@@ -160,7 +162,7 @@ function money(value: number): string {
       <p
         v-if="!revealed"
         data-blind
-        class="mb-3 text-center text-xs text-subtle"
+        class="mb-3 rounded bg-surface p-3 text-center text-sm font-semibold"
       >
         {{ t("shift.countBlind") }}
       </p>
@@ -173,6 +175,13 @@ function money(value: number): string {
         <SalesLines :report="report" />
       </dl>
 
+      <!-- And what makes up the cash figure below: the float is in it (`D-497`). -->
+      <DrawerCash
+        v-if="revealed"
+        :report="report"
+        class="mb-4 rounded bg-surface p-3"
+      />
+
       <CashierTakings
         v-if="revealed"
         :rows="report.by_cashier"
@@ -183,6 +192,7 @@ function money(value: number): string {
         :rows="countRows"
         :values="counted"
         :readonly="!settlementRequired || revealed"
+        :uncounted="!settlementRequired"
         @update="onCount"
       />
 
@@ -214,9 +224,8 @@ function money(value: number): string {
         <p class="mb-1.5 flex items-center justify-between text-sm font-semibold">
           <span>{{ t("shift.variance") }}</span>
           <span
-            class="rpos-numeric"
             :class="totalVariance < 0 ? 'text-danger' : 'text-status-available'"
-          >{{ money(totalVariance) }}</span>
+          >{{ varianceText(totalVariance) }}</span>
         </p>
         <input
           v-model="reason"

@@ -14,7 +14,11 @@ import { mutate, query, sendMoney } from "./client";
 export interface MethodLine {
   method: string;
   /** `till` is money to count; `credit` was never in the drawer (D-029). */
-  kind: "till" | "credit";
+  kind: "till" | "credit" | "gift";
+  /** How many bills it paid, whole or in part: these do not add up to the bills sold. */
+  bills: number;
+  taken: number;
+  refunded: number;
   opening: number;
   sales: number;
   expected: number;
@@ -31,6 +35,15 @@ export interface ShiftReport {
   user?: string;
   opened_at?: string;
   orders: { total: number; closed: number; cancelled: number; still_open: number };
+  /** The day's open bills, by number: what somebody has to settle or cancel (`D-498`). */
+  open_orders?: {
+    name: string;
+    daily_number: number;
+    order_type: string;
+    title_ar: string;
+    table: string | null;
+    amount: number;
+  }[];
   /**
    * Whether these open bills actually stand between the day and its close.
    *
@@ -79,6 +92,10 @@ export interface ShiftReport {
    */
   by_cashier: { user: string; name: string; count: number; sales: number; returns: number }[];
   by_method: MethodLine[];
+  /** The methods' net, which is the net sales (`D-497`). */
+  methods_total: number;
+  /** VAT by rate; `gross` is after the rounding, so it is the net sales too. */
+  taxes?: { rate: number; net: number; tax: number; rounding: number; gross: number }[];
   voids: number;
   /** What the withdrawn lines were worth, a bill cancelled whole included (`D-473`). */
   void_amount: number;
@@ -97,10 +114,8 @@ export interface ShiftReport {
   /** VAT the period owes, its refunds taken off (`D-477`). */
   tax_amount: number;
   discounts: number;
-  till_expected: number;
-  /** The notes in it, and what sits on the card terminal and the like (`D-473`). */
+  /** The notes in it, the card terminal's slips not among them (`D-473`). */
   cash_expected: number;
-  non_cash_expected: number;
   /**
    * How `cash_expected` was reached, over the cash methods alone — the float,
    * what came in and went out. Without it «expected 499» under «takings 399»
@@ -114,7 +129,6 @@ export interface ShiftReport {
     moved_out: number;
     cards_sold: number;
   };
-  credit_total: number;
 }
 
 export interface Settlement {

@@ -91,6 +91,18 @@ describe("closing the day over bills still open", () => {
     expect(closeButton(wrapper).attributes("disabled")).toBeDefined();
   });
 
+  it("names the bills still open, so nobody has to look for them (D-498)", async () => {
+    const { wrapper } = await open({
+      may: false,
+      summary: report({
+        open_orders: [
+          { name: "RO-1", daily_number: 6, order_type: "OT-1", title_ar: "محلي", table: "T4", amount: 87.5 },
+        ],
+      }),
+    });
+    expect(wrapper.find("[data-open-orders]").text()).toMatch(/#6 · محلي\s*· T4\s*87\.50/);
+  });
+
   it("tells the cashier what to do instead", async () => {
     const { wrapper } = await open({ may: false, summary: report() });
 

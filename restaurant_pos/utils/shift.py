@@ -43,10 +43,17 @@ from restaurant_pos.utils import (
 	gift_card,
 	printing,
 	report_email,
+	reporting,
 	terminal_branch,
 )
 from restaurant_pos.utils.bulk import get_all_in
-from restaurant_pos.utils.order import branch_of_profile, profiles_in, table_section_branch
+from restaurant_pos.utils.order import (
+	branch_of_profile,
+	discard_empty,
+	is_blank,
+	profiles_in,
+	table_section_branch,
+)
 from restaurant_pos.utils.payment import is_cash, is_credit_method
 from restaurant_pos.utils.permissions import (
 	assert_permission,
@@ -216,6 +223,9 @@ def close_day(
 	# manager closing their day at two in the morning over a list that is merely
 	# long — a fault we would have caused, worse than the four seconds we would
 	# have prevented.
+
+	for blank in _blank_orders(shift_name):
+		discard_empty(blank)
 
 	closed_tills = []
 	for entry in _tills_of(shift_name, status="Open"):
@@ -519,11 +529,18 @@ def day_report(day) -> dict:
 	#
 	# **The open ones stay the day's own**: they are what may hold its close.
 	window = [day.opened_at, day.closed_at or now_datetime()]
-	orders = _ended_in(window, branch=day.branch) + frappe.get_all(
-		"Restaurant Order",
-		filters={"restaurant_shift": shift_name, "status": ("in", OPEN_ORDER_STATUSES)},
-		fields=list(REPORT_FIELDS),
-	)
+	blank = {order.name for order in _blank_orders(shift_name)}
+	still_on_floor = [
+		row
+		for row in frappe.get_all(
+			"Restaurant Order",
+			filters={"restaurant_shift": shift_name, "status": ("in", OPEN_ORDER_STATUSES)},
+			fields=[*REPORT_FIELDS, "daily_number", "table"],
+			order_by="creation",
+		)
+		if row.name not in blank
+	]
+	orders = _ended_in(window, branch=day.branch) + still_on_floor
 	refunds = _refunds_in(window, pos_profile=("in", profiles_in(day.branch)))
 	# **And what entered its drawers with no bill behind it** (`D-338`): a gift card
 	# sold, cash put in or taken out. The drawer's own report counted them and the
@@ -545,6 +562,18 @@ def day_report(day) -> dict:
 	# behalf. The screen only draws it; this decides it.
 	still_open = report["orders"]["still_open"]
 
+	# **Which ones**, or «1 still open» sends somebody looking for it (`D-498`).
+	report["open_orders"] = [
+		{
+			"name": row.name,
+			"daily_number": row.daily_number,
+			"order_type": row.order_type,
+			"title_ar": frappe.get_cached_value("Restaurant Order Type", row.order_type, "title_ar"),
+			"table": row.table,
+			"amount": money(row.total_amount),
+		}
+		for row in still_on_floor
+	]
 	report["must_finish_orders"] = _must_finish_orders(day.branch)
 	report["blocked_by_open_orders"] = bool(still_open and report["must_finish_orders"])
 	# **A warning, and never a refusal** (`D-158`). The day closes either way;
@@ -578,6 +607,19 @@ def day_report(day) -> dict:
 		)
 	]
 	return report
+
+
+def _blank_orders(shift_name: str) -> list:
+	"""Bills of this day that were opened and never had anything on them (`D-498`).
+
+	Not a sale to finish: they do not hold the day, and its close cancels them.
+	"""
+	names = frappe.get_all(
+		"Restaurant Order",
+		filters={"restaurant_shift": shift_name, "status": "draft", "total_amount": 0},
+		pluck="name",
+	)
+	return [doc for name in names if is_blank(doc := frappe.get_doc("Restaurant Order", name))]
 
 
 def _booked_totals(entry) -> dict:
@@ -804,6 +846,8 @@ def _report(
 		# FR-8.3 — the last figure that requirement asked for and the page lacked.
 		"top_items": _top_items([row.name for row in closed], refunds),
 		"by_method": methods,
+		# D-497 — the methods add up to the net sales, and the page says so.
+		"methods_total": money(sum(row["sales"] for row in methods)),
 		"voids": voids,
 		# D-219 — by amount as well as count: one plate at two hundred is not five
 		# at ten, and a count alone reads them the same.
@@ -939,13 +983,16 @@ def _by_method(
 		get_all_in(
 			"Sales Invoice Payment",
 			filters={"parent": ("in", live), "parenttype": SALE},
-			fields=["mode_of_payment", "amount"],
+			fields=["parent", "mode_of_payment", "amount"],
 		)
 		if live
 		else []
 	)
 
 	tally: dict[str, dict] = {}
+	# A bill paid by two methods is counted under each, so these do not add up to
+	# the bills sold and nothing sums them (`D-497`).
+	bills: dict[str, set] = {}
 
 	def line(method: str) -> dict:
 		# **Built once per method, not once per payment** (`D-366`). This was
@@ -978,6 +1025,8 @@ def _by_method(
 		# the drawer should hold — and a Z report that shows only that cannot tell a
 		# quiet evening from a busy one with a large refund in it.
 		entry["taken" if flt(row.amount) >= 0 else "refunded"] += abs(flt(row.amount))
+		if flt(row.amount) > 0:
+			bills.setdefault(row.mode_of_payment, set()).add(row.parent)
 
 	# A float went into a drawer even if nothing was sold through that method.
 	for method, amount in opening.items():
@@ -999,6 +1048,7 @@ def _by_method(
 		line(method)["cards_sold"] = flt(amount)
 
 	for entry in tally.values():
+		entry["bills"] = len(bills.get(entry["method"], ()))
 		for figure in ("sales", "taken", "refunded", "opening", "moved_in", "moved_out", "cards_sold"):
 			entry[figure] = money(entry[figure])
 		# **Only a till method is counted.** Credit was never in the drawer, and a
@@ -1017,7 +1067,7 @@ def _by_method(
 			else 0.0
 		)
 
-	return sorted(tally.values(), key=lambda entry: (entry["kind"], -entry["sales"]))
+	return sorted(tally.values(), key=lambda entry: (entry["kind"] != "till", entry["kind"], -entry["sales"]))
 
 
 #: How many dishes the report names. Five is what `FR-8.3` asks for and what the
@@ -1214,7 +1264,7 @@ def _by_tax_rate(invoices: list[str]) -> list[dict]:
 		get_all_in(
 			SALE,
 			filters={"name": ("in", invoices), "docstatus": 1},
-			fields=["name", "net_total", "total_taxes_and_charges", "grand_total"],
+			fields=["name", "net_total", "total_taxes_and_charges", "grand_total", "rounded_total"],
 		)
 		if invoices
 		else []
@@ -1237,11 +1287,13 @@ def _by_tax_rate(invoices: list[str]) -> list[dict]:
 		entry = tally.setdefault(rate, {"rate": rate, "net": 0.0, "tax": 0.0, "gross": 0.0})
 		entry["net"] += flt(doc.net_total)
 		entry["tax"] += flt(doc.total_taxes_and_charges)
-		entry["gross"] += flt(doc.grand_total)
+		entry["gross"] += reporting.billed(doc)
 
 	for entry in tally.values():
 		for figure in ("net", "tax", "gross"):
 			entry[figure] = money(entry[figure])
+		# The gross is what was paid, so it is the net sales above it (`D-496`).
+		entry["rounding"] = money(entry["gross"] - entry["net"] - entry["tax"])
 
 	return sorted(tally.values(), key=lambda entry: -entry["rate"])
 
@@ -1268,6 +1320,7 @@ def _counted_tills(closed: list[str]) -> list[dict]:
 			"period_start_date",
 			"period_end_date",
 			"rpos_not_counted",
+			"rpos_variance_reason",
 		],
 		order_by="period_end_date asc",
 	):
@@ -1288,11 +1341,18 @@ def _counted_tills(closed: list[str]) -> list[dict]:
 				"counted": money(sum(flt(row.closing_amount) for row in rows)),
 				"difference": money(sum(flt(row.difference) for row in rows)),
 				"not_counted": bool(closing.rpos_not_counted),
-				# By method, because two can be out and add up to nothing (`D-449`).
-				"off": [
-					{"method": row.mode_of_payment, "difference": money(row.difference)}
+				"reason": closing.rpos_variance_reason,
+				# By method (`D-497`): cash and card in one figure told nobody what to
+				# count, and two can be out and add up to nothing (`D-449`).
+				"methods": [
+					{
+						"method": row.mode_of_payment,
+						"expected": money(row.expected_amount),
+						"counted": money(row.closing_amount),
+						"difference": money(row.difference),
+					}
 					for row in rows
-					if abs(flt(row.difference)) >= 0.005
+					if flt(row.expected_amount) or flt(row.closing_amount)
 				],
 			}
 		)

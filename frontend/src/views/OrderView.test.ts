@@ -20,6 +20,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as orderApi from "@/api/order";
 import * as customerApi from "@/api/customer";
 import type { DisplayState, GuestPhone } from "@/composables/useCustomerDisplay";
+import { useNoticeStore } from "@/stores/notice";
+import { useOrderStore } from "@/stores/order";
 import { useSessionStore } from "@/stores/session";
 import type { CatalogItem, OrderType, PosSession } from "@/types/session";
 import OrderView from "@/views/OrderView.vue";
@@ -58,6 +60,7 @@ vi.mock("@/api/order", async (importActual) => ({
   listOrders: vi.fn(),
   createOrder: vi.fn(),
   getOrder: vi.fn(),
+  removeItem: vi.fn(),
   addItem: vi.fn(),
   setOrderCustomer: vi.fn(),
 }));
@@ -169,6 +172,57 @@ beforeEach(() => {
     items: [],
   } as never);
   vi.mocked(orderApi.addItem).mockResolvedValue(totals as never);
+});
+
+describe("the last dish on a bill (D-498)", () => {
+  const line = (idx: number, status = "pending") => ({
+    idx,
+    item: DISH,
+    item_name: `برغر ${idx}`,
+    qty: 1,
+    rate: 25,
+    amount: 25,
+    status,
+    modifiers: [],
+  });
+
+  async function bill(items: object[], permissions: Record<string, number> = {}) {
+    till();
+    useSessionStore().data!.permissions = permissions as never;
+    vi.mocked(orderApi.getOrder).mockResolvedValue({
+      ...totals,
+      order_name: ORDER,
+      order_type: "OT-TAKEAWAY",
+      status: "active",
+      items,
+    } as never);
+    vi.mocked(orderApi.removeItem).mockResolvedValue(totals as never);
+    const wrapper = await open();
+    await useOrderStore().open(ORDER);
+    await flushPromises();
+    await wrapper.find('[aria-label="إزالة"]').trigger("click");
+    await flushPromises();
+    return wrapper;
+  }
+
+  it("comes off while another one stays, a voided line not counted", async () => {
+    await bill([line(1), line(2)]);
+    expect(orderApi.removeItem).toHaveBeenCalled();
+
+    vi.mocked(orderApi.removeItem).mockClear();
+    await bill([line(1), line(2, "void")]);
+    expect(orderApi.removeItem).not.toHaveBeenCalled();
+  });
+
+  it("offers to cancel the bill to whoever may, and says what to do to whoever may not", async () => {
+    const allowed = await bill([line(1)], { can_cancel_order: 1 });
+    expect(allowed.text()).toContain("شيله يعني إلغاءها");
+    expect(orderApi.removeItem).not.toHaveBeenCalled();
+
+    const cashier = await bill([line(1)]);
+    expect(cashier.text()).not.toContain("شيله يعني إلغاءها");
+    expect(useNoticeStore().current?.text).toContain("آخر صنف");
+  });
 });
 
 describe("a dish tapped before there is a bill", () => {

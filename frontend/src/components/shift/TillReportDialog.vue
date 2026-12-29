@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { ref, watch } from "vue";
 
 import type { ShiftReport } from "@/api/shift";
 import AppIcon from "@/components/AppIcon.vue";
 import BaseDialog from "@/components/BaseDialog.vue";
 import CashierTakings from "@/components/shift/CashierTakings.vue";
-import SalesLines from "@/components/shift/SalesLines.vue";
-import { formatNumber, methodName, pick, t, type MessageKey } from "@/i18n";
+import ReportFigures from "@/components/shift/ReportFigures.vue";
+import { formatNumber, pick, t } from "@/i18n";
 import { useNoticeStore } from "@/stores/notice";
 import { useShiftStore } from "@/stores/shift";
 
@@ -57,21 +57,6 @@ async function print(): Promise<void> {
   }
 }
 
-const drawerLines = computed(() => {
-  const drawer = report.value?.drawer;
-  if (!drawer) return [];
-
-  const lines: { key: MessageKey; amount: number; sign: string }[] = [
-    { key: "shift.drawerOpening", amount: drawer.opening, sign: "" },
-    { key: "shift.drawerTaken", amount: drawer.taken, sign: "+" },
-    { key: "shift.drawerRefunded", amount: drawer.refunded, sign: "−" },
-    { key: "shift.drawerIn", amount: drawer.moved_in, sign: "+" },
-    { key: "shift.drawerOut", amount: drawer.moved_out, sign: "−" },
-    { key: "shift.drawerCards", amount: drawer.cards_sold, sign: "+" },
-  ];
-  return lines.filter((line) => line.amount);
-});
-
 function money(value: number): string {
   return formatNumber(value, 2);
 }
@@ -96,93 +81,7 @@ function money(value: number): string {
     </p>
 
     <template v-else>
-      <dl class="mb-4 grid grid-cols-2 gap-x-4 gap-y-1 rounded-rpos bg-background p-3 text-sm">
-        <SalesLines :report="report" />
-        <dt class="text-muted">
-          {{ t("totals.tax") }}
-        </dt>
-        <dd class="rpos-numeric text-end">
-          {{ money(report.tax_amount) }}
-        </dd>
-        <dt class="text-muted">
-          {{ t("shift.discounts") }}
-        </dt>
-        <dd class="rpos-numeric text-end">
-          {{ money(report.discounts) }}
-        </dd>
-        <dt class="text-muted">
-          {{ t("shift.voids") }}
-        </dt>
-        <dd class="rpos-numeric text-end">
-          {{ formatNumber(report.voids) }} · {{ money(report.void_amount) }}
-        </dd>
-        <dt class="text-muted">
-          {{ t("shift.removals") }}
-        </dt>
-        <dd class="rpos-numeric text-end">
-          {{ formatNumber(report.removals) }}
-        </dd>
-        <dt class="font-semibold">
-          {{ t("shift.cashExpected") }}
-        </dt>
-        <dd class="rpos-numeric text-end font-semibold">
-          {{ money(report.cash_expected) }}
-        </dd>
-        <template v-if="report.non_cash_expected">
-          <dt class="text-muted">
-            {{ t("shift.nonCashExpected") }}
-          </dt>
-          <dd class="rpos-numeric text-end">
-            {{ money(report.non_cash_expected) }}
-          </dd>
-        </template>
-      </dl>
-
-      <!-- How the expected figure was reached. Only the lines that moved: a
-           float of zero on a drawer that keeps none is noise. -->
-      <div
-        v-if="drawerLines.length"
-        class="mb-4 rounded-rpos bg-background p-3"
-      >
-        <p class="mb-2 text-xs font-semibold text-muted">
-          {{ t("shift.drawerTitle") }}
-        </p>
-        <div
-          v-for="line in drawerLines"
-          :key="line.key"
-          class="flex items-center justify-between gap-3 text-sm"
-        >
-          <span class="min-w-0 truncate">{{ t(line.key) }}</span>
-          <span class="rpos-numeric shrink-0">{{ line.sign }}{{ money(line.amount) }}</span>
-        </div>
-        <div class="mt-1 flex items-center justify-between gap-3 border-t border-line pt-1 text-sm font-semibold">
-          <span>{{ t("shift.cashExpected") }}</span>
-          <span class="rpos-numeric">{{ money(report.cash_expected) }}</span>
-        </div>
-      </div>
-
-      <!-- Every method, and what each took — the line a manager compares the
-           card terminal's own total against. -->
-      <div class="mb-4 rounded-rpos bg-background p-3">
-        <p class="mb-2 text-xs font-semibold text-muted">
-          {{ t("shift.byMethod") }}
-        </p>
-        <div
-          v-for="row in report.by_method"
-          :key="row.method"
-          class="flex items-center justify-between gap-3 text-sm"
-          :class="row.kind === 'credit' ? 'text-muted' : ''"
-        >
-          <span class="min-w-0 truncate">{{ methodName(row.method) }}</span>
-          <span class="rpos-numeric shrink-0">{{ money(row.sales) }}</span>
-        </div>
-        <p
-          v-if="report.credit_total"
-          class="mt-2 text-xs text-muted"
-        >
-          {{ t("shift.creditNote") }}
-        </p>
-      </div>
+      <ReportFigures :report="report" />
 
       <CashierTakings :rows="report.by_cashier" />
 

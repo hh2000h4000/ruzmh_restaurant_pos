@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import frappe
 
+from restaurant_pos.setup.print_templates import SHIFT_REPORT
 from restaurant_pos.tests.test_order import BRANCH
 from restaurant_pos.tests.test_shift import ShiftTestBase
 from restaurant_pos.utils import printing, report_email
@@ -105,6 +106,10 @@ class TestTheReportByEmail(ShiftTestBase):
 					{**context, "title": "x"}
 				)
 				self.assertIn(said, html)
+				self.assertIn("RPOS test", html)
+				paper = frappe.render_template(SHIFT_REPORT.format(css=""), context)
+				self.assertIn("المعدود", paper)
+				self.assertEqual(said in paper, bool(over))
 				self.assertNotIn("ما انعدّ", html)
 				self._clear()
 

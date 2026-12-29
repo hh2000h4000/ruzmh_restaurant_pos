@@ -114,7 +114,9 @@ watch(
     if (isOpen) {
       lastFocused = document.activeElement as HTMLElement | null;
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      panel.value?.querySelector<HTMLElement>("input, button")?.focus();
+      // Without scrolling to it: a report's first button is under all its figures,
+      // and the X report opened at its last line (`D-497`).
+      panel.value?.querySelector<HTMLElement>("input, button")?.focus({ preventScroll: true });
     } else {
       lastFocused?.focus();
     }

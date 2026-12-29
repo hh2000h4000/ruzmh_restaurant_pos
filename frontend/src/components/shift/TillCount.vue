@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 
 import AmountKeypad from "@/components/shift/AmountKeypad.vue";
+import { varianceText } from "@/components/shift/variance";
 import { formatNumber, methodName, t } from "@/i18n";
 
 /**
@@ -33,6 +34,8 @@ const props = defineProps<{
   values: Record<string, string>;
   /** Shown but not typable — a terminal that does not reconcile (BR-042). */
   readonly?: boolean;
+  /** Nobody counts here, so what should be there is the only figure (BR-042). */
+  uncounted?: boolean;
 }>();
 
 const emit = defineEmits<{ update: [method: string, value: string] }>();
@@ -89,7 +92,7 @@ function money(value: number): string {
         v-for="row in rows"
         :key="row.method"
         type="button"
-        class="flex w-full items-center gap-3 rounded-rpos border px-3 py-2 text-start transition duration-200 ease-rpos disabled:opacity-60"
+        class="flex w-full items-center gap-3 rounded-rpos border px-3 py-2 text-start transition duration-200 ease-rpos"
         :class="
           active === row.method && !readonly
             ? 'border-primary bg-primary/5'
@@ -103,17 +106,26 @@ function money(value: number): string {
           <span class="block truncate text-sm font-semibold">{{ methodName(row.method) }}</span>
           <span
             v-if="row.expected !== null && row.expected !== undefined"
-            class="rpos-numeric block truncate text-xs text-muted"
-          >{{ t("shift.expected") }} {{ money(row.expected) }}</span>
+            class="block text-sm text-muted"
+          >{{ t("shift.expected") }} <span class="rpos-numeric">{{ money(row.expected) }}</span></span>
         </span>
 
-        <span class="shrink-0 text-end">
-          <span class="rpos-numeric block text-lg font-bold">{{ money(typed(row.method)) }}</span>
+        <span
+          v-if="!uncounted"
+          class="flex shrink-0 flex-col items-end"
+        >
+          <span class="flex items-baseline gap-1.5">
+            <span
+              v-if="row.expected !== null && row.expected !== undefined"
+              class="text-sm text-muted"
+            >{{ t("shift.counted") }}</span>
+            <span class="rpos-numeric text-lg font-bold">{{ money(typed(row.method)) }}</span>
+          </span>
           <span
             v-if="differs(row)"
-            class="rpos-numeric block text-xs"
+            class="text-sm font-semibold"
             :class="variance(row)! < 0 ? 'text-danger' : 'text-status-available'"
-          >{{ money(variance(row)!) }}</span>
+          >{{ varianceText(variance(row)!) }}</span>
         </span>
       </button>
     </div>

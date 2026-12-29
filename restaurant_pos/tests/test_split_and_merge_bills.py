@@ -182,6 +182,12 @@ class MovingLinesBetweenBills(OrderTestBase):
 	# Splitting
 	# ------------------------------------------------------------------ #
 
+	def test_a_split_leaves_something_on_the_first_bill(self):
+		"""`D-498` — moving everything off is a move, and left a bill open at zero."""
+		source = self._bill(1, 1)
+		with self.assertRaises(frappe.ValidationError):
+			service.split_order(source, [{"idx": row.idx} for row in source.items])
+
 	def test_splitting_makes_a_second_bill_with_its_own_number(self):
 		source = self._bill(1, 1)
 

@@ -21,6 +21,7 @@ from frappe.utils import flt, today
 from restaurant_pos.restaurant_pos.report.payment_types import payment_types as methods
 from restaurant_pos.restaurant_pos.report.sales_exceptions import sales_exceptions as exceptions
 from restaurant_pos.restaurant_pos.report.staff_sales import staff_sales as staff
+from restaurant_pos.tests.test_order import ITEM
 from restaurant_pos.tests.test_payment import CASH, PaymentTestBase
 from restaurant_pos.utils import order as orders
 from restaurant_pos.utils import returns
@@ -66,6 +67,7 @@ class TestSalesExceptions(PaymentTestBase):
 		before = len(_exception_rows(action_type="void_item"))
 
 		order = self._sent(qty=2)
+		orders.add_item(order, item=ITEM, qty=1)
 		orders.void_item(order, item_idx=1, reason="tasted wrong")
 
 		rows = _exception_rows(action_type="void_item")
@@ -87,6 +89,7 @@ class TestSalesExceptions(PaymentTestBase):
 
 	def test_grouping_asks_who_rather_than_what(self):
 		order = self._sent(qty=1)
+		orders.add_item(order, item=ITEM, qty=1)
 		orders.void_item(order, item_idx=1, reason="dropped it")
 
 		rows = _exception_rows(group_by_staff=1)
@@ -102,6 +105,7 @@ class TestSalesExceptions(PaymentTestBase):
 
 	def test_another_branch_s_acts_stay_out(self):
 		order = self._sent(qty=1)
+		orders.add_item(order, item=ITEM, qty=1)
 		orders.void_item(order, item_idx=1, reason="dropped it")
 
 		self.assertEqual(_exception_rows(branch="RPOS No Such Branch"), [])

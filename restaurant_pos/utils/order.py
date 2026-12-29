@@ -904,6 +904,22 @@ def set_item_qty(order, *, item_idx: int, qty: float) -> dict:
 	return {"item_idx": row.idx, "qty": flt(row.qty), "amount": flt(row.amount)}
 
 
+def _assert_not_the_last(order, leaving: list) -> None:
+	"""A bill keeps one line for as long as it is open (`D-498`).
+
+	Taking the last one off is cancelling the bill, and that asks for a right and
+	a reason (BR-014): line by line it asked for neither, and left an open bill
+	at zero in the way of the day's close. The next guest's dish goes on first,
+	and then the old one comes off.
+	"""
+	gone = {row.name for row in leaving}
+	if not any(row.status != "void" and row.name not in gone for row in order.items):
+		frappe.throw(
+			_("This is the last item on the bill. Add another item first, or cancel the bill."),
+			frappe.ValidationError,
+		)
+
+
 def remove_item(order, *, item_idx: int) -> dict:
 	"""Take a line off an order the kitchen has not seen (FR-2.5).
 
@@ -932,6 +948,8 @@ def remove_item(order, *, item_idx: int) -> dict:
 			_("Row #{0} has already gone to the kitchen. Void it instead.").format(item_idx),
 			frappe.ValidationError,
 		)
+
+	_assert_not_the_last(order, [row])
 
 	removed_name = row.item_name
 	removed_item = row.item
@@ -974,6 +992,8 @@ def void_item(order, *, item_idx: int, reason: str, override_token: str | None =
 
 	if row.status == "void":
 		frappe.throw(_("Row #{0} is already voided.").format(item_idx))
+
+	_assert_not_the_last(order, [row])
 
 	was_sent = row.status == "sent"
 
@@ -1245,6 +1265,9 @@ def split_order(source, rows: list[dict], *, cover_count: int | None = None, **k
 			frappe.ValidationError,
 		)
 
+	picked = [_resolve_line(source, spec) for spec in (rows or [])]
+	_assert_not_the_last(source, [row for row, qty in picked if qty >= flt(row.qty)])
+
 	target = create_order(
 		order_type=source.order_type,
 		pos_profile=source.pos_profile,
@@ -1364,13 +1387,10 @@ TYPED_ON_A_BILL = (
 )
 
 
-def discard_empty(order) -> bool:
-	"""Let go of a bill nothing was ever left on (`D-477`).
+def is_blank(order) -> bool:
+	"""Whether nothing was ever put on this open bill, by anybody (`D-477`).
 
-	Tapping a dish opens the bill before its options are answered, so walking away
-	left an empty one among the open orders. No right is asked, as none is for
-	taking an unsent line off. A voided line is still a line, and a table, a guest
-	or a note is somebody's: any of them keeps the bill.
+	A voided line is still a line, and a table, a guest or a note is somebody's.
 	"""
 	if order.status in FINAL_STATES or any(order.get(field) for field in TYPED_ON_A_BILL):
 		return False
@@ -1380,7 +1400,18 @@ def discard_empty(order) -> bool:
 		"Restaurant Order Type", order.order_type, "pre_set_customer"
 	):
 		return False
-	if frappe.parse_json(order.order_type_data or "{}"):
+	return not frappe.parse_json(order.order_type_data or "{}")
+
+
+def discard_empty(order) -> bool:
+	"""Let go of a bill nothing was ever left on (`D-477`).
+
+	Tapping a dish opens the bill before its options are answered, so walking away
+	left an empty one among the open orders — and closing the page in that moment
+	still does, which is why the day's close asks again (`D-498`). No right is
+	asked: there is nothing on it to answer for. Its number stays, with the reason.
+	"""
+	if not is_blank(order):
 		return False
 
 	order.status = "cancelled"

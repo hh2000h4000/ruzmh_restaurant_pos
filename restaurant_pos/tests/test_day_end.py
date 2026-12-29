@@ -81,7 +81,7 @@ class TestTheDayThatClosesItself(ShiftTestBase):
 		self.assertEqual(self._status(), "closed")
 
 	def test_an_open_bill_holds_it_for_the_night_and_the_office_hears_once(self):
-		order = self._order()
+		order = self._open_bill()
 
 		self.assertEqual(len(self._run()), 1)
 		self.assertEqual(self._status(), "open")
@@ -96,7 +96,7 @@ class TestTheDayThatClosesItself(ShiftTestBase):
 
 	def test_over_open_bills_when_the_branch_says_so_and_the_bill_carries_over(self):
 		self._set(1, "04:00:00", 1)
-		order = self._order()
+		order = self._open_bill()
 
 		self._run()
 

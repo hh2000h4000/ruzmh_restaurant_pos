@@ -56,6 +56,7 @@ class TestWhatIsRecorded(ActivityTestBase):
 		order = self._order()
 		orders.add_item(order, item=ITEM, qty=1)
 		order.reload()
+		orders.add_item(order, item=ITEM, qty=1)
 		orders.remove_item(order, item_idx=1)
 
 		entry = service.timeline(order.name)[-1]
@@ -140,6 +141,7 @@ class TestSensitiveActionsAppearInBoth(ActivityTestBase):
 		kitchen.send_to_kitchen(order)
 		order.reload()
 
+		orders.add_item(order, item=ITEM, qty=1)
 		orders.void_item(order, item_idx=1, reason="Dropped on the floor")
 
 		voided = [row for row in service.timeline(order.name) if row.action == "item_voided"]
@@ -204,6 +206,7 @@ class TestEveryChangeIsRecorded(PaymentTestBase):
 		kitchen.send_to_kitchen(order)
 		order.reload()
 		name = order.items[0].item_name
+		orders.add_item(order, item=ITEM, qty=1)
 		orders.void_item(order, item_idx=1, reason="RPOS dropped")
 		self._done(order, "item_voided", f"2 x {name}", "RPOS dropped")
 

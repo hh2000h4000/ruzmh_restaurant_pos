@@ -102,6 +102,8 @@ const pendingQty = ref(1);
 const pendingRate = ref<number | undefined>(undefined);
 const voidTarget = ref<OrderLine | null>(null);
 const cancelling = ref(false);
+/** Cancelling was reached by taking the last dish off (`D-498`). */
+const cancellingLast = ref(false);
 
 const orderType = computed(
   () => session.orderTypes.find((type) => type.name === orders.order?.order_type) ?? null,
@@ -1211,6 +1213,18 @@ function askVoid(line: OrderLine): void {
   // shift was counted is a shortfall nobody can trace (D-056).
   if (!maySell()) return;
 
+  // D-498 — a bill keeps one dish while it is open: taking the last one off is
+  // cancelling it. Said here with the way out beside it; the server refuses too.
+  if (orders.lines.length === 1) {
+    if (session.can("can_cancel_order") && !orders.offline) {
+      cancellingLast.value = true;
+      cancelling.value = true;
+    } else {
+      notice.error(t("order.lastItem"));
+    }
+    return;
+  }
+
   if (line.status === "pending") {
     void orders.removeLine(line.idx);
     return;
@@ -1227,9 +1241,14 @@ async function confirmVoid(reason: string): Promise<void> {
   await orders.voidLine(line.idx, reason);
 }
 
+function stopCancelling(): void {
+  cancelling.value = false;
+  cancellingLast.value = false;
+}
+
 async function confirmCancel(reason: string): Promise<void> {
   const done = await orders.cancel(reason);
-  cancelling.value = false;
+  stopCancelling();
   if (done) await router.push({ name: "home" });
 }
 
@@ -2291,13 +2310,13 @@ async function send(): Promise<void> {
     <ReasonDialog
       :open="cancelling"
       :title="t('order.cancelOrder')"
-      :explain="t('order.cancelBody')"
+      :explain="t(cancellingLast ? 'order.lastItemCancel' : 'order.cancelBody')"
       :placeholder="t('order.voidPlaceholder')"
       :confirm="t('order.confirmCancel')"
       scope="cancel_reason"
       :busy="orders.busy"
       @confirm="confirmCancel"
-      @close="cancelling = false"
+      @close="stopCancelling"
     />
 
     <!-- What a refund actually took back — read-only (`D-171`). -->

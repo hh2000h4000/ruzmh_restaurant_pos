@@ -23,6 +23,8 @@ function summary(): ShiftReport {
     orders: { total: 7, closed: 7, cancelled: 0, still_open: 0 },
     sales: 217.4,
     by_cashier: [],
+    cash_expected: EXPECTED,
+    drawer: { opening: 50, taken: 197.9, refunded: 0, moved_in: 0, moved_out: 0, cards_sold: 0 },
     by_method: [{ method: "Cash", kind: "till", expected: EXPECTED, sales: 197.4 }],
   } as unknown as ShiftReport;
 }
@@ -52,7 +54,8 @@ describe("counting a drawer out", () => {
 
     expect(wrapper.text()).not.toContain("247.90");
     expect(wrapper.text()).not.toContain("217.40");
-    expect(wrapper.find("[data-blind]").exists()).toBe(true);
+    expect(wrapper.text()).not.toContain("50.00");
+    expect(wrapper.find("[data-blind]").text()).toContain("ومعه رصيد الافتتاح");
     expect(button(wrapper, "تم")).toBeTruthy();
   });
 
@@ -62,7 +65,8 @@ describe("counting a drawer out", () => {
     await button(wrapper, "تم").trigger("click");
 
     expect(wrapper.text()).toContain("247.90");
-    expect(wrapper.text()).toContain("-0.90");
+    expect(wrapper.text()).toContain("ناقص 0.90");
+    expect(wrapper.text()).toMatch(/رصيد الافتتاح\s*50\.00/);
     const close = button(wrapper, "إقفال الدرج");
     expect(close.attributes("disabled")).toBeDefined();
 

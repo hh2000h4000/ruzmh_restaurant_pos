@@ -124,6 +124,13 @@ def pair(code: str, device_name: str | None = None) -> dict:
 		else None
 	)
 	if not name:
+		# The same box takes the code of a guest's screen (`D-491`): whoever holds
+		# the tablet types what they were given and it becomes what it was meant to be.
+		from restaurant_pos.utils import customer_display
+
+		label = (device_name or "").strip()[:140] or machine_name()
+		if screen := customer_display.spend_code(digits, label):
+			return screen
 		pairing.refuse(tracker)
 
 	doc = frappe.get_doc("POS Profile", name)

@@ -75,7 +75,7 @@ const SORTS: { key: "oldest" | "newest" | "amount"; label: MessageKey }[] = [
 ];
 
 /**
- * The four questions this pane can ask the server (D-042).
+ * The three questions this pane can ask the server (D-042).
  *
  * Tabs, not a filter over what is already here: today's closed orders were
  * never fetched, so switching is a new request. Ordered from the one a cashier
@@ -84,7 +84,7 @@ const SORTS: { key: "oldest" | "newest" | "amount"; label: MessageKey }[] = [
 /**
  * What an empty list means, in the words of the tab that is empty.
  *
- * One message served all four, so a till with nothing refunded today read
+ * One message served them all, so a till with nothing refunded today read
  * "no open orders — choose an order type to start": advice for a different
  * screen, under a heading it does not belong to. A wrong sentence is not much
  * better than the blank one `D-074` is about.
@@ -92,16 +92,15 @@ const SORTS: { key: "oldest" | "newest" | "amount"; label: MessageKey }[] = [
 const EMPTY: Record<OrderView, MessageKey> = {
   open: "home.openOrdersEmpty",
   closed: "orders.emptyClosed",
-  returned: "orders.emptyReturned",
   all: "orders.emptyAll",
 };
 
 /**
- * **Every tab is a status** (`D-146`, `D-168`): open, closed today, refunded
- * today, everything. A bill's *age* is not on this axis — a carried bill is an
- * open bill — so it is a switch inside the open view rather than a fifth tab.
+ * **Every tab is a status** (`D-146`, `D-168`): open, closed today,
+ * everything — and a refund is a closed transaction (`D-490`). A bill's *age* is not on this axis — a carried bill is an
+ * open bill — so it is a switch inside the open view rather than a tab.
  *
- * It was a fifth tab for a day. The user pushed back: an open bill belongs with
+ * It was a tab for a day. The user pushed back: an open bill belongs with
  * the open bills, and a till does not need more tabs. The research agreed —
  * Toast keeps unpaid checks from the previous day in the Open tab and separates
  * them by sort and search, not by a tab — and so did our own `D-146`, which
@@ -121,8 +120,6 @@ const heading = computed(() =>
 const VIEWS: { key: OrderView; label: MessageKey }[] = [
   { key: "open", label: "orders.viewOpen" },
   { key: "closed", label: "orders.viewClosed" },
-  // FR-9, D-070 — the refunds were only visible inside the bill they came from.
-  { key: "returned", label: "orders.viewReturned" },
   { key: "all", label: "orders.viewAll" },
 ];
 
@@ -151,7 +148,7 @@ const showCarriedSwitch = computed(() => props.view === "open" && Boolean(props.
     under the title, the sort under the search, the tabs onto two rows — and
     the toolbar took 471 of the panel's 513px: the list was 0px tall, not one
     order on screen. Below 640 the title and toggle share a line, the search
-    and sort share one, and the four tabs are one segmented row of equal parts,
+    and sort share one, and the three tabs are one segmented row of equal parts,
     as a phone's segmented control is — not a strip that scrolls, which hides
     the last status behind the edge. Every control keeps 48px for a finger.
   -->
@@ -233,7 +230,7 @@ const showCarriedSwitch = computed(() => props.view === "open" && Boolean(props.
            floor is on offer (D-042). -->
       <div
         v-if="view"
-        class="mb-4 flex flex-wrap gap-2 max-sm:mb-3 max-sm:grid max-sm:grid-cols-4 max-sm:gap-1.5"
+        class="mb-4 flex flex-wrap gap-2 max-sm:mb-3 max-sm:grid max-sm:grid-cols-3 max-sm:gap-1.5"
         role="tablist"
       >
         <button

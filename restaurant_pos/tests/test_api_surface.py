@@ -80,6 +80,12 @@ UNSCOPED = {
 		"a one-time code from a manager is the authorisation, and it names the terminal itself; "
 		"guesses are locked out per device like the PIN pad (D-204, D-226)"
 	),
+	"api.customer_display.current": (
+		"a screen facing the guest has nobody signed in; its token opens one terminal's bill and nothing else (D-491)"
+	),
+	"api.customer_display.leave_phone": (
+		"the same token; it leaves a number for the till to read, answers nothing about it, and is rate limited (D-491)"
+	),
 	# `customer.*` and `session.get_modifier_groups` stood here as "not
 	# branch-scoped" — true, and it left every customer's phone number readable
 	# by any signed-in account. They name no branch, so they call
@@ -133,7 +139,11 @@ UNSCOPED = {
 #: must be known before anybody can sign in at all (`D-226`). All three are
 #: authorised by something the caller has to have been given — a PIN or a
 #: one-time code — and all three are locked out per device on repeated failures.
+#: And the screen facing the guest, where nobody ever signs in (`D-491`): its
+#: token came from such a code, and is too long to guess.
 GUEST_ENDPOINTS = {
+	"api.customer_display.current",
+	"api.customer_display.leave_phone",
 	"api.auth.sign_in",
 	"api.session.pair_device",
 	"restaurant_pos.doctype.pos_print_agent.pos_print_agent.pair",

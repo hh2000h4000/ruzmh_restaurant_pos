@@ -394,7 +394,7 @@ export function useOpenOrders() {
    * Fill every tab's offline copy, once (D-081).
    *
    * After the visible one, so the screen the cashier is looking at is never
-   * waiting behind four requests for tabs they have not opened.
+   * waiting behind three requests for tabs they have not opened.
    */
   async function warmMirror(): Promise<void> {
     const profile = session.profile?.name;
@@ -402,7 +402,7 @@ export function useOpenOrders() {
 
     await warm(
       profile,
-      (["open", "closed", "returned", "all"] as OrderView[]).filter(
+      (["open", "closed", "all"] as OrderView[]).filter(
         (candidate) => candidate !== view.value,
       ),
     );

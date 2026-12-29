@@ -158,6 +158,21 @@ describe("what may be drawn at a caption's size", () => {
   });
 });
 
+/** `D-490` — a bare red figure under a paid bill read as the refund itself. */
+describe("a bill money went back out of", () => {
+  it("says it went back whole", () => {
+    expect(row({ total_amount: 12.65, returned_amount: 12.65 }).text()).toContain(
+      t("ret.returnedWhole"),
+    );
+  });
+
+  it("says how much, when it was a part", () => {
+    expect(row({ total_amount: 12.65, returned_amount: 5 }).text()).toContain(
+      t("ret.returnedPart", { amount: "5.00" }),
+    );
+  });
+});
+
 describe("reprinting from a bill row", () => {
   it("offers a paid bill its receipt", async () => {
     const wrapper = row({ sales_invoice: "ACC-SINV-2026-00199" });

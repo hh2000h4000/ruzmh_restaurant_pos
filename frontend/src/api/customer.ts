@@ -59,6 +59,11 @@ export function createCustomer(payload: {
   return mutate<CustomerDetail>("customer.create", payload);
 }
 
+/** Whose number this is, made a customer when it is nobody's yet (`D-491`). */
+export function joinCustomer(phone: string): Promise<{ customer: string }> {
+  return mutate<{ customer: string }>("customer.join", { phone });
+}
+
 /** Not deferrable, for the same reason as `createCustomer`. */
 export function addCustomerAddress(payload: {
   customer: string;

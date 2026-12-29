@@ -63,6 +63,11 @@ function mix(ink: string, ground: string, share: number): string {
     .join(" ");
 }
 
+/** The restaurant's own colours at night: its brand kept, on dark ground (`D-491`). */
+export function atNight(theme: Partial<ThemeTokens> | null): Partial<ThemeTokens> {
+  return { ...theme, surface: "#1D2226", background: "#121618", text: "#F2F4F5" };
+}
+
 const TOKEN_ORDER: (keyof ThemeTokens)[] = [
   "primary",
   "primary_contrast",

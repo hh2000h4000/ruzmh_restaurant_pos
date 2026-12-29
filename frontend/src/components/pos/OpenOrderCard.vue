@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import type { OpenOrder } from "@/api/order";
 import AppIcon from "@/components/AppIcon.vue";
 import { revealWhenOpened, useDismiss } from "@/composables/useDismiss";
+import { refundNote } from "@/components/pos/refundNote";
 import { dateOnly, formatNumber, pick, t, timeOnly } from "@/i18n";
 
 /**
@@ -174,9 +175,9 @@ function choose(where: "order" | "floor" | "reprint"): void {
         </p>
         <p
           v-else-if="order.returned_amount"
-          class="rpos-numeric mt-1 text-meta text-danger"
+          class="mt-1 text-xs text-danger"
         >
-          −{{ formatNumber(order.returned_amount, 2) }}
+          {{ refundNote(order) }}
         </p>
         <p
           v-else

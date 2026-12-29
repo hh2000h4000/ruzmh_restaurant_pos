@@ -45,7 +45,7 @@ const current = computed(() => props.banners[at.value] ?? null);
   <div
     v-if="current"
     data-banner
-    class="grid min-h-0 place-items-center overflow-hidden bg-surface"
+    class="grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden bg-surface"
   >
     <!-- `alt` is empty on purpose: the picture carries its own words, and a
          guest-facing screen reading out a filename helps nobody. -->

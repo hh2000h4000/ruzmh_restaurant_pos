@@ -41,6 +41,26 @@ def normalise_phone(phone: str | None) -> str:
 	return digits[-LOCAL_DIGITS:] if len(digits) > LOCAL_DIGITS else digits
 
 
+def mobile_of(phone: str | None) -> str:
+	"""A whole Saudi mobile as `05xxxxxxxx`, or refused: a guest types it alone, with
+	nobody to notice a digit missing."""
+	digits = normalise_phone(phone)
+	if not re.fullmatch(r"5\d{8}", digits):
+		frappe.throw(_("Enter a mobile number that starts with 05."))
+	return f"0{digits}"
+
+
+def join(phone: str) -> dict:
+	"""The customer this number belongs to, made when nobody has it yet (`D-491`).
+
+	A guest at the display gives a number and no name, so the number stands in for
+	it until a cashier writes one.
+	"""
+	mobile = mobile_of(phone)
+	known = search(phone=mobile, limit=1)
+	return known[0] if known else create(phone=mobile, customer_name=mobile)
+
+
 def search(phone: str | None = None, name: str | None = None, limit: int = 10) -> list[dict]:
 	"""Who this could be (FR-2.1 step 4).
 

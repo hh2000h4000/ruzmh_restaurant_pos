@@ -10,7 +10,8 @@
  * something, in front of the guest.
  */
 import { mount } from "@vue/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { createPinia } from "pinia";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 
 import { IDLE, type DisplayState } from "@/composables/useCustomerDisplay";
@@ -24,14 +25,51 @@ let linked = true;
 // channel itself is covered in `useCustomerDisplay.test.ts`.
 vi.mock("@/composables/useCustomerDisplay", async (importActual) => ({
   ...(await importActual<typeof import("@/composables/useCustomerDisplay")>()),
-  useCustomerDisplayReceiver: () => ({ state: ref(showing), linked: ref(linked) }),
+  useCustomerDisplayReceiver: () => ({ state: ref(showing), linked: ref(linked), leavePhone: vi.fn() }),
 }));
 
 function screen(state: Partial<DisplayState> = {}, heard = true) {
   showing = { ...IDLE, ...state };
   linked = heard;
-  return mount(CustomerDisplayView);
+  return mount(CustomerDisplayView, {
+    global: { plugins: [createPinia()], stubs: { RouterLink: true, teleport: true } },
+  });
 }
+
+beforeEach(() => localStorage.clear());
+
+describe("the bill on the guest's screen (`D-491`)", () => {
+  const LINES = [
+    { name: "شاي", qty: 2, amount: 10, options: [], image: "/files/tea.png" },
+    { name: "قهوة", qty: 1, amount: 8, options: [], image: null },
+  ];
+
+  it("is a card for each dish with its picture and how many, and their count above", () => {
+    const wrapper = screen({ mode: "order", lines: LINES, total: 18 });
+
+    expect(wrapper.findAll("li")).toHaveLength(2);
+    expect(wrapper.get("li img").attributes("src")).toBe("/files/tea.png");
+    expect(wrapper.get("[data-display-qty]").text()).toBe("2x");
+    expect(wrapper.get("[data-display-count]").text()).toBe("صنفان");
+  });
+
+  it("changes its language without changing the till's", async () => {
+    const wrapper = screen({ mode: "order", lines: LINES });
+    await wrapper.get("[data-display-language]").trigger("click");
+
+    expect(wrapper.text()).toContain("Your order");
+    expect(localStorage.getItem("rpos.locale")).toBeNull();
+    await wrapper.get("[data-display-language]").trigger("click");
+  });
+
+  it("remembers dark colours on this screen, over the shop's own", async () => {
+    const wrapper = screen({ mode: "order", lines: LINES, theme: { surface: "#FFFFFF", text: "#000000" } });
+    await wrapper.get("[data-display-night]").trigger("click");
+
+    expect(document.documentElement.style.getPropertyValue("--rpos-surface")).toBe("29 34 38");
+    expect(localStorage.getItem("rpos.display_night")).toBe("1");
+  });
+});
 
 describe("the screen while it waits", () => {
   it("shows the restaurant's logo and its message", () => {
@@ -99,13 +137,11 @@ describe("the banners", () => {
     expect(wrapper.text()).toContain("مطعم الزيتون");
   });
 
-  it("take the larger side once a bill is open, and give way on a small screen", () => {
+  it("fill the space beside the bill, and give way on a small screen", () => {
     const wrapper = screen({ mode: "order", banners: BANNERS, seconds: 8, lines: [] });
 
-    const pane = wrapper.get("[data-banner-pane]");
-    // The bill's own side is what remains, and below `lg` it is the whole width.
-    expect(pane.classes()).toContain("max-lg:hidden");
-    expect(wrapper.get("section").classes()).toContain("lg:grid-cols-[2fr_minmax(0,1fr)]");
+    const pane = wrapper.get("aside [data-banner-pane]");
+    expect(pane.element.parentElement!.className).toContain("max-md:hidden");
   });
 
   it("are absent entirely for a restaurant that has none", () => {

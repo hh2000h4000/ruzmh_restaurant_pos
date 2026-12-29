@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 
+import { displayToken, pairedDevice } from "@/device";
 import { t } from "@/i18n";
 import { arrived, isMissingScreen, shouldReload } from "@/router/missingScreen";
 import { useAuthStore } from "@/stores/auth";
@@ -83,9 +84,9 @@ const router = createRouter({
      *
      * **Neither a session nor a sign-in.** It is opened in a second window on
      * the second monitor and left there all day; if the cashier signs out, the
-     * room must see the restaurant's name and not a password box. It asks the
-     * server for nothing — the till beside it hands over what to show — so
-     * there is nothing here for a session to authorise.
+     * room must see the restaurant's name and not a password box. The till beside
+     * it hands over what to show; on a device of its own, the token it was paired
+     * with opens that one till's bill (`D-491`).
      */
     {
       path: "/customer-display",
@@ -148,6 +149,8 @@ router.beforeEach(async (to) => {
   // comes back to that screen rather than home (`D-221`).
   const session = useSessionStore();
   if (to.meta.requiresSession !== false && !session.isLoaded) {
+    // A tablet facing the guest opens on what it is, whatever address it was given (`D-491`).
+    if (displayToken() && !pairedDevice()) return { name: "customer-display" };
     return to.name === "home" ? { name: "setup" } : { name: "setup", query: { next: to.fullPath } };
   }
 

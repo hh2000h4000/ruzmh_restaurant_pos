@@ -840,6 +840,12 @@ async function confirm(): Promise<void> {
       loyalty_points_redeemed: loyaltyPoints.value,
       order_type_data: asked,
     });
+    // The bill beside this pane is paid too: until it says so, the guest's screen
+    // keeps their order up in place of thanking them (`D-491`).
+    if (orders.order?.order_name === orderName) {
+      orders.order.status = "closed";
+      orders.order.total_amount = done.value.total_amount;
+    }
   } catch (cause) {
     failure.value = cause instanceof Error ? cause.message : String(cause);
     if (!(cause instanceof ApiError && cause.isOffline)) await askAgain();

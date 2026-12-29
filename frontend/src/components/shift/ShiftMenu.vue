@@ -156,8 +156,7 @@ const entries = computed<MenuEntry[]>(() => {
   // dragged to the second monitor. Here rather than on the bill: it is set up
   // once when the counter is opened, like the drawer, and no permission guards
   // it because it shows only what the guest is already being told (`D-162`).
-  // Not in the app: it is one window on one tablet.
-  if (!nativeApp()) rows.push({ key: "customerDisplay", label: "display.open", icon: "grid" });
+  rows.push({ key: "customerDisplay", label: "display.open", icon: "grid" });
 
   // `D-424` — the print agent for this computer, paired and set up in one step.
   // Windows only: a tablet or a phone has no agent of its own.

@@ -18,6 +18,9 @@
 const PROFILE = "rpos.pos_profile";
 const TOKEN = "rpos.device_token";
 
+/** Set when this machine is a guest's screen and not a till (`D-491`). */
+const DISPLAY = "rpos.display_token";
+
 export interface PairedDevice {
   posProfile: string;
   token: string;
@@ -40,6 +43,7 @@ export function rememberDevice(device: PairedDevice): void {
   try {
     localStorage.setItem(PROFILE, device.posProfile);
     localStorage.setItem(TOKEN, device.token);
+    localStorage.removeItem(DISPLAY);
   } catch {
     /* nothing to do: the session in memory is still good for this load */
   }
@@ -50,6 +54,24 @@ export function forgetDevice(): void {
   try {
     localStorage.removeItem(PROFILE);
     localStorage.removeItem(TOKEN);
+  } catch {
+    /* nothing to do */
+  }
+}
+
+/** The token this screen reads its till's bill with, or `null` when it is no such screen. */
+export function displayToken(): string | null {
+  try {
+    return localStorage.getItem(DISPLAY);
+  } catch {
+    return null;
+  }
+}
+
+export function rememberDisplay(token: string | null): void {
+  try {
+    if (token) localStorage.setItem(DISPLAY, token);
+    else localStorage.removeItem(DISPLAY);
   } catch {
     /* nothing to do */
   }

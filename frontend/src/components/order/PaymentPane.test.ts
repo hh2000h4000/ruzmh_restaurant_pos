@@ -497,6 +497,22 @@ describe("choosing an offer the shop configured", () => {
     });
   });
 
+  it("closes the bill beside it once it is paid, which thanks the guest (`D-491`)", async () => {
+    vi.mocked(paymentApi.processPayment).mockResolvedValue({
+      order_name: ORDER,
+      sales_invoice: "ACC-SINV-2026-00001",
+      total_amount: 12,
+    } as never);
+    const wrapper = await open(summary());
+    useOrderStore().order = { order_name: ORDER, status: "active", total_amount: 20, items: [] } as never;
+
+    await tender(wrapper, "نقد");
+    await confirmButton(wrapper).click();
+    await flushPromises();
+
+    expect(useOrderStore().order).toMatchObject({ status: "closed", total_amount: 12 });
+  });
+
   it("draws nothing at all when this bill qualifies for none", async () => {
     const wrapper = await open(summary(), { offers: [], may_choose: true });
 

@@ -3,7 +3,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { recordView } from "@/api/activity";
-import { whatOpens, type ModifierChoice, type OpenOrder, type OrderLine } from "@/api/order";
+import { joinCustomer } from "@/api/customer";
+import { whatOpens, type ModifierChoice, type OpenOrder, type OrderDetail, type OrderLine } from "@/api/order";
 import { reprintReceipt } from "@/api/printing";
 import AppIcon from "@/components/AppIcon.vue";
 import AppToast from "@/components/AppToast.vue";
@@ -26,6 +27,7 @@ import SplitBillDialog from "@/components/order/SplitBillDialog.vue";
 import ReturnDialog from "@/components/order/ReturnDialog.vue";
 import CloseDayDialog from "@/components/shift/CloseDayDialog.vue";
 import CloseTillDialog from "@/components/shift/CloseTillDialog.vue";
+import CustomerDisplayDialog from "@/components/shift/CustomerDisplayDialog.vue";
 import DrawerCashDialog from "@/components/shift/DrawerCashDialog.vue";
 import GiftCardSellDialog from "@/components/shift/GiftCardSellDialog.vue";
 import DeviceDialog from "@/components/shift/DeviceDialog.vue";
@@ -44,10 +46,13 @@ import OrderBottomNav, { type NavEntry } from "@/components/order/OrderBottomNav
 import OpenOrdersPanel from "@/components/pos/OpenOrdersPanel.vue";
 import {
   IDLE,
+  markOf,
   NO_BRAND,
   toDisplayState,
   useCustomerDisplayPublisher,
   type Brand,
+  type GuestPhone,
+  type Joining,
 } from "@/composables/useCustomerDisplay";
 import { useDismiss } from "@/composables/useDismiss";
 import { useOpenOrders } from "@/composables/useOpenOrders";
@@ -117,7 +122,51 @@ const locked = computed(() => orders.busy || orders.isClosed);
 // The screen facing the guest (FR-13, D-162)
 // --------------------------------------------------------------------------
 
-const customerDisplay = useCustomerDisplayPublisher();
+/** The guest's screen is a device of its own, so the bill goes to it by the server (`D-491`). */
+const displayPaired = computed({
+  get: () => Boolean(session.data?.customer_display?.paired),
+  set: (is) => {
+    if (session.data?.customer_display) session.data.customer_display.paired = is;
+  },
+});
+
+const customerDisplay = useCustomerDisplayPublisher((left) => void joinGuest(left), displayPaired);
+
+/** The bill a guest's number could not be put on, by its mark. */
+const joinRefused = ref("");
+
+/** What the guest may do about their number on this bill. */
+function joiningOf(order: OrderDetail): Joining {
+  const own = session.orderTypes.find((type) => type.name === order.order_type);
+  if (own?.customer_mode === "pre_set" || orders.isClosed || orders.offline) return "off";
+  if (order.customer) return "linked";
+  return joinRefused.value === markOf(order.order_name) ? "failed" : "open";
+}
+
+/**
+ * A guest typed their number: put them on the bill as the cashier would.
+ *
+ * Dropped when the bill has moved on or the cashier chose somebody first — what
+ * the cashier did stands. It waits for a tap in progress rather than refuse one.
+ */
+async function joinGuest({ phone, bill }: GuestPhone): Promise<void> {
+  const waitsForThem = () =>
+    orders.order !== null &&
+    markOf(orders.order.order_name) === bill &&
+    ["open", "failed"].includes(joiningOf(orders.order));
+
+  if (!waitsForThem()) return;
+  joinRefused.value = "";
+  try {
+    const { customer } = await joinCustomer(phone);
+    while (orders.busy) {
+      await new Promise<void>((free) => watch(() => orders.busy, () => free(), { once: true }));
+    }
+    if (waitsForThem() && !(await orders.setCustomer(customer))) joinRefused.value = bill;
+  } catch {
+    joinRefused.value = bill;
+  }
+}
 
 /**
  * The restaurant's name, for the screen that has no session to read it from.
@@ -134,6 +183,7 @@ function house(): Brand {
     message: session.data?.customer_display?.message ?? "",
     banners: session.data?.customer_display?.banners ?? [],
     seconds: session.data?.customer_display?.seconds ?? NO_BRAND.seconds,
+    theme: session.data?.theme ?? null,
   };
 }
 
@@ -150,14 +200,20 @@ function house(): Brand {
  * that is the moment they are waiting to be told something (`FR-2.10`).
  */
 watch(
-  [() => orders.order, () => orders.lines],
+  [() => orders.order, () => orders.lines, joinRefused],
   () => {
     if (!orders.order) {
       customerDisplay.publish({ ...IDLE, ...house() });
       return;
     }
 
-    const state = toDisplayState(orders.order, orders.lines, house());
+    const state = toDisplayState(
+      orders.order,
+      orders.lines,
+      house(),
+      joiningOf(orders.order),
+      (item) => session.itemsByCode.get(item)?.image ?? null,
+    );
     customerDisplay.publish(
       orders.isClosed ? { ...state, mode: "thanks" as const, lines: [] } : state,
     );
@@ -397,6 +453,7 @@ const sellingGiftCard = ref(false);
 const closingDay = ref(false);
 const installingAgent = ref(false);
 const showingDevice = ref(false);
+const choosingDisplay = ref(false);
 
 function onMenu(key: string): void {
   menuOpen.value = false;
@@ -407,7 +464,7 @@ function onMenu(key: string): void {
   else if (key === "logout") signingOut.value = true;
   else if (key === "clock") void punchClock();
   else if (key === "roster") showingRoster.value = true;
-  else if (key === "customerDisplay") openCustomerDisplay();
+  else if (key === "customerDisplay") choosingDisplay.value = true;
   else if (key === "installAgent") installingAgent.value = true;
   else if (key === "thisDevice") showingDevice.value = true;
   else if (key === "viewReport") viewingReport.value = true;
@@ -431,6 +488,7 @@ function onMenu(key: string): void {
  * browser has not already said.
  */
 function openCustomerDisplay(): void {
+  choosingDisplay.value = false;
   window.open("/restaurant-pos/customer-display", "rpos-customer-display");
 }
 
@@ -1851,6 +1909,12 @@ async function send(): Promise<void> {
     <DeviceDialog
       :open="showingDevice"
       @close="showingDevice = false"
+    />
+
+    <CustomerDisplayDialog
+      :open="choosingDisplay"
+      @here="openCustomerDisplay"
+      @close="choosingDisplay = false"
     />
 
     <BaseDialog

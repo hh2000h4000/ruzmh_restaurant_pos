@@ -295,6 +295,8 @@ export interface PosSession {
     banners: string[];
     /** How long each banner holds the screen. */
     seconds: number;
+    /** The guest's screen is a device of its own, so the bill is sent to it (`D-491`). */
+    paired?: boolean;
   };
   /** Whether this till draws its own paper, and where its agent is (`D-415`). */
   printing?: TillPrinting;

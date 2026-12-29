@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import type { OpenOrder } from "@/api/order";
 import AppIcon from "@/components/AppIcon.vue";
 import { revealWhenOpened, useDismiss } from "@/composables/useDismiss";
+import { refundNote } from "@/components/pos/refundNote";
 import { dateOnly, formatNumber, pick, t, timeOnly } from "@/i18n";
 
 /**
@@ -144,7 +145,7 @@ function choose(where: "order" | "floor" | "reprint"): void {
 <template>
   <div
     ref="menuAnchor"
-    class="relative flex min-h-[76px] items-center gap-6 rounded-rpos-lg border border-line bg-surface px-5 py-[18px] transition-[background-color,border-color] duration-100 ease-rpos hover:border-primary/40"
+    class="relative flex min-h-[76px] items-center gap-6 rounded-rpos-lg border border-line bg-surface px-5 py-[18px] max-sm:gap-3 max-sm:px-4 transition-[background-color,border-color] duration-100 ease-rpos hover:border-primary/40"
   >
     <!-- The whole row opens the order; the menu sits above it. -->
     <button
@@ -154,7 +155,7 @@ function choose(where: "order" | "floor" | "reprint"): void {
       @click="emit('open')"
     />
 
-    <div class="min-w-[92px] shrink-0">
+    <div class="min-w-[92px] shrink-0 max-sm:w-[92px]">
       <!-- A refund row carries its own figure, already negative (`D-143`);
            a sale carries the sale's. -->
       <p
@@ -167,20 +168,21 @@ function choose(where: "order" | "floor" | "reprint"): void {
            is read. Without it a refunded sale looked exactly like a kept one.
            On a refund row the figure above already is the refund. -->
       <!-- **Both of these are values, so neither takes a caption's size**
-           (`D-159`). "مرتجع" is an Arabic word saying what the row *is*, so it
-           holds 14px; the figure beside it is mono digits and rides at `meta`,
-           where 12px stays legible in a way a word would not. -->
+           (`D-159`). And both are words (`D-490`): a bare red figure under a
+           bill read as the refund itself. On a phone the pill that names the
+           refunded bill is off, so the refund names it here. -->
       <p
         v-if="order.is_return"
         class="mt-1 text-xs text-danger"
       >
-        {{ t("ret.rowLabel") }}
+        <span class="max-sm:hidden">{{ t("ret.rowLabel") }}</span>
+        <span class="sm:hidden">{{ whereLabel(order) }}</span>
       </p>
       <p
         v-else-if="order.returned_amount"
-        class="rpos-numeric mt-1 text-meta text-danger"
+        class="mt-1 text-xs text-danger"
       >
-        −{{ formatNumber(order.returned_amount, 2) }}
+        {{ refundNote(order) }}
       </p>
       <p
         v-else

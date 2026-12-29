@@ -1,6 +1,17 @@
-import { onUnmounted, ref } from "vue";
+import { onUnmounted, ref, watch, type Ref } from "vue";
 
-import { beforeTaxOn, reductionsOn, type OrderDetail, type OrderLine } from "@/api/order";
+import { ApiError, newQueueId } from "@/api/client";
+import {
+  currentDisplay,
+  displayStatus,
+  leavePhone as leavePhoneOnServer,
+  showOnDisplay,
+  takePhone,
+} from "@/api/customerDisplay";
+import { reductionsOn, type OrderDetail, type OrderLine } from "@/api/order";
+import { listen } from "@/composables/displayLine";
+import { displayToken, rememberDisplay } from "@/device";
+import type { ThemeTokens } from "@/types/session";
 
 /**
  * The screen the customer reads, and the channel that feeds it (`FR-13`).
@@ -28,9 +39,11 @@ import { beforeTaxOn, reductionsOn, type OrderDetail, type OrderLine } from "@/a
  *
  * `BroadcastChannel` never leaves the browser, so it cannot be offline.
  *
- * **And the screen does not know the difference.** It consumes one state
- * object; a device-to-device transport can be added later behind the same
- * shape, which is what a paired tablet would need.
+ * ## And a screen that is another device (`D-491`)
+ *
+ * A tablet facing the guest is not this browser, so the same state goes to it
+ * through the server, pushed the moment the bill changes. The screen does not
+ * know the difference: one state object, whichever way it came.
  */
 
 /** Same-origin, and named so a second app on the machine cannot collide. */
@@ -52,6 +65,22 @@ export interface DisplayLine {
   amount: number;
   /** Modifier options in the customer's words — research: guests follow these. */
   options: string[];
+  /** The dish's picture on the menu. */
+  image: string | null;
+}
+
+/**
+ * What the guest may do about their number on this bill (`D-491`).
+ *
+ * `linked` says that a customer is on the bill and never which: this screen
+ * faces the room, and the answer is the same for a number met for the first time.
+ */
+export type Joining = "off" | "open" | "linked" | "failed";
+
+/** A number typed at the guest's screen, for the bill that was on it. */
+export interface GuestPhone {
+  phone: string;
+  bill: string;
 }
 
 /**
@@ -72,15 +101,25 @@ export interface Brand {
   banners: string[];
   /** How long each banner holds the screen, in seconds. */
   seconds: number;
+  /** The till's colours: this screen has no session to read them from. */
+  theme: Partial<ThemeTokens> | null;
 }
 
-export const NO_BRAND: Brand = { house: "", logo: null, message: "", banners: [], seconds: 8 };
+export const NO_BRAND: Brand = {
+  house: "",
+  logo: null,
+  message: "",
+  banners: [],
+  seconds: 8,
+  theme: null,
+};
 
 export interface DisplayState extends Brand {
   mode: DisplayMode;
+  /** Which bill this is, as a random mark: a document's number never leaves the till. */
+  bill: string;
+  joining: Joining;
   lines: DisplayLine[];
-  /** What the goods come to once the tax is taken out of them. */
-  beforeTax: number;
   /**
    * The offer that was applied and what it took off — `null` when none was.
    *
@@ -110,8 +149,9 @@ export interface DisplayState extends Brand {
 export const IDLE: DisplayState = {
   mode: "idle",
   ...NO_BRAND,
+  bill: "",
+  joining: "off",
   lines: [],
-  beforeTax: 0,
   promotion: null,
   loyalty: null,
   discount: 0,
@@ -121,7 +161,10 @@ export const IDLE: DisplayState = {
 };
 
 /** A window opening mid-order asks what is on screen rather than waiting. */
-type Message = { type: "state"; state: DisplayState } | { type: "hello" };
+type Message =
+  | { type: "state"; state: DisplayState }
+  | { type: "hello" }
+  | ({ type: "phone" } & GuestPhone);
 
 function channel(): BroadcastChannel | null {
   // Absent in jsdom without a polyfill, and in an old webview. The till must
@@ -130,13 +173,22 @@ function channel(): BroadcastChannel | null {
 }
 
 /** What the customer may see of a line — and nothing else. */
-function toLine(line: OrderLine): DisplayLine {
+function toLine(line: OrderLine, imageOf: (item: string) => string | null): DisplayLine {
   return {
     name: line.item_name,
     qty: line.qty,
     amount: line.amount,
     options: (line.modifiers ?? []).map((modifier) => modifier.option_ar || modifier.option),
+    image: imageOf(line.item),
   };
+}
+
+const marks = new Map<string, string>();
+
+/** The mark this bill crosses under: the same one for as long as this page is open. */
+export function markOf(orderName: string): string {
+  if (!marks.has(orderName)) marks.set(orderName, newQueueId());
+  return marks.get(orderName)!;
 }
 
 /**
@@ -149,15 +201,19 @@ export function toDisplayState(
   order: OrderDetail | null,
   lines: OrderLine[],
   brand: Brand = NO_BRAND,
+  joining: Joining = "off",
+  imageOf: (item: string) => string | null = () => null,
 ): DisplayState {
   if (!order) return { ...IDLE, ...brand };
 
   return {
     mode: "order",
     ...brand,
-    lines: lines.filter((line) => line.status !== "void").map(toLine),
-    // Before tax, not "subtotal" — see `beforeTaxOn`.
-    beforeTax: beforeTaxOn(order),
+    bill: markOf(order.order_name),
+    joining,
+    lines: lines
+      .filter((line) => line.status !== "void")
+      .map((line) => toLine(line, imageOf)),
     // **The offer is named to the guest** (`D-163`). This is the one screen the
     // guest reads, and an offer they came in for is the thing they are checking
     // for — an unnamed "discount" line does not tell them it was applied. The
@@ -192,8 +248,16 @@ export function sendable(state: DisplayState): DisplayState {
   return JSON.parse(JSON.stringify(state)) as DisplayState;
 }
 
-/** The till's end: push what the customer should be seeing. */
-export function useCustomerDisplayPublisher() {
+/**
+ * The till's end: push what the customer should be seeing.
+ *
+ * `paired` — there is a screen on another device. While it is false nothing here
+ * reaches the server.
+ */
+export function useCustomerDisplayPublisher(
+  onPhone: (left: GuestPhone) => void,
+  paired: Ref<boolean>,
+) {
   const bus = channel();
 
   // A display opened after the bill was started would otherwise sit idle until
@@ -202,18 +266,108 @@ export function useCustomerDisplayPublisher() {
 
   if (bus) {
     bus.onmessage = (event: MessageEvent<Message>) => {
-      if (event.data?.type === "hello") bus.postMessage({ type: "state", state: latest });
+      const message = event.data;
+      if (message?.type === "hello") bus.postMessage({ type: "state", state: latest });
+      if (message?.type === "phone") onPhone({ phone: message.phone, bill: message.bill });
     };
   }
+
+  const other = otherDevice(onPhone, () => (paired.value = false));
+  watch(
+    paired,
+    (is) => {
+      if (is) other.open(latest);
+      else other.close();
+    },
+    { immediate: true },
+  );
 
   function publish(state: DisplayState): void {
     latest = sendable(state);
     bus?.postMessage({ type: "state", state: latest });
+    if (paired.value) other.send(latest);
   }
 
-  onUnmounted(() => bus?.close());
+  onUnmounted(() => {
+    bus?.close();
+    other.close();
+  });
 
   return { publish };
+}
+
+/**
+ * The till's line to a screen on another device (`D-491`).
+ *
+ * One bill on the way at a time and the newest wins: five taps while the first
+ * is travelling are two calls, not six. One that did not arrive is sent again
+ * when the line comes back, or with the next change to the bill.
+ */
+function otherDevice(onPhone: (left: GuestPhone) => void, gone: () => void) {
+  let waiting: DisplayState | null = null;
+  let shown = "";
+  let sending = false;
+  let opened = 0;
+  let stop: (() => void) | null = null;
+
+  async function flush(): Promise<void> {
+    if (sending || !waiting) return;
+    const state = waiting;
+    const as = JSON.stringify(state);
+    if (as === shown) {
+      waiting = null;
+      return;
+    }
+
+    sending = true;
+    try {
+      const { paired } = await showOnDisplay(state);
+      shown = as;
+      if (waiting === state) waiting = null;
+      if (!paired) gone();
+    } catch {
+      return;
+    } finally {
+      sending = false;
+    }
+    void flush();
+  }
+
+  function send(state: DisplayState): void {
+    waiting = state;
+    void flush();
+  }
+
+  async function collect(): Promise<void> {
+    void flush();
+    try {
+      const { left } = await takePhone();
+      if (left) onPhone(left);
+    } catch {
+      // Still there for the next ask, or gone with the guest.
+    }
+  }
+
+  async function open(state: DisplayState): Promise<void> {
+    const mine = ++opened;
+    shown = "";
+    send(state);
+    try {
+      const { line } = await displayStatus();
+      if (line && mine === opened) stop = listen(line, "rpos_display_phone", collect, collect);
+    } catch {
+      // The bill still goes out on every change; only the guest's number needs the line.
+    }
+  }
+
+  function close(): void {
+    opened += 1;
+    waiting = null;
+    stop?.();
+    stop = null;
+  }
+
+  return { open, send, close };
 }
 
 /**
@@ -280,20 +434,82 @@ export function useCustomerDisplayReceiver() {
    * the one failure this window can have, and it was invisible.
    */
   const linked = ref(false);
-  const bus = channel();
-  let stopAsking: (() => void) | undefined;
 
-  if (bus) {
-    stopAsking = linkUp(bus, (answer) => {
-      state.value = answer;
-      linked.value = true;
-    });
+  function apply(answer: DisplayState): void {
+    state.value = answer;
+    linked.value = true;
   }
 
-  onUnmounted(() => {
-    stopAsking?.();
-    bus?.close();
-  });
+  function unpaired(): void {
+    rememberDisplay(null);
+    state.value = IDLE;
+    linked.value = false;
+  }
 
-  return { state, linked };
+  const end = displayToken() ? overTheNetwork(apply, unpaired) : inThisBrowser(apply);
+  onUnmounted(end.stop);
+
+  return { state, linked, leavePhone: end.leavePhone };
+}
+
+/** A window of the till's own browser (`D-162`). */
+function inThisBrowser(apply: (state: DisplayState) => void) {
+  const bus = channel();
+  const stopAsking = bus ? linkUp(bus, apply) : undefined;
+
+  return {
+    stop(): void {
+      stopAsking?.();
+      bus?.close();
+    },
+    async leavePhone(left: GuestPhone): Promise<void> {
+      bus?.postMessage({ type: "phone", ...left });
+    },
+  };
+}
+
+/** A device of its own, paired with one till (`D-491`). */
+function overTheNetwork(apply: (state: DisplayState) => void, unpaired: () => void) {
+  let stopped = false;
+  let hangUp: (() => void) | null = null;
+  let retry: number | undefined;
+
+  function stop(): void {
+    stopped = true;
+    window.clearTimeout(retry);
+    hangUp?.();
+  }
+
+  function dismissed(): void {
+    stop();
+    unpaired();
+  }
+
+  function heard({ state }: { state: Partial<DisplayState> | null }): void {
+    if (state) apply(received(state));
+    else dismissed();
+  }
+
+  async function ask(): Promise<void> {
+    try {
+      const { state, line } = await currentDisplay();
+      if (stopped) return;
+      apply(received(state));
+      hangUp ??= listen(line, "rpos_display_bill", heard, ask);
+    } catch (cause) {
+      if (stopped) return;
+      if (cause instanceof ApiError && cause.status === 401) dismissed();
+      // Switched on before the router was: there is no line yet to do the asking.
+      else if (!hangUp) retry = window.setTimeout(ask, HELLO_EVERY_MS);
+    }
+  }
+
+  void ask();
+
+  return {
+    stop,
+    async leavePhone(left: GuestPhone): Promise<void> {
+      await leavePhoneOnServer(left);
+    },
+  };
 }

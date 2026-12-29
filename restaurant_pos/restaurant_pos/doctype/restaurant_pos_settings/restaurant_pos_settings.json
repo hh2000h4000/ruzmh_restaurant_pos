@@ -70,7 +70,7 @@
    "label": "Seconds per banner"
   },
   {
-   "description": "Designed images, shown in this order and then round again. While an order is on the screen they take the larger side of it, and on a small screen the order has it alone.",
+   "description": "Designed images, shown in this order and then round again. While an order is on the screen they are shown beside it, and on a small screen the order has it alone.",
    "fieldname": "banners",
    "fieldtype": "Table",
    "label": "Banners",

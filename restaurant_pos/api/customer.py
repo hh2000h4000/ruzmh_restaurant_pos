@@ -62,6 +62,22 @@ def create(
 	return result
 
 
+@frappe.whitelist(methods=["POST"])
+@retried
+def join(phone: str, queue_id: str | None = None) -> dict:
+	"""Who a number typed on the guest's screen belongs to (`D-491`)."""
+	assert_pos_user()
+	replay = idempotency.previous_result(queue_id)
+	if replay is not None:
+		return replay
+
+	result = {"customer": service.join(phone)["name"]}
+	idempotency.remember(
+		queue_id, "create_customer", result, reference_doctype="Customer", reference_name=result["customer"]
+	)
+	return result
+
+
 @frappe.whitelist()
 @retried
 def add_address(customer: str, address: dict | str, queue_id: str | None = None) -> dict:

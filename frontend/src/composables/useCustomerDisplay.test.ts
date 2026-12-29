@@ -87,7 +87,7 @@ describe("what the guest's screen is given", () => {
     const yesterday = {
       mode: "order" as const,
       house: "فرع الزيتون",
-      lines: [{ name: "برغر", qty: 1, amount: 25, options: [] }],
+      lines: [{ name: "برغر", qty: 1, amount: 25, options: [], image: null }],
       total: 25,
     };
 
@@ -223,19 +223,6 @@ describe("asking the till what is on the bill", () => {
     );
   });
 
-  /**
-   * VAT is inclusive here (`D-091`), so `subtotal` already contains the tax.
-   * Printed beside the tax and the total it gave the guest `60.00 + 7.83 =
-   * 60.00` — true, and unreadable as anything but a mistake. Derived from the
-   * total, the three figures add up on the screen.
-   */
-  it("gives the guest three figures that add up", () => {
-    const state = toDisplayState(bill({ total_amount: 60, tax_amount: 7.83 }), [line()]);
-
-    expect(state.beforeTax).toBeCloseTo(52.17, 2);
-    expect(state.beforeTax + state.tax).toBeCloseTo(state.total, 2);
-  });
-
   it("carries the lines, the options and the totals", () => {
     const state = toDisplayState(bill(), [
       line({
@@ -247,7 +234,7 @@ describe("asking the till what is on the bill", () => {
 
     expect(state.mode).toBe("order");
     expect(state.lines).toEqual([
-      { name: "برغر", qty: 2, amount: 50, options: ["بدون بصل"] },
+      { name: "برغر", qty: 2, amount: 50, options: ["بدون بصل"], image: null },
     ]);
     expect(state.total).toBe(50);
     expect(state.tax).toBe(6.52);
@@ -265,6 +252,16 @@ describe("asking the till what is on the bill", () => {
     expect(sent).not.toContain("cashier@example.com");
     expect(sent).not.toContain("سعيد الغامدي");
     expect(sent).not.toContain("TBL-4");
+  });
+
+  /** `D-491` — a customer on the bill crosses as "somebody", never as who. */
+  it("says that a customer is on the bill and not which", () => {
+    const known = bill({ customer: "CUST-9", customer_name: "سعد" } as Partial<OrderDetail>);
+    const state = toDisplayState(known, [line()], NO_BRAND, "linked");
+
+    expect(state.joining).toBe("linked");
+    expect(JSON.stringify(state)).not.toMatch(/CUST-9|سعد/);
+    expect(state.bill).toBe(toDisplayState(known, []).bill);
   });
 
   /**

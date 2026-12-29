@@ -351,7 +351,7 @@ class TestEachTabIsBoundedByItsOwnEvent(ReturnTestBase):
 		"""`BR-055` exists because refunding an older bill happens.
 
 		It takes a manager's PIN — and then the refund did not appear in the
-		tab that exists to show the day's refunds, while the drawer it was paid
+		list of the day's history, while the drawer it was paid
 		out of counted it.
 		"""
 		order = self._paid()
@@ -359,8 +359,8 @@ class TestEachTabIsBoundedByItsOwnEvent(ReturnTestBase):
 		_stamp(order.name, "opened_at", f"{YESTERDAY} 20:00:00")
 		_stamp(order.name, "closed_at", f"{YESTERDAY} 20:30:00")
 
-		rows = api.list_orders(self.profile, view="returned")
-		self.assertIn(refund["credit_note"], {row["credit_note"] for row in rows})
+		rows = api.list_orders(self.profile, view="closed")
+		self.assertIn(refund["credit_note"], {row.get("credit_note") for row in rows})
 
 	def test_a_refund_taken_before_the_day_opened_is_not_in_it(self):
 		_day_opened(self, f"{nowdate()} 00:00:01")
@@ -370,11 +370,11 @@ class TestEachTabIsBoundedByItsOwnEvent(ReturnTestBase):
 			SALE, refund["credit_note"], "creation", f"{YESTERDAY} 20:00:00", update_modified=False
 		)
 
-		rows = api.list_orders(self.profile, view="returned")
-		self.assertNotIn(refund["credit_note"], {row["credit_note"] for row in rows})
+		rows = api.list_orders(self.profile, view="closed")
+		self.assertNotIn(refund["credit_note"], {row.get("credit_note") for row in rows})
 
 	def test_a_refund_taken_on_an_earlier_date_of_the_open_day_is_listed(self):
-		"""`D-216` — the refunds tab spans the day as the closed one does."""
+		"""`D-216` — a refund spans the day as a closed bill does."""
 		_day_opened(self, f"{THREE_DAYS_AGO} 09:00:00")
 		order = self._paid()
 		refund = returns.create_return(order, items=[{"row": self._row(order), "qty": 1}], reason_code=REASON)
@@ -388,8 +388,8 @@ class TestEachTabIsBoundedByItsOwnEvent(ReturnTestBase):
 
 		# The window, not the cap — as above.
 		with patch.object(api, "CLOSED_LIMIT", 100_000):
-			rows = api.list_orders(self.profile, view="returned")
-		self.assertIn(refund["credit_note"], {row["credit_note"] for row in rows})
+			rows = api.list_orders(self.profile, view="closed")
+		self.assertIn(refund["credit_note"], {row.get("credit_note") for row in rows})
 
 	def test_the_all_tab_holds_the_refunds_too(self):
 		"""`D-151` — the tab named for everything held everything but them."""
@@ -418,8 +418,8 @@ class TestEachTabIsBoundedByItsOwnEvent(ReturnTestBase):
 
 		row = next(
 			entry
-			for entry in api.list_orders(self.profile, view="returned")
-			if entry["credit_note"] == refund["credit_note"]
+			for entry in api.list_orders(self.profile, view="closed")
+			if entry.get("credit_note") == refund["credit_note"]
 		)
 		self.assertEqual(str(row["opened_at"])[:10], nowdate())
 		self.assertEqual(str(row["closed_at"])[:10], nowdate())

@@ -54,7 +54,6 @@ describe("asking for the bills carried from a day that has ended", () => {
     expect(tabs(wrapper)).toEqual([
       t("orders.viewOpen"),
       t("orders.viewClosed"),
-      t("orders.viewReturned"),
       t("orders.viewAll"),
     ]);
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(true);
@@ -119,11 +118,11 @@ describe("the toolbar on a phone", () => {
     expect(search.element.parentElement!.className).toContain("max-sm:flex-nowrap");
   });
 
-  it("lays the four statuses out as one row of equal parts, none hidden past the edge", () => {
+  it("lays the three statuses out as one row of equal parts, none hidden past the edge", () => {
     const strip = panel().get('[role="tablist"]');
 
-    expect(strip.classes()).toEqual(expect.arrayContaining(["max-sm:grid", "max-sm:grid-cols-4"]));
-    expect(strip.findAll('[role="tab"]')).toHaveLength(4);
+    expect(strip.classes()).toEqual(expect.arrayContaining(["max-sm:grid", "max-sm:grid-cols-3"]));
+    expect(strip.findAll('[role="tab"]')).toHaveLength(3);
   });
 });
 

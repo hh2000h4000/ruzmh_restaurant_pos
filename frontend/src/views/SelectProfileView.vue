@@ -5,7 +5,7 @@ import { useRouter } from "vue-router";
 import { ApiError, command } from "@/api/client";
 import { nativeApp } from "@/app";
 import LocaleToggle from "@/components/LocaleToggle.vue";
-import { forgetDevice, pairedDevice, rememberDevice } from "@/device";
+import { forgetDevice, pairedDevice, rememberDevice, rememberDisplay } from "@/device";
 import { t } from "@/i18n";
 import { useSessionStore } from "@/stores/session";
 
@@ -50,15 +50,27 @@ async function pair(): Promise<void> {
     // A POST, both because Frappe throws away anything a GET writes — the first
     // pairing handed back a token for a terminal that had never been paired —
     // and because a live code has no business in a URL the web server logs.
-    const paired = await command<{ pos_profile: string; device_token: string }>("session.pair_device", {
+    const paired = await command<{
+      pos_profile: string;
+      device_token?: string;
+      /** The code was for a guest's screen, issued from the till (`D-491`). */
+      display_token?: string;
+    }>("session.pair_device", {
       code: code.value,
       // In the app, what the office reads beside the terminal is the tablet's own name.
       device_name: nativeApp()?.device(),
     });
 
-    rememberDevice({ posProfile: paired.pos_profile, token: paired.device_token });
     code.value = "";
-    await start(paired.pos_profile, paired.device_token);
+    if (paired.display_token) {
+      rememberDisplay(paired.display_token);
+      await router.push({ name: "customer-display" });
+      return;
+    }
+
+    const token = paired.device_token ?? "";
+    rememberDevice({ posProfile: paired.pos_profile, token });
+    await start(paired.pos_profile, token);
   } catch (cause) {
     message.value = explain(cause);
   } finally {

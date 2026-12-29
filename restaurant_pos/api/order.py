@@ -537,17 +537,18 @@ OPEN_STATUSES = ("draft", "active", "in_kitchen", "pending_payment")
 #: A bill that is no longer on the floor, whichever way it ended.
 HISTORY_STATUSES = ("closed", "cancelled")
 
-#: The four tabs of the orders pane (06 Screen 3, D-042).
+#: The three tabs of the orders pane (06 Screen 3, D-042, D-490).
 #:
 #: A "draft" view was here and is gone on purpose (`D-122`): a draft is an empty
 #: bill, so the tab filtered to bills with nothing on them.
 #: The views, and **every one of them is a status** (`D-146`, `D-168`).
 #:
-#: Open, closed today, refunded today, everything. A bill's *age* is not on this
+#: Open, closed today, everything. **A refund is a closed transaction**, so it
+#: sits with the day's closed bills rather than in a tab of its own (`D-490`). A bill's *age* is not on this
 #: axis: a carried bill is an open bill, and it is reached by asking for it
 #: inside the open view rather than by a view of its own — which is what every
 #: till of this kind does, Toast included.
-VIEWS = ("open", "closed", "returned", "all")
+VIEWS = ("open", "closed", "all")
 
 #: How many carried bills one request will fetch at once.
 #:
@@ -615,7 +616,7 @@ def count_carried_orders(pos_profile: str) -> dict:
 
 @frappe.whitelist()
 def list_orders(pos_profile: str, view: str = "open", include_carried: bool | int = 0) -> list[dict]:
-	"""The orders this till may look at, in one of four views (06 Screen 3).
+	"""The orders this till may look at, in one of three views (06 Screen 3).
 
 	``include_carried`` widens the **open** view to bills whose business day has
 	ended (`D-164`). Off by default, so the ordinary list holds one day and
@@ -634,9 +635,8 @@ def list_orders(pos_profile: str, view: str = "open", include_carried: bool | in
 	a closed order is the one they just closed.
 
 	**Each tab is bounded by its own event** (`D-146`). "Closed today" means
-	closed in the day, and "returns" means refunded in it — not *opened* in it,
-	which is what all three history tabs used to measure and is a different day
-	for every bill that outlives midnight. **And "the day" is the business day
+	closed in the day, or refunded in it — not *opened* in it, which is what the
+	history tabs used to measure and is a different day for every bill that outlives midnight. **And "the day" is the business day
 	from its opening, not the date** (`D-216`): one left open for three dates
 	lists all three, as its closing report does.
 	"""
@@ -670,9 +670,6 @@ def list_orders(pos_profile: str, view: str = "open", include_carried: bool | in
 	# permission decides who may read the day's closed ones.
 	mine_only = not get_pos_permission_set().get("can_view_all_orders")
 
-	if view == "returned":
-		return _refunds_this_day(scope, mine_only=mine_only)
-
 	orders = []
 	if view in ("open", "all"):
 		orders += _floor(scope)
@@ -685,12 +682,13 @@ def list_orders(pos_profile: str, view: str = "open", include_carried: bool | in
 		_annotate_refunds(orders)
 		_annotate_open_orders(orders)
 
-	# **"Everything" has to mean everything** (`D-151`). The tab held the floor
-	# and the day's closed bills and quietly left the refunds out, so money that
-	# went back out was in no list a cashier could reach from here — the one
-	# view named for holding all of them.
-	if view == "all":
+	# The refunds sit with the day's closed bills, wherever those are listed
+	# (`D-151`, `D-490`): money that went back out is part of the day's history.
+	if view in ("closed", "all"):
 		orders += _refunds_this_day(scope, mine_only=mine_only)
+	if view == "closed":
+		# Two lists, each newest first, read as one.
+		orders.sort(key=lambda row: row["closed_at"], reverse=True)
 
 	# **Every row carries the field, not only the carried ones.** A key that is
 	# present on some rows and absent on others makes every reader guess, and the
@@ -939,14 +937,14 @@ def _closed_this_day(scope: dict, *, mine_only: bool) -> list:
 def _refunds_this_day(scope: dict, *, mine_only: bool) -> list[dict]:
 	"""Every refund made in the open business day, one row per credit note (`D-143`, `D-146`, `D-216`).
 
-	**It starts from the credit notes, not from the sales.** The tab used to
+	**It starts from the credit notes, not from the sales.** The list used to
 	list today's orders and then look for refunds against them, which asked the
 	wrong question twice: a bill refunded today but sold yesterday was missing —
 	and `BR-055` exists precisely because refunding an older bill is a thing
 	that happens, with a manager's PIN — while a bill sold today and refunded
 	tomorrow would appear today with nothing on it.
 
-	What the till needs from this tab is the drawer's day: the money that went
+	What the till needs from these rows is the drawer's day: the money that went
 	back out since the day opened, reconcilable line by line against a count.
 	"""
 	credits = frappe.get_all(
@@ -989,7 +987,7 @@ def _refunds_this_day(scope: dict, *, mine_only: bool) -> list[dict]:
 def _returns_of(credits: list, by_invoice: dict) -> list[dict]:
 	"""One row per credit note, not one per refunded bill (`D-143`).
 
-	This tab used to list the **orders** money had gone back out of, on the
+	The till used to list the **orders** money had gone back out of, on the
 	reasoning that a credit note is not a `Restaurant Order` so no list of
 	orders could hold one. The reasoning was sound and answered the wrong
 	question: these history tabs are the **day's transactions**, and a refund is
@@ -1053,9 +1051,11 @@ def _annotate_refunds(orders: list) -> None:
 		for row in frappe.get_all(
 			SALE,
 			filters={"return_against": ("in", invoices), "docstatus": 1},
-			fields=["return_against", "grand_total"],
+			fields=["return_against", "grand_total", "rounded_total"],
 		):
-			refunded[row.return_against] = refunded.get(row.return_against, 0.0) + abs(flt(row.grand_total))
+			# The figure the refund's own row shows (`_returns_of`), so the two agree.
+			amount = abs(flt(row.rounded_total or row.grand_total))
+			refunded[row.return_against] = refunded.get(row.return_against, 0.0) + amount
 
 	for order in orders:
 		order.returned_amount = refunded.get(order.get("sales_invoice"), 0.0)

@@ -62,6 +62,10 @@ const PATHS = {
   // A dish under its cover: what stands in on a menu tile for a dish with no
   // picture (`D-192`). A group with none shows `grid`, the menu's own mark.
   cloche: "M4 17h16M12 7a7 7 0 017 7v3H5v-3a7 7 0 017-7zM12 5v2M3 20h18",
+  // The guest's screen (`D-491`).
+  next: "M9 5l7 7-7 7",
+  sun: "M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  moon: "M20 14.5A8 8 0 119.5 4a6.5 6.500 0 0010.5 10.5z",
 } as const;
 
 export type IconName = keyof typeof PATHS;

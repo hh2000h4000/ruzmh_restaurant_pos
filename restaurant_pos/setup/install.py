@@ -1066,6 +1066,26 @@ CUSTOM_FIELDS = {
 			"description": "While a pairing code is outstanding. Empty once it is used or replaced.",
 			"insert_after": "rpos_paired_by",
 		},
+		# `D-491` — the guest's screen, when it is a device of its own.
+		{
+			"fieldname": "rpos_display_name",
+			"fieldtype": "Data",
+			"label": "Paired Customer Display",
+			"read_only": 1,
+			"no_copy": 1,
+			"description": "The other device that shows the customer their order. It is paired from the till's menu.",
+			"insert_after": "rpos_pairing_expires",
+		},
+		{
+			"fieldname": "rpos_display_token_hash",
+			"fieldtype": "Data",
+			"label": "Customer Display Token Hash",
+			"read_only": 1,
+			"hidden": 1,
+			"no_copy": 1,
+			"search_index": 1,
+			"insert_after": "rpos_display_name",
+		},
 		# Digests, never the values: a stolen database hands over neither a live
 		# code nor a working device token (`manager_pin.lookup_of`).
 		{
@@ -1075,7 +1095,7 @@ CUSTOM_FIELDS = {
 			"read_only": 1,
 			"hidden": 1,
 			"no_copy": 1,
-			"insert_after": "rpos_pairing_expires",
+			"insert_after": "rpos_display_token_hash",
 		},
 		{
 			"fieldname": "rpos_pairing_code_hash",

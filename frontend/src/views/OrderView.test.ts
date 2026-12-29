@@ -18,7 +18,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as orderApi from "@/api/order";
-import type { DisplayState } from "@/composables/useCustomerDisplay";
+import * as customerApi from "@/api/customer";
+import type { DisplayState, GuestPhone } from "@/composables/useCustomerDisplay";
 import { useSessionStore } from "@/stores/session";
 import type { CatalogItem, OrderType, PosSession } from "@/types/session";
 import OrderView from "@/views/OrderView.vue";
@@ -36,14 +37,17 @@ vi.mock("@/api/activity", () => ({ recordView: vi.fn(), listActivity: vi.fn() })
 
 /** Whatever the till pushed to the customer's screen, newest last (`D-202`). */
 const published: DisplayState[] = [];
+/** Plays the guest: a number typed on the screen facing them (`D-491`). */
+let guestTypes: (left: GuestPhone) => void = () => {};
 
 // `BroadcastChannel` is absent in jsdom, so the real publisher would swallow
 // everything and prove nothing about what the till decided to send.
 vi.mock("@/composables/useCustomerDisplay", async (importActual) => ({
   ...(await importActual<typeof import("@/composables/useCustomerDisplay")>()),
-  useCustomerDisplayPublisher: () => ({
-    publish: (state: DisplayState) => published.push(state),
-  }),
+  useCustomerDisplayPublisher: (onPhone: typeof guestTypes) => {
+    guestTypes = onPhone;
+    return { publish: (state: DisplayState) => published.push(state) };
+  },
 }));
 
 // The calls that reach the server are stubbed; everything else in the module
@@ -55,6 +59,12 @@ vi.mock("@/api/order", async (importActual) => ({
   createOrder: vi.fn(),
   getOrder: vi.fn(),
   addItem: vi.fn(),
+  setOrderCustomer: vi.fn(),
+}));
+
+vi.mock("@/api/customer", async (importActual) => ({
+  ...(await importActual<typeof import("@/api/customer")>()),
+  joinCustomer: vi.fn(),
 }));
 
 const totals = {
@@ -293,6 +303,55 @@ describe("what the till tells the customer's screen", () => {
     await open();
 
     expect(published.at(-1)).toMatchObject({ logo: null, message: "", banners: [] });
+  });
+});
+
+/** `D-491` — the number goes on the bill the way the cashier would put it. */
+describe("a guest who types their number on their own screen", () => {
+  async function onABill(customer: string | null = null) {
+    till([dish()], [orderType()]);
+    const bill = { ...totals, order_name: ORDER, order_type: "OT-TAKEAWAY", items: [], customer };
+    vi.mocked(orderApi.getOrder).mockResolvedValue(bill as never);
+    vi.mocked(orderApi.setOrderCustomer).mockResolvedValue({} as never);
+    vi.mocked(customerApi.joinCustomer).mockResolvedValue({ customer: "CUST-1" });
+    const wrapper = await open();
+    await button(wrapper, "جديد").trigger("click");
+    await flushPromises();
+    return published.at(-1)!;
+  }
+
+  it("is put on the bill that was in front of them", async () => {
+    const shown = await onABill();
+    expect(shown.joining).toBe("open");
+    guestTypes({ phone: "0551234567", bill: shown.bill });
+    await flushPromises();
+
+    expect(customerApi.joinCustomer).toHaveBeenCalledWith("0551234567");
+    expect(orderApi.setOrderCustomer).toHaveBeenCalledWith(
+      expect.objectContaining({ order_name: ORDER, customer: "CUST-1" }),
+    );
+  });
+
+  it("changes nothing on another bill, or on one the cashier gave a customer", async () => {
+    await onABill();
+    guestTypes({ phone: "0551234567", bill: "another" });
+
+    const taken = await onABill("CUST-9");
+    expect(taken.joining).toBe("linked");
+    guestTypes({ phone: "0551234567", bill: taken.bill });
+    await flushPromises();
+
+    expect(customerApi.joinCustomer).not.toHaveBeenCalled();
+    expect(orderApi.setOrderCustomer).not.toHaveBeenCalled();
+  });
+
+  it("is told to ask the cashier when it could not be done", async () => {
+    const shown = await onABill();
+    vi.mocked(customerApi.joinCustomer).mockRejectedValueOnce(new Error("down"));
+    guestTypes({ phone: "0551234567", bill: shown.bill });
+    await flushPromises();
+
+    expect(published.at(-1)!.joining).toBe("failed");
   });
 });
 

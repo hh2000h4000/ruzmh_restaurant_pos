@@ -632,7 +632,7 @@ Banners,البنرات الإعلانية
 Banner,بنر
 Seconds per banner,ثواني كل بنر
 How long each banner stays before the next one. Eight seconds is long enough to read a line and short enough to hold a queue's attention.,كم ثانية يبقى كل بنر قبل اللي بعده. ٨ ثواني تكفي عشان ينقرا.
-"Designed images, shown in this order and then round again. While an order is on the screen they take the larger side of it, and on a small screen the order has it alone.",صور جاهزة تتبدل بهذا الترتيب وترجع من أولها. وقت الطلب تاخذ الجزء الأكبر من الشاشة، وعلى الشاشة الصغيرة يطلع الطلب بس.
+"Designed images, shown in this order and then round again. While an order is on the screen they are shown beside it, and on a small screen the order has it alone.",صور جاهزة تتبدل بهذا الترتيب وترجع من أولها. وقت الطلب تظهر على جنبه، وعلى الشاشة الصغيرة يطلع الطلب بس.
 "A designed banner: the offer, its picture and its words, as one image. Uploads public, because the screen facing the room shows it to a guest.",صورة البنر جاهزة بالعرض والكلام اللي فيه.
 "For you, not for the guest: which banner this row is.",اسم للبنر عشان تعرفه، ما يطلع للزبون.
 "Your own words, in your own language — an offer, the wifi password, opening hours. Left empty, the screen shows the name, the clock and a welcome.",اكتب اللي تبيه: عرض، أو باسورد الواي فاي، أو أوقات الدوام. إذا تركتها فاضية تطلع الشاشة اسم المطعم والساعة وترحيب.
@@ -1931,3 +1931,9 @@ Retail Shop,محل تجاري
 {0} has sold as a restaurant device. Add a new device for the shop.,{0} باع قبل كجهاز مطعم. أضف جهاز جديد للمحل.
 The drawer of {0} is open. Close it before changing Used For.,درج {0} مفتوح. أقفله قبل ما تغيّر نوع النشاط.
 {0} is required on this device.,{0} مطلوب على هذا الجهاز.
+Paired Customer Display,شاشة العميل المرتبطة,POS Profile
+The other device that shows the customer their order. It is paired from the till's menu.,الجهاز الثاني اللي يعرض للعميل طلبه. يرتبط من قائمة شاشة الكاشير.
+Customer Display Token Hash,بصمة رمز شاشة العميل,POS Profile
+This customer display is not paired. Get a new code from the till.,شاشة العميل هذي غير مرتبطة. خذ رمزاً جديداً من شاشة الكاشير.
+This is too large for the customer display.,المحتوى أكبر من اللي تعرضه شاشة العميل.
+Enter a mobile number that starts with 05.,اكتب رقم جوال يبدأ بـ 05.

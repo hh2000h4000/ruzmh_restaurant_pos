@@ -323,16 +323,31 @@ class TestTheTillCanSeeIt(ReturnTestBase):
 		row = next(entry for entry in closed if entry["name"] == order.name)
 		self.assertGreater(row["returned_amount"], 0)
 
-	def test_the_returned_view_shows_only_refunded_bills(self):
+	def test_the_closed_tab_holds_the_bill_and_its_refund(self):
+		"""`D-490` — a refund is a closed transaction: both rows, in one tab.
+
+		And the bill says exactly what its refund's own row says, or the till
+		could not tell a bill returned whole from one returned in part.
+		"""
 		from restaurant_pos.api import order as order_api
 
-		kept = self._paid()
-		refunded = self._paid(qty=2)
-		service.create_return(refunded, items=[{"row": self._row(refunded), "qty": 1}], reason_code=REASON)
+		refunded = self._paid()
+		service.create_return(refunded, items=[{"row": self._row(refunded), "qty": 2}], reason_code=REASON)
 
-		names = [row["name"] for row in order_api.list_orders(self.profile, view="returned")]
-		self.assertIn(refunded.name, names)
-		self.assertNotIn(kept.name, names)
+		rows = [
+			row for row in order_api.list_orders(self.profile, view="closed") if row["name"] == refunded.name
+		]
+		bill = next(row for row in rows if not row.get("is_return"))
+		refund = next(row for row in rows if row.get("is_return"))
+		self.assertEqual(len(rows), 2)
+		self.assertEqual(bill["returned_amount"], -refund["total_amount"])
+		self.assertEqual(bill["returned_amount"], bill["total_amount"])
+
+	def test_there_is_no_returns_tab(self):
+		from restaurant_pos.api import order as order_api
+
+		with self.assertRaises(frappe.ValidationError):
+			order_api.list_orders(self.profile, view="returned")
 
 
 class TestTheShiftGate(ReturnTestBase):
@@ -408,10 +423,10 @@ class TestAReturnIsADocumentOfItsOwn(ReturnTestBase):
 		)
 
 
-class TestTheReturnsTabListsTheReturns(ReturnTestBase):
+class TestEachRefundIsARowOfItsOwn(ReturnTestBase):
 	"""What the user reported twice: a refund the till shows as a note (`D-143`).
 
-	The tab listed the **bills** money had gone back out of, with the refunds
+	The till listed the **bills** money had gone back out of, with the refunds
 	summed into one figure per bill. So a bill refunded twice looked like one
 	event, and there was no row belonging to a particular credit note — nothing
 	to reprint from, and nothing to check a drawer against.
@@ -420,7 +435,7 @@ class TestTheReturnsTabListsTheReturns(ReturnTestBase):
 	def _returns(self):
 		from restaurant_pos.api.order import list_orders
 
-		return list_orders(self.profile, view="returned")
+		return [row for row in list_orders(self.profile, view="closed") if row.get("is_return")]
 
 	def test_two_refunds_on_one_bill_are_two_rows(self):
 		order = self._paid(qty=2)
@@ -452,7 +467,7 @@ class TestTheReturnsTabListsTheReturns(ReturnTestBase):
 		self.assertEqual(mine["returns_daily_number"], order.daily_number)
 		self.assertNotEqual(mine["daily_number"], order.daily_number)
 
-	def test_a_bill_with_nothing_returned_is_not_in_the_tab(self):
+	def test_a_bill_with_nothing_returned_has_no_refund_row(self):
 		order = self._paid()
 
 		self.assertNotIn(order.name, [entry["name"] for entry in self._returns()])

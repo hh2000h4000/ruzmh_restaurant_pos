@@ -25,7 +25,7 @@ import frappe.sessions
 from frappe import _
 from frappe.utils import cint, flt, now_datetime
 
-from restaurant_pos.utils import addons, agent_install, combos, device
+from restaurant_pos.utils import addons, agent_install, combos, customer_display, device
 from restaurant_pos.utils import theme as theme_service
 from restaurant_pos.utils import totals as totals_service
 from restaurant_pos.utils.gift_card import is_gift_card_method
@@ -192,7 +192,7 @@ def load_pos_session(pos_profile: str, device_token: str | None = None) -> dict:
 		# `FR-13.1` — what the screen facing the room shows. The logo travels in
 		# `theme`; the sentence and the banners are the restaurant's own
 		# (`D-202`, `D-203`).
-		"customer_display": _customer_display(),
+		"customer_display": _customer_display(pos_profile),
 		# `D-415` — whether this till draws its own paper, and where its agent is.
 		"printing": _printing(pos_profile),
 		"lang": _lang(),
@@ -669,7 +669,7 @@ def _item_groups() -> list[dict]:
 	return groups
 
 
-def _customer_display() -> dict:
+def _customer_display(pos_profile: str) -> dict:
 	"""What the screen facing the room shows (`FR-13.1`, `D-203`).
 
 	Shipped with the menu because that window loads no session of its own — the
@@ -683,6 +683,8 @@ def _customer_display() -> dict:
 	settings = frappe.get_cached_doc("Restaurant POS Settings")
 	return {
 		"message": settings.idle_message or None,
+		# `D-491` — a screen on another device: the till sends it the bill only then.
+		"paired": bool(customer_display.channel_of(frappe.get_cached_doc("POS Profile", pos_profile))),
 		"seconds": cint(settings.banner_seconds) or DEFAULT_BANNER_SECONDS,
 		"banners": [row.image for row in settings.banners if row.is_active and row.image],
 	}

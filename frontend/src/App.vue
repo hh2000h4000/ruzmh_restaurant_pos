@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, watch } from "vue";
+import { onUnmounted, watch } from "vue";
 import { useRouter } from "vue-router";
 
 import ReceiptProblem from "@/components/ReceiptProblem.vue";
@@ -57,7 +57,16 @@ watch(
   },
 );
 
-onMounted(connection.start);
+// Not on the guest's screen: it has nobody to sign in, no queue to send and nothing
+// to say about either — and a lost session there showed the room a sign-in pad (`D-491`).
+watch(
+  () => router.currentRoute.value.name,
+  (screen) => {
+    if (screen === "customer-display") connection.stop();
+    else if (screen) connection.start();
+  },
+  { immediate: true },
+);
 onUnmounted(connection.stop);
 </script>
 

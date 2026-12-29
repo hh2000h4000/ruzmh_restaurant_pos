@@ -110,21 +110,6 @@ export interface LoyaltyOnBill {
 }
 
 /**
- * The bill before VAT, for every screen that lists the tax under it.
- *
- * VAT here is inclusive (`D-091`), so `subtotal` already holds the tax, and
- * printing it over the tax and the total read `25.00 + 3.26 = 25.00` — true,
- * and a till that cannot add up. Derived from the total instead, the column
- * sums whichever way the branch charges tax. The guest's screen did this first
- * (`D-162`); the till's own panel follows (`D-371`), from here, so the two
- * cannot disagree (§5.5).
- */
-export function beforeTaxOn(bill: { total_amount: number; tax_amount: number } | null): number {
-  if (!bill) return 0;
-  return Math.round((bill.total_amount - bill.tax_amount) * 100) / 100;
-}
-
-/**
  * The two reductions, told apart — for every screen that shows a total.
  *
  * The server folds both into `discount_amount` so the tax is worked out once,
@@ -370,16 +355,14 @@ export interface ModifierChoice {
 /**
  * Which orders the pane is asking for (06 Screen 3).
  *
- * `returned` is the day's refunds, one row per credit note (`D-143`). It used to
- * list the *bills* money had gone back out of, on the reasoning that a credit
- * note is not an order — sound, and answering the wrong question: these history
- * tabs are the day's transactions, and a refund is one of them.
+ * `closed` is the day's closed transactions: its paid bills, and its refunds as
+ * one row per credit note (`D-143`, `D-490`).
  *
  * **Every one of these is a status, and a bill's age is not one** (`D-168`).
  * `open` holds today's floor; bills carried from a day that has closed are asked
  * for *inside* it — a carried bill is an open bill.
  */
-export type OrderView = "open" | "closed" | "returned" | "all";
+export type OrderView = "open" | "closed" | "all";
 
 /** Branch-wide, not terminal-wide — see the docstring on the endpoint. */
 export function listOrders(

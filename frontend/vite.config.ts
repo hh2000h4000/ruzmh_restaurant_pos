@@ -55,7 +55,9 @@ const WWW_PAGE = resolve(__dirname, "../restaurant_pos/www/restaurant-pos.html")
 const HEAD_INJECTION = [
   '  <script>window.csrf_token = "{{ frappe.session.csrf_token or "" }}";</script>',
   '  <link rel="manifest" href="/rpos-manifest.json">',
-  '  <link rel="icon" href="/rpos-icon.svg" type="image/svg+xml">',
+  '  <link rel="icon" href="/assets/restaurant_pos/images/rpos-logo.svg" type="image/svg+xml">',
+  // An iPad draws its Home Screen icon from a PNG (D-500).
+  '  <link rel="apple-touch-icon" href="/assets/restaurant_pos/images/rpos-icon-180.png">',
   '  <meta name="theme-color" content="#2563eb">',
   "  ",
 ].join("\n");
@@ -111,7 +113,8 @@ function buildServiceWorker(files: string[]): string {
     throw new Error("The bundle emitted no js or css; the service worker would cache nothing.");
   }
 
-  // The manifest and the icon are served from `www/`, not from the bundle, so
+  // The manifest and the icons are served from outside the bundle — the icons from
+  // `public/images/`: Frappe answers an SVG in `www/` with its own path (D-500) — so
   // the build does not know them — but an installed terminal that opens offline
   // should still have its own name and mark (D-079). Both are tiny.
   //
@@ -127,7 +130,9 @@ function buildServiceWorker(files: string[]): string {
     ...files.map((file) => ASSET_BASE + file),
     ...fonts,
     "/rpos-manifest.json",
-    "/rpos-icon.svg",
+    "/assets/restaurant_pos/images/rpos-logo.svg",
+    "/assets/restaurant_pos/images/rpos-icon-180.png",
+    "/assets/restaurant_pos/images/rpos-icon-512.png",
   ].sort();
 
   return (

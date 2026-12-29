@@ -1,6 +1,6 @@
 {
-  "name": "RPOS — نقاط البيع",
-  "short_name": "RPOS",
+  "name": "Ruzmh POS",
+  "short_name": "Ruzmh POS",
   "description": "شاشة الكاشير — مطاعم",
   "id": "/restaurant-pos",
   "start_url": "/restaurant-pos",
@@ -13,9 +13,21 @@
   "theme_color": "#2563eb",
   "icons": [
     {
-      "src": "/rpos-icon.svg",
+      "src": "/assets/restaurant_pos/images/rpos-logo.svg",
       "sizes": "any",
       "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/restaurant_pos/images/rpos-icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/restaurant_pos/images/rpos-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

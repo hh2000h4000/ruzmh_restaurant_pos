@@ -176,7 +176,7 @@ export const messages = {
 
   // Device setup
   "pay.tendersCleared": "The amount due changed, so what was received was cleared. Take it again.",
-  "setup.build": "Version {when}",
+  "setup.build": "Version {version} · {when}",
   "setup.signInFirst": "Sign in first, then try again.",
   "setup.title": "Device setup",
   "setup.hint": "Type the pairing code the manager issued on this terminal. Asked once.",

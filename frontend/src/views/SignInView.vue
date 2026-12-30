@@ -31,6 +31,7 @@ const pin = ref("");
 // sign-in trail is worth scoping even then.
 const posProfile = computed(() => session.profile?.name ?? pairedDevice()?.posProfile ?? null);
 const build = __RPOS_BUILD__;
+const version = __RPOS_VERSION__;
 
 /**
  * Whether this browser has promised not to delete the till's data (`D-228`).
@@ -166,7 +167,7 @@ async function punch(): Promise<void> {
           opening devtools.
         -->
         <p class="mt-2 text-xs text-muted/70">
-          {{ t("setup.build", { when: `${dateOnly(build)} ${timeOnly(build)}` }) }}
+          {{ t("setup.build", { version, when: `${dateOnly(build)} ${timeOnly(build)}` }) }}
         </p>
         <p
           v-if="storageSafe === false"

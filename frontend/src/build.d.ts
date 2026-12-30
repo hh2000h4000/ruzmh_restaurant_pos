@@ -6,3 +6,6 @@
  * that answer, printed under the logo on the sign-in view (`D-100`).
  */
 declare const __RPOS_BUILD__: string;
+
+/** The app's version, from `restaurant_pos/__init__.py` (`D-504`). */
+declare const __RPOS_VERSION__: string;

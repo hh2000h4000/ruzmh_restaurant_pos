@@ -162,7 +162,7 @@ const messages: Catalogue["messages"] = {
 
   // Device setup
   "pay.tendersCleared": "تغيّر المبلغ المطلوب، فانمسح المستلم. استلمه من جديد.",
-  "setup.build": "إصدار {when}",
+  "setup.build": "إصدار {version} · {when}",
   "setup.signInFirst": "سجّل الدخول أولاً، ثم أعد المحاولة.",
   "setup.title": "تهيئة الجهاز",
   "setup.hint": "اكتب رمز الربط اللي طلعه لك المدير من ملف جهاز الكاشير. يُسأل مرة وحدة بس.",

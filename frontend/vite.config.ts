@@ -14,6 +14,14 @@ const OUT_DIR = resolve(__dirname, "../restaurant_pos/public/frontend");
 /** Self-hosted faces, copied verbatim by Vite and precached by the worker. */
 const FONT_DIR = resolve(__dirname, "public/fonts");
 
+/** The app's version, written in one place: Frappe reads this file too (D-504). */
+const VERSION = /__version__ = "([^"]+)"/.exec(
+  readFileSync(resolve(__dirname, "../restaurant_pos/__init__.py"), "utf-8"),
+)?.[1];
+if (!VERSION) {
+  throw new Error("restaurant_pos/__init__.py has no __version__; the till could not say which it runs.");
+}
+
 /** The Jinja page Frappe renders at /restaurant-pos. */
 const WWW_PAGE = resolve(__dirname, "../restaurant_pos/www/restaurant-pos.html");
 
@@ -161,6 +169,7 @@ export default defineConfig({
    */
   define: {
     __RPOS_BUILD__: JSON.stringify(new Date().toISOString()),
+    __RPOS_VERSION__: JSON.stringify(VERSION),
   },
   plugins: [vue(), publishToFrappe()],
   resolve: {

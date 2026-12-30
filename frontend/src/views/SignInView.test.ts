@@ -287,3 +287,10 @@ describe("where the punch leads", () => {
     expect(screen.text()).toContain("You are already clocked in.");
   });
 });
+
+describe("which version this till runs (`D-504`)", () => {
+  it("says its number", () => {
+    setActivePinia(createPinia());
+    expect(welcome({}).text()).toContain("1.2.3");
+  });
+});

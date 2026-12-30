@@ -13,7 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from restaurant_pos.utils import cash_movement, idempotency, printing
+from restaurant_pos.utils import cash_movement, idempotency, printing, reporting
 from restaurant_pos.utils import shift as service
 from restaurant_pos.utils.deadlock import retried
 
@@ -73,13 +73,22 @@ def print_till_report(opening_entry: str, queue_id: str | None = None) -> dict:
 	# Read first, which checks the branch as the summary endpoint does — the
 	# figures on the paper are the ones the screen may show this person.
 	service.summarise_till(opening_entry)
-	pos_profile = frappe.db.get_value("POS Opening Entry", opening_entry, "pos_profile")
+	pos_profile, status = frappe.db.get_value("POS Opening Entry", opening_entry, ["pos_profile", "status"])
+	# Its Z came out when it was closed. A second one is the manager's to ask for,
+	# from the report, and no cashier's (`D-502`).
+	if status != "Open":
+		reporting.assert_may_read("Shift Sales")
 	if not printing.receipt_printer(pos_profile):
 		frappe.throw(_("No printer is linked to this terminal, so nothing can be printed."))
 
 	printing.enqueue_print("print_shift_report", pos_profile=pos_profile, opening_entry=opening_entry)
 
-	result = {"opening_entry": opening_entry, "queued": True}
+	result = {
+		"opening_entry": opening_entry,
+		"queued": True,
+		# Asked for from anywhere, and the paper comes out at the till.
+		"message": _("Sent to the printer of {0}.").format(pos_profile),
+	}
 	idempotency.remember(
 		queue_id,
 		"print_till_report",

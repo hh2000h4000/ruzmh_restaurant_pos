@@ -197,6 +197,30 @@
    "collapsible": 1,
    "indent": 0,
    "keep_closed": 0,
+   "label": "Sales Analysis",
+   "link_to": "Sales Analysis",
+   "link_type": "Report",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Shift Sales",
+   "link_to": "Shift Sales",
+   "link_type": "Report",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "indent": 0,
+   "keep_closed": 0,
    "label": "Drawer Variances",
    "link_to": "Drawer Variances",
    "link_type": "Report",
@@ -349,7 +373,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-27 12:00:00.000000",
+ "modified": "2026-12-30 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "POS Reports",

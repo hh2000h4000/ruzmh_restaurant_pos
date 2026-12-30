@@ -137,6 +137,7 @@ class TestTheList(CatalogTestBase):
 				*lines, total = _report(spec["report"], from_date=add_days(today(), -30)) or [None]
 				if total is None:  # nothing of its kind was sold
 					continue
+				lines = [line for line in lines if not line.get("subtotal")]
 				self.assertTrue(lines)
 				for field in ("bills", "total", "amount", "net"):
 					if field in total and field in lines[0]:

@@ -29,7 +29,12 @@ import frappe
 from frappe import _
 from frappe.utils import flt, get_datetime, get_time
 
-from restaurant_pos.restaurant_pos.report.daily_sales.daily_sales import money_of
+from restaurant_pos.restaurant_pos.report.daily_sales.daily_sales import (
+	add_sale,
+	finish,
+	money_columns,
+	money_of,
+)
 from restaurant_pos.utils import reporting
 from restaurant_pos.utils.bulk import get_all_in
 from restaurant_pos.utils.sale_doc import SALE
@@ -56,8 +61,7 @@ def execute(filters=None):
 
 		closed = get_datetime(order.closed_at)
 		row = rows[(closed.hour * 60 + closed.minute) // slot * slot]
-		row["bills"] += 1
-		row["total"] += reporting.billed(taken)
+		add_sale(row, taken)
 
 	for refund in _refunds(filters, period):
 		paid_out = get_time(refund.posting_time)
@@ -67,10 +71,7 @@ def execute(filters=None):
 
 	listed = list(rows.values())
 	for row in listed:
-		row["total"] = flt(row["total"], 2)
-		row["returns"] = flt(row["returns"], 2)
-		row["net"] = flt(row["total"] - row["returns"], 2)
-		row["average"] = flt(row["total"] / row["bills"], 2) if row["bills"] else 0.0
+		finish(row)
 	takings = sum(row["net"] for row in listed)
 	for row in listed:
 		row["share"] = flt(row["net"] / takings * 100, 2) if takings else 0.0
@@ -90,20 +91,11 @@ def _refunds(filters, period: reporting.Period) -> list:
 
 def _total(rows: list[dict]) -> dict:
 	"""Its own, because Frappe's total row would add up the averages (`D-244`)."""
-	bills = sum(row["bills"] for row in rows)
-	total = flt(sum(row["total"] for row in rows), 2)
-	returns = flt(sum(row["returns"] for row in rows), 2)
-
-	return {
-		"slot": _("Period Total"),
-		"bills": bills,
-		"total": total,
-		"returns_count": sum(row["returns_count"] for row in rows),
-		"returns": returns,
-		"net": flt(total - returns, 2),
-		"average": flt(total / bills, 2) if bills else 0.0,
-		"share": flt(sum(row["share"] for row in rows), 2),
-	}
+	total = {"slot": _("Period Total")}
+	for field in ("bills", "sales", "tax", "total", "returns_count", "returns", "share"):
+		total[field] = flt(sum(row[field] for row in rows), 2)
+	finish(total)
+	return total
 
 
 def _slot(filters) -> int:
@@ -118,6 +110,8 @@ def _slot_row(start: int, slot: int) -> dict:
 	return {
 		"slot": f"{start // 60:02d}:{start % 60:02d} - {end // 60 % 24:02d}:{end % 60:02d}",
 		"bills": 0,
+		"sales": 0.0,
+		"tax": 0.0,
 		"total": 0.0,
 		"returns_count": 0,
 		"returns": 0.0,
@@ -128,7 +122,7 @@ def _columns() -> list[dict]:
 	return [
 		{"fieldname": "slot", "label": _("Time Slot"), "fieldtype": "Data", "width": 140},
 		{"fieldname": "bills", "label": _("Bills"), "fieldtype": "Int", "width": 100},
-		{"fieldname": "total", "label": _("Total Taken"), "fieldtype": "Currency", "width": 140},
+		*money_columns(),
 		{"fieldname": "returns_count", "label": _("Number of Returns"), "fieldtype": "Int", "width": 110},
 		{"fieldname": "returns", "label": _("Refunded"), "fieldtype": "Currency", "width": 120},
 		{"fieldname": "net", "label": _("Net"), "fieldtype": "Currency", "width": 120},

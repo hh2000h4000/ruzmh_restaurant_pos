@@ -140,15 +140,22 @@ def _total(rows: list[dict]) -> dict:
 	return total
 
 
+def money_columns() -> list[dict]:
+	"""What `add_sale` and `finish` work out: before VAT, the VAT, and what was taken."""
+	return [
+		{"fieldname": "sales", "label": _("Sales (excl. VAT)"), "fieldtype": "Currency", "width": 150},
+		{"fieldname": "tax", "label": _("VAT"), "fieldtype": "Currency", "width": 120},
+		{"fieldname": "rounding", "label": _("Rounding Difference"), "fieldtype": "Currency", "width": 110},
+		{"fieldname": "total", "label": _("Total Taken"), "fieldtype": "Currency", "width": 140},
+	]
+
+
 def _columns() -> list[dict]:
 	return [
 		{"fieldname": "day", "label": _("Day"), "fieldtype": "Date", "width": 110},
 		{"fieldname": "weekday", "label": _("Weekday"), "fieldtype": "Data", "width": 100},
 		{"fieldname": "bills", "label": _("Bills"), "fieldtype": "Int", "width": 90},
-		{"fieldname": "sales", "label": _("Sales (excl. VAT)"), "fieldtype": "Currency", "width": 150},
-		{"fieldname": "tax", "label": _("VAT"), "fieldtype": "Currency", "width": 120},
-		{"fieldname": "rounding", "label": _("Rounding Difference"), "fieldtype": "Currency", "width": 110},
-		{"fieldname": "total", "label": _("Total Taken"), "fieldtype": "Currency", "width": 140},
+		*money_columns(),
 		{"fieldname": "returns_count", "label": _("Number of Returns"), "fieldtype": "Int", "width": 110},
 		{"fieldname": "returns", "label": _("Refunded"), "fieldtype": "Currency", "width": 130},
 		{"fieldname": "net", "label": _("Net"), "fieldtype": "Currency", "width": 140},

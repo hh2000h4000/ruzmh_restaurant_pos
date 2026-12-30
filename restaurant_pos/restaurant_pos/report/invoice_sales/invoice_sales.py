@@ -92,8 +92,10 @@ def _bills(orders: list, credits: list[str]) -> dict[str, dict]:
 				"posting_date",
 				"posting_time",
 				"owner",
+				"creation",
 				"pos_profile",
 				"customer",
+				"customer_name",
 				"net_total",
 				"total_taxes_and_charges",
 				"grand_total",
@@ -139,6 +141,10 @@ def _bills(orders: list, credits: list[str]) -> dict[str, dict]:
 			"till": invoice.pos_profile or order.pos_profile,
 			"cashier": names_of.get(cashier, cashier),
 			"customer": invoice.customer,
+			"customer_name": invoice.customer_name,
+			# Whose drawer it went through, and when: `shift.drawer_finder` asks.
+			"user": cashier,
+			"settled_at": invoice.creation if invoice.is_return else order.closed_at,
 			"sales": flt(invoice.net_total, 2),
 			"tax": flt(invoice.total_taxes_and_charges, 2),
 			"rounding": flt(

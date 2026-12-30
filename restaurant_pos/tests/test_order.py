@@ -215,6 +215,40 @@ class OrderTestBase(RPOSTestCase):
 			**kwargs,
 		)
 
+	def _tax_the_terminal(self, template: str | None) -> None:
+		frappe.db.set_value("POS Profile", self.profile, "taxes_and_charges", template)
+		frappe.clear_document_cache("POS Profile", self.profile)
+
+	def _charge_vat(self) -> None:
+		"""15% on top of the price, for this test: the test terminal charges none by itself."""
+		company, ours = frappe.db.get_value("POS Profile", self.profile, ["company", "taxes_and_charges"])
+		title = "RPOS Test VAT On Top"
+		template = frappe.db.get_value(
+			"Sales Taxes and Charges Template", {"title": title, "company": company}
+		) or (
+			frappe.get_doc(
+				{
+					"doctype": "Sales Taxes and Charges Template",
+					"title": title,
+					"company": company,
+					"taxes": [
+						{
+							"charge_type": "On Net Total",
+							"account_head": frappe.db.get_value(
+								"Account", {"company": company, "account_type": "Tax", "is_group": 0}
+							),
+							"description": "VAT 15%",
+							"rate": 15,
+						}
+					],
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
+		self.addCleanup(self._tax_the_terminal, ours)
+		self._tax_the_terminal(template)
+
 
 class TestOrderCreation(OrderTestBase):
 	def test_a_new_order_starts_as_draft(self):

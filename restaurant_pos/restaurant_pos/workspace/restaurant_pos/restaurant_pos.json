@@ -574,7 +574,7 @@
    "dependencies": "",
    "hidden": 0,
    "is_query_report": 0,
-   "link_count": 24,
+   "link_count": 26,
    "onboard": 0,
    "label": "Reports",
    "icon": "rpos-chart",
@@ -698,6 +698,28 @@
    "onboard": 0,
    "label": "Guests and Tables",
    "link_to": "Guests and Tables",
+   "link_type": "Report",
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "link_count": 0,
+   "onboard": 0,
+   "label": "Sales Analysis",
+   "link_to": "Sales Analysis",
+   "link_type": "Report",
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "link_count": 0,
+   "onboard": 0,
+   "label": "Shift Sales",
+   "link_to": "Shift Sales",
    "link_type": "Report",
    "type": "Link"
   },
@@ -888,7 +910,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-27 12:00:00.000000",
+ "modified": "2026-12-30 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "Restaurant POS",

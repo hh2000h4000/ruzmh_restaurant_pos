@@ -629,7 +629,7 @@ def _booked_totals(entry) -> dict:
 	invoices, before any rounding, exactly as `make_closing_entry_from_opening`
 	fills these fields.
 	"""
-	orders, refunds = _settled_by(entry)
+	orders, refunds = settled_by(entry)
 	names = [row.sales_invoice for row in orders if row.status == "closed" and row.sales_invoice] + refunds
 	booked = {"grand_total": 0.0, "net_total": 0.0, "total_taxes_and_charges": 0.0, "total_quantity": 0.0}
 	if not names:
@@ -688,7 +688,7 @@ def summarise_till(opening_entry: str) -> dict:
 	# day, so it still holds when the entry predates the shift link.
 	validate_branch_access(day.branch if day else _profile(entry.pos_profile).branch)
 
-	orders, refunds = _settled_by(entry)
+	orders, refunds = settled_by(entry)
 
 	opening = {row.mode_of_payment: flt(row.opening_amount) for row in entry.balance_details}
 	report = _report(
@@ -708,7 +708,7 @@ def summarise_till(opening_entry: str) -> dict:
 	return report
 
 
-def _settled_by(entry) -> tuple[list, list[str]]:
+def settled_by(entry) -> tuple[list, list[str]]:
 	"""The bills one drawer settled, and the refunds paid out of it."""
 	# **What this drawer settled, not what was opened while it stood** (`D-188`).
 	#
@@ -736,6 +736,41 @@ def _settled_by(entry) -> tuple[list, list[str]]:
 	orders = _ended_in(period, pos_profile=entry.pos_profile, **({} if shared else {"cashier": entry.user}))
 	refunds = _refunds_in(period, pos_profile=entry.pos_profile, **({} if shared else {"owner": entry.user}))
 	return orders, refunds
+
+
+def drawer_finder(first, last):
+	"""`settled_by` asked the other way round: which drawer did this bill go through?
+
+	Returns ``find(till, user, at)``. For a report that walks thousands of bills:
+	the drawers standing between the two moments are read once.
+	"""
+	ends = {
+		row.pos_opening_entry: row.period_end_date
+		for row in frappe.get_all(
+			"POS Closing Entry",
+			filters={"docstatus": 1, "period_end_date": (">=", first)},
+			fields=["pos_opening_entry", "period_end_date"],
+		)
+	}
+	drawers: dict[str, list] = {}
+	for entry in frappe.get_all(
+		"POS Opening Entry",
+		filters={"docstatus": 1, "period_start_date": ("<=", last)},
+		or_filters={"status": "Open", "name": ("in", list(ends) or [""])},
+		fields=["name", "user", "pos_profile", "period_start_date"],
+		order_by="period_start_date asc",
+	):
+		entry.end = ends.get(entry.name) or now_datetime()
+		drawers.setdefault(entry.pos_profile, []).append(entry)
+	shared = {till: _profile(till).branch_shift_type == "single" for till in drawers}
+
+	def find(till: str, user: str, at) -> str | None:
+		for entry in drawers.get(till, ()):
+			if entry.period_start_date <= at <= entry.end and (shared[till] or entry.user == user):
+				return entry.name
+		return None
+
+	return find
 
 
 def _movements_of(opening_entry: str) -> list[dict]:

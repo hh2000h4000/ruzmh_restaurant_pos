@@ -118,6 +118,26 @@ class TestWhatSold(PaymentTestBase):
 		self.assertAlmostEqual(_delta(before, _row())["amount"], invoice.items[0].net_amount, places=2)
 
 
+class TestTheVat(PaymentTestBase):
+	def test_the_dishes_vat_adds_up_to_the_bill_s_whichever_way_they_are_listed(self):
+		self._charge_vat()
+
+		def total(**more) -> dict:
+			rows = report.execute({"from_date": today(), "to_date": today(), **more})[1]
+			return rows[-1] if rows else {"amount": 0.0, "tax": 0.0, "with_tax": 0.0}
+
+		before = total()
+		order = self._payable_order(qty=3)
+		self._pay(order)
+		charged = frappe.db.get_value(SALE, order.sales_invoice, "total_taxes_and_charges")
+		after = total()
+		self.assertGreater(charged, 0)
+		self.assertAlmostEqual(after["tax"] - before["tax"], charged, places=2)
+		self.assertAlmostEqual(after["with_tax"], after["amount"] + after["tax"], places=2)
+		for way in ({"group_by_item_group": 1}, {"combos_as_meals": 1}):
+			self.assertAlmostEqual(total(**way)["tax"], after["tax"], delta=0.02)
+
+
 class TestTheWindowAndTheScope(PaymentTestBase):
 	def test_a_bill_settled_today_is_not_in_last_week_s_figures(self):
 		window = {"from_date": add_days(today(), -10), "to_date": add_days(today(), -5)}

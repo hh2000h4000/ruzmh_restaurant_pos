@@ -151,6 +151,16 @@ class TestTheHour(PaymentTestBase):
 
 		self.assertEqual(_slot_row()["bills"] - before["bills"], 1)
 
+	def test_the_hours_carry_the_day_s_money_before_vat_and_with_it(self):
+		self._charge_vat()
+		self._pay(self._payable_order(qty=2))
+
+		window = {"from_date": today(), "to_date": today()}
+		by_hour, by_day = hourly.execute(window)[1][-1], daily.execute(window)[1][-1]
+		self.assertGreater(by_hour["tax"], 0)
+		for figure in ("bills", "sales", "tax", "rounding", "total", "returns", "net"):
+			self.assertAlmostEqual(by_hour[figure], by_day[figure], places=2, msg=figure)
+
 	def test_every_slot_of_the_day_is_listed_even_the_quiet_ones(self):
 		"""`D-074` — a gap is the answer to "when is nobody here"."""
 		for minutes, expected in ((60, 24), (30, 48), (15, 96)):

@@ -10,7 +10,9 @@ was on invoice 412", not "what does this restaurant sell". The question here is
 the other one: one row per dish, ranked, with its share of the takings. Foodics
 calls it the product mix and it is the first screen a restaurant owner opens.
 
-**Amounts exclude VAT.** `net_amount` is the ex-tax figure whether the branch
+**Before VAT, the VAT, and with it** (`D-502`): each line's VAT is the one ERPNext
+wrote on the bill, never worked out again. **Cost and share are of the figure
+before VAT.** `net_amount` is the ex-tax figure whether the branch
 prices tax-inclusive (`D-091`) or not, so the same column means the same thing
 across branches, and it is the number a food cost is compared against.
 
@@ -103,7 +105,16 @@ def _total(rows: list[dict], heading: str, *, costed: bool) -> dict:
 	Here rather than in Frappe's total row, which adds percentages up. The screen
 	was put right in the browser, and the Excel file still read 2242% margin.
 	"""
-	figures = ("qty", "returned_qty", "net_qty", "combo_qty", "amount", *(("cost",) if costed else ()))
+	figures = (
+		"qty",
+		"returned_qty",
+		"net_qty",
+		"combo_qty",
+		"amount",
+		"tax",
+		"with_tax",
+		*(("cost",) if costed else ()),
+	)
 	# Quoted, which is how Frappe is told that a link column holds plain words.
 	total = {heading: f"'{_('Period Total')}'", "share": 100.0} | {
 		figure: flt(sum(row[figure] for row in rows), 2) for figure in figures
@@ -139,6 +150,7 @@ def _lines_of(invoices: list[str], item_group: str | None) -> list[frappe._dict]
 			"rpos_order_item",
 			"qty",
 			"stock_qty",
+			"price_list_rate",
 			"net_amount",
 			"warehouse",
 			# Stamped by the posting that took the line from the warehouse
@@ -147,6 +159,13 @@ def _lines_of(invoices: list[str], item_group: str | None) -> list[frappe._dict]
 			WASTED,
 		],
 	)
+	vat: dict[str, float] = {}
+	for part in get_all_in(
+		"Item Wise Tax Detail",
+		filters={"parenttype": SALE, "parent": ("in", invoices)},
+		fields=["item_row", "amount"],
+	):
+		vat[part.item_row] = vat.get(part.item_row, 0.0) + flt(part.amount)
 	posted = _with_their_cost_written(invoices)
 	recipe_rows = get_all_in(
 		"Packed Item",
@@ -160,6 +179,7 @@ def _lines_of(invoices: list[str], item_group: str | None) -> list[frappe._dict]
 
 	recipes = _recipe_costs(recipe_rows)
 	for line in lines:
+		line.vat = vat.get(line.name, 0.0)
 		line.posted = line.parent in posted
 		if not line.posted:
 			line.incoming_rate = expected(line.item_code, line.warehouse)
@@ -265,6 +285,7 @@ def _tally(sold: list, returned: list, *, by_group: bool, meals: bool = False) -
 				"returned_qty": 0.0,
 				"net_qty": 0.0,
 				"amount": 0.0,
+				"tax": 0.0,
 				"cost": 0.0,
 				"uncosted_qty": 0.0,
 				"short_costed_qty": 0.0,
@@ -280,6 +301,7 @@ def _tally(sold: list, returned: list, *, by_group: bool, meals: bool = False) -
 		row = row_for(line)
 		row["qty"] += flt(line.qty)
 		row["amount"] += flt(line.net_amount)
+		row["tax"] += flt(line.vat)
 		if line.get("rpos_combo"):
 			row["combo_qty"] += flt(line.qty)
 		_add_cost(row, line)
@@ -290,11 +312,14 @@ def _tally(sold: list, returned: list, *, by_group: bool, meals: bool = False) -
 		row = row_for(line)
 		row["returned_qty"] += abs(flt(line.qty))
 		row["amount"] += flt(line.net_amount)
+		row["tax"] += flt(line.vat)
 		_add_cost(row, line)
 
 	for row in rows.values():
 		row["net_qty"] = row["qty"] - row["returned_qty"]
 		row["amount"] = flt(row["amount"], 2)
+		row["tax"] = flt(row["tax"], 2)
+		row["with_tax"] = flt(row["amount"] + row["tax"], 2)
 
 	return list(rows.values())
 
@@ -323,6 +348,7 @@ def _as_meals(lines: list) -> list:
 				item_group=combo.item_group,
 				qty=flt(line.qty),
 				net_amount=0.0,
+				vat=0.0,
 				recipe_cost=0.0,
 				recipe_short=False,
 				# One bill, one posting: its lines are all posted or none is.
@@ -330,6 +356,7 @@ def _as_meals(lines: list) -> list:
 			)
 			kept.append(meal)
 		meal.net_amount += flt(line.net_amount)
+		meal.vat += flt(line.vat)
 		cost = frappe._dict(cost=0.0, uncosted_qty=0.0, short_costed_qty=0.0, expected_qty=0.0)
 		_add_cost(cost, line)
 		# Kept positive like a recipe's cost; `_add_cost` gives it the credit note's sign.
@@ -454,6 +481,8 @@ def _columns(*, by_group: bool, costed: bool, meals: bool = False) -> list[dict]
 			]
 		),
 		{"fieldname": "amount", "label": _("Sales (excl. VAT)"), "fieldtype": "Currency", "width": 150},
+		{"fieldname": "tax", "label": _("VAT"), "fieldtype": "Currency", "width": 120},
+		{"fieldname": "with_tax", "label": _("Sales (incl. VAT)"), "fieldtype": "Currency", "width": 150},
 	]
 	cost = [
 		{

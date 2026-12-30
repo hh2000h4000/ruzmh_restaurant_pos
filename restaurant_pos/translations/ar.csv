@@ -1954,3 +1954,33 @@ Rounding Difference,فرق التقريب
 Drawer and Day,الدرج واليوم
 Customers and Staff,العملاء والموظفون
 Cards and Points,البطاقات والنقاط
+Shift Sales,مبيعات المناوبات
+Sales (incl. VAT),المبيعات (شامل الضريبة)
+Open,مفتوح,RPOS report
+Drawer,الدرج,RPOS report
+Print Report,طباعة التقرير
+Sales Analysis,المبيعات الشامل
+Group By,اجمع حسب
+Figures,الأرقام
+Subtotals,المجاميع الفرعية
+Spread the Amount Over,وزّع المبلغ على أعمدة
+Hour,الساعة,RPOS report
+Shift,المناوبة,RPOS report
+Net Quantity,الكمية,RPOS report
+Average Price,متوسط السعر,RPOS report
+None,بدون,RPOS report
+No Payment,بلا دفع,RPOS report
+Everything in Detail,شامل تفصيلي
+Items by Payment Method,الأصناف مع طرق الدفع
+Bills of Each Shift,فواتير كل مناوبة
+Shift Totals,إجمالي المناوبات
+Daily Totals,إجمالي الأيام
+Item Profit,ربح الأصناف
+Sent to the printer of {0}.,انرسل لطابعة {0}.
+Choose at least one column to group by.,اختر عمود واحد على الأقل للتجميع.
+There is no column named {0}.,ما فيه عمود اسمه {0}.
+{0} bills are too many for one report. Choose a shorter period.,{0} فاتورة كثيرة على تقرير واحد. اختر فترة أقصر.
+{0} rows are too many for one report. Choose a shorter period or fewer columns.,{0} سطر كثير على تقرير واحد. اختر فترة أقصر أو أعمدة أقل.
+{0} columns are too many side by side. Choose a shorter period.,{0} عمود كثير جنب بعض. اختر فترة أقصر.
+A bill paid two ways is shared between its items by what each method paid.,الفاتورة المدفوعة بطريقتين ينقسم مبلغها على أصنافها بنسبة كل طريقة.
+Table,الطاولة,RPOS report

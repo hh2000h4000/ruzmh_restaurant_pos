@@ -34,6 +34,7 @@ from frappe.utils import (
 from restaurant_pos.restaurant_pos.report.daily_sales.daily_sales import money_of
 from restaurant_pos.restaurant_pos.report.gift_card_activity.gift_card_activity import KINDS
 from restaurant_pos.restaurant_pos.report.item_sales.item_sales import dishes
+from restaurant_pos.restaurant_pos.report.sales_analysis import sales_analysis
 from restaurant_pos.restaurant_pos.report.sales_exceptions.sales_exceptions import AMOUNT_KEYS
 from restaurant_pos.utils import low_stock, reporting
 from restaurant_pos.utils.order import branch_of_profile
@@ -89,9 +90,46 @@ def _report(name: str, options: dict, **more) -> dict:
 	}
 
 
+def _layout() -> dict:
+	"""What the reader may arrange in `Sales Analysis`, and arrangements ready to press (`D-503`)."""
+
+	def choice(label: str, names, default) -> dict:
+		return {
+			"label": label,
+			"choices": [{"value": name, "label": sales_analysis.label_of(name)} for name in names],
+			"default": default,
+		}
+
+	def ready(label: str, group_by: tuple, figures: tuple, across: str = "") -> dict:
+		return {"label": label, "group_by": group_by, "figures": figures, "across": across}
+
+	given = sales_analysis.DEFAULT
+	money = ("sales", "tax", "total")
+	across = choice(_("Spread the Amount Over"), sales_analysis.ACROSS, given["across"])
+	across["choices"].insert(0, {"value": "", "label": _("None", context="RPOS report")})
+	return {
+		"group_by": choice(_("Group By"), sales_analysis.DIMENSIONS, given["group_by"]),
+		"figures": choice(_("Figures"), sales_analysis.FIGURES, given["figures"]),
+		"across": across,
+		"presets": [
+			ready(_("Items by Payment Method"), **given),
+			ready(
+				_("Everything in Detail"),
+				("day", "shift", "invoice", "item_group", "item", "payment"),
+				("qty", "price", "discount", *money, "cost", "profit"),
+			),
+			ready(_("Bills of Each Shift"), ("shift", "invoice"), ("discount", *money)),
+			ready(_("Shift Totals"), ("shift", "cashier"), ("bills", *money), "payment"),
+			ready(_("Daily Totals"), ("day",), ("bills", *money), "payment"),
+			ready(_("Item Profit"), ("item_group", "item"), ("qty", "sales", "cost", "profit", "margin")),
+		],
+	}
+
+
 #: The headings of the list, and the reports under each, in the order they are shown.
 GROUPS = {
 	"Sales": (
+		"pos-sales-analysis",
 		"pos-daily-sales",
 		"pos-hourly-sales",
 		"pos-item-sales",
@@ -100,7 +138,12 @@ GROUPS = {
 		"pos-invoice-sales",
 		"pos-invoices-zatca-refused",
 	),
-	"Drawer and Day": ("pos-payment-types", "pos-drawer-variances", "pos-business-days"),
+	"Drawer and Day": (
+		"pos-shift-sales",
+		"pos-payment-types",
+		"pos-drawer-variances",
+		"pos-business-days",
+	),
 	"Offers and Discounts": (
 		"pos-sales-exceptions",
 		"pos-voids-and-comps-cost",
@@ -129,6 +172,25 @@ def catalog() -> dict:
 		# `not_added`: where the report writes the word "Total" for the desk;
 		# Ruzmh writes its own in the first column.
 		"pos-daily-sales": _report("Daily Sales", {**SALES, **DAY}, not_added=("weekday",)),
+		"pos-sales-analysis": _report(
+			"Sales Analysis",
+			{
+				**SALES,
+				"item_group": _link("Item Group", "Item Group"),
+				"subtotals": _check("Subtotals", 1),
+				# Chosen through `layout`, whose names these are.
+				**{
+					name: {"definition": {"kind": "text", "label": label}}
+					for name, label in (
+						("group_by", "Group By"),
+						("figures", "Figures"),
+						("across", "Spread the Amount Over"),
+					)
+				},
+				**DAY,
+			},
+			layout=_layout(),
+		),
 		"pos-item-sales": _report(
 			"Item Sales",
 			{
@@ -142,6 +204,17 @@ def catalog() -> dict:
 		),
 		"pos-payment-types": _report("Payment Types", {**SALES, **DAY}),
 		"pos-staff-sales": _report("Staff Sales", {**SALES, **DAY}, not_added=("staff_name",)),
+		"pos-shift-sales": _report(
+			"Shift Sales",
+			{**BRANCH, **DEVICE, **cashier, **DAY},
+			not_added=("cashier_name",),
+			# One button on each line; Ruzmh's server calls it as the reader.
+			row_action={
+				"label": "Print Report",
+				"method": "restaurant_pos.api.shift.print_till_report",
+				"args": {"opening_entry": "opening"},
+			},
+		),
 		"pos-drawer-variances": _report(
 			"Drawer Variances",
 			{

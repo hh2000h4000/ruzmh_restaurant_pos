@@ -76,9 +76,10 @@ REDUCTIONS = ("discount", "offer_amount", "manual_discount", "loyalty")
 SUMS = ("qty", *REDUCTIONS, "sales", "tax", "rounding", "total", "cost")
 
 DEFAULT = {
-	"group_by": ("item_group", "item"),
-	"figures": ("qty", "sales", "tax", "total"),
-	"across": "payment",
+	"group_by": ("day", "shift", "invoice", "item"),
+	# Before VAT beside after it: the profit is reckoned from the first.
+	"figures": ("qty", "price", "sales", "total", "cost", "profit"),
+	"across": "",
 }
 
 #: Past these the answer is a file nobody reads and a server nobody else can use.
@@ -105,7 +106,7 @@ def execute(filters=None):
 	if any(line.get("part") for line in lines) and "item" in dims:
 		shared = _("A bill paid two ways is shared between its items by what each method paid.")
 		message = " ".join(filter(None, (message, shared)))
-	return _table(lines, dims, figures, across, subtotals=cint(filters.get("subtotals", 1)), message=message)
+	return _table(lines, dims, figures, across, levels=cint(filters.levels), message=message)
 
 
 def _asked(filters, name: str, known) -> list[str]:
@@ -210,7 +211,7 @@ def _of_bill(bill: dict, dishes: list, *, whole: bool) -> list[dict]:
 		rows.append(
 			dict.fromkeys(SUMS, 0.0)
 			| {
-				"item_group": None,
+				"item_group": _("Rounding Difference"),
 				"item": _("Rounding Difference"),
 				"item_code": "",
 				"rounding": left,
@@ -307,17 +308,18 @@ class _Sum:
 		}
 
 
-def _table(lines: list[dict], dims: list[str], figures: list[str], across: str | None, *, subtotals, message):
+def _table(lines: list[dict], dims: list[str], figures: list[str], across: str | None, *, levels, message):
 	total = _Sum()
-	# By every prefix of the grouping: the last is the row, the first its subtotal,
-	# and each one's money is what puts it before its neighbours.
+	# By every prefix of the grouping: the whole of it is a line, a shorter one is
+	# what its lines come to, and that money is what puts it before its neighbours.
 	sums: dict[tuple, _Sum] = {}
 	shown = {}
 	for line in lines:
 		total.add(line, across)
 		# Two dishes of one name are two dishes.
 		key = tuple((line["item_code"] if name == "item" else line[name]) or "" for name in dims)
-		shown[key] = {name: line[name] for name in dims}
+		# A level with no name would be a total over nothing.
+		shown[key] = {name: line[name] or _("None", context="RPOS report") for name in dims}
 		for depth in range(1, len(dims) + 1):
 			prefix = key[:depth]
 			if prefix not in sums:
@@ -343,14 +345,16 @@ def _table(lines: list[dict], dims: list[str], figures: list[str], across: str |
 		]
 
 	rows = []
-	keys = sorted(shown, key=place)
-	for at, key in enumerate(keys):
-		rows.append(shown[key] | sums[key].row(figures, columns))
-		if subtotals and len(dims) > 1 and (at + 1 == len(keys) or keys[at + 1][0] != key[0]):
-			rows.append(
-				{dims[0]: shown[key][dims[0]], dims[1]: _("Total", context="RPOS report"), "subtotal": 1}
-				| sums[key[:1]].row(figures, columns)
-			)
+	before = ()
+	for key in sorted(shown, key=place):
+		# Each level above the line says its own total once, before what is in it.
+		for depth in range(1, len(dims)) if levels else ():
+			if key[:depth] != before[:depth]:
+				above = {name: shown[key][name] for name in dims[:depth]}
+				rows.append(above | {"indent": depth - 1} | sums[key[:depth]].row(figures, columns))
+		leaf = {"indent": len(dims) - 1} if levels else {}
+		rows.append(shown[key] | leaf | sums[key].row(figures, columns))
+		before = key
 	if rows:
 		rows.append({dims[0]: _("Period Total")} | total.row(figures, columns))
 	return _columns(dims, figures, columns, across), rows, message

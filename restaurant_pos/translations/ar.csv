@@ -1962,7 +1962,7 @@ Print Report,طباعة التقرير
 Sales Analysis,المبيعات الشامل
 Group By,اجمع حسب
 Figures,الأرقام
-Subtotals,المجاميع الفرعية
+Total of Each Level,مجموع كل مستوى
 Spread the Amount Over,وزّع المبلغ على أعمدة
 Hour,الساعة,RPOS report
 Shift,المناوبة,RPOS report
@@ -1984,3 +1984,4 @@ There is no column named {0}.,ما فيه عمود اسمه {0}.
 {0} columns are too many side by side. Choose a shorter period.,{0} عمود كثير جنب بعض. اختر فترة أقصر.
 A bill paid two ways is shared between its items by what each method paid.,الفاتورة المدفوعة بطريقتين ينقسم مبلغها على أصنافها بنسبة كل طريقة.
 Table,الطاولة,RPOS report
+Bills and Their Items,الفواتير بأصنافها

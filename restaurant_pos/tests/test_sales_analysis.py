@@ -37,7 +37,7 @@ class TestTheSameMoneyEveryWay(ShiftTestBase):
 
 	def _lines(self, group_by: str, **more) -> tuple[list[dict], dict]:
 		*rows, total = self._run(group_by, **more)[1]
-		return [row for row in rows if not row.get("subtotal")], total
+		return rows, total
 
 	def _paid_two_ways(self):
 		order = self._order()
@@ -134,10 +134,38 @@ class TestTheSameMoneyEveryWay(ShiftTestBase):
 		for figure, amount in (("discount", 3.33), ("loyalty", 1.11), ("manual_discount", 2.22)):
 			self.assertAlmostEqual(sum(row[figure] for row in mine), amount, places=2, msg=figure)
 
-	def test_a_subtotal_is_marked_and_can_be_left_out(self):
+	def test_each_level_says_what_is_in_it(self):
+		"""A day over its shifts, over their bills, over their items."""
+		self._refund_one(self._sold_by(frappe.session.user))
 		self._sold_by(frappe.session.user)
-		self.assertTrue([row for row in self._run("item_group,item")[1] if row.get("subtotal")])
-		self.assertFalse([row for row in self._run("item_group,item", subtotals=0)[1] if row.get("subtotal")])
+		dims = ["day", "shift", "invoice", "item"]
+		plain, total = self._lines(",".join(dims))
+		*rows, last = self._run(",".join(dims), levels=1)[1]
+
+		self.assertEqual(last, total)
+		self.assertEqual([row["indent"] for row in rows[:4]], [0, 1, 2, 3])
+		self.assertEqual(
+			[
+				{name: value for name, value in row.items() if name != "indent"}
+				for row in rows
+				if row["indent"] == 3
+			],
+			plain,
+		)
+		for depth, name in enumerate(dims):
+			level = [row for row in rows if row["indent"] == depth]
+			self.assertEqual({key for key in dims if key in level[0]}, set(dims[: depth + 1]))
+			for figure in ("qty", "sales", "tax", "rounding", "total"):
+				self.assertAlmostEqual(sum(row[figure] for row in level), total[figure], places=2, msg=name)
+		self.assertEqual(rows[0]["bills"], total["bills"])
+
+	def test_no_line_is_without_a_name(self):
+		"""A bill with no table, no customer and no offer, and its rounding with no group."""
+		self._sold_by(frappe.session.user)
+		for dims in ("offer,item_group,item", "coupon,table,customer"):
+			for row in self._run(dims, levels=1)[1][:-1]:
+				named = [row[name] for name in dims.split(",")[: row["indent"] + 1]]
+				self.assertTrue(all(named), named)
 
 	def test_a_column_it_does_not_have_is_refused(self):
 		for asked in (
@@ -149,11 +177,12 @@ class TestTheSameMoneyEveryWay(ShiftTestBase):
 			with self.subTest(**asked), self.assertRaises(frappe.ValidationError):
 				report.execute({**DAY, **asked})
 
-	def test_with_nothing_chosen_it_opens_on_the_items_by_payment(self):
+	def test_with_nothing_chosen_it_opens_on_the_bills_and_their_items(self):
 		self._sold_by(frappe.session.user)
 		names = [column["fieldname"] for column in report.execute(dict(DAY))[0]]
-		self.assertEqual(names[:6], ["item_group", "item", "qty", "sales", "tax", "total"])
-		self.assertIn("across_0", names)
+		self.assertEqual(
+			names, ["day", "shift", "invoice", "item", "qty", "price", "sales", "total", "cost", "profit"]
+		)
 
 
 class TestAskingForAClosedDrawersPaper(ShiftTestBase):

@@ -112,7 +112,8 @@ def _layout() -> dict:
 		"figures": choice(_("Figures"), sales_analysis.FIGURES, given["figures"]),
 		"across": across,
 		"presets": [
-			ready(_("Items by Payment Method"), **given),
+			ready(_("Bills and Their Items"), **given),
+			ready(_("Items by Payment Method"), ("item_group", "item"), ("qty", *money), "payment"),
 			ready(
 				_("Everything in Detail"),
 				("day", "shift", "invoice", "item_group", "item", "payment"),
@@ -177,7 +178,6 @@ def catalog() -> dict:
 			{
 				**SALES,
 				"item_group": _link("Item Group", "Item Group"),
-				"subtotals": _check("Subtotals", 1),
 				# Chosen through `layout`, whose names these are.
 				**{
 					name: {"definition": {"kind": "text", "label": label}}
@@ -190,6 +190,10 @@ def catalog() -> dict:
 				**DAY,
 			},
 			layout=_layout(),
+			# Every level with its total: a count of bills does not add up on a screen.
+			extra={"levels": 1},
+			# Bill by bill, a busy month is past what one report may hold.
+			period="today",
 		),
 		"pos-item-sales": _report(
 			"Item Sales",

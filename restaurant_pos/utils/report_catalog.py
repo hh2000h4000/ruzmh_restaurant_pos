@@ -212,6 +212,7 @@ def catalog() -> dict:
 			"Shift Sales",
 			{**BRANCH, **DEVICE, **cashier, **DAY},
 			not_added=("cashier_name",),
+			hint="A shift is counted whole on the day it was closed, even if it was opened the day before.",
 			# One button on each line; Ruzmh's server calls it as the reader.
 			row_action={
 				"label": "Print Report",
@@ -399,7 +400,7 @@ def overview(company: str | None = None, branch: str | None = None) -> dict:
 		"open_drawers": _open_drawers(within),
 		"top_items": [
 			{"item": row["item_name"], "qty": row["net_qty"], "amount": row["amount"]}
-			for row in dishes([row.name for row in bills], [row.name for row in returns])
+			for row in dishes([row.name for row in bills], [row.name for row in returns], costed=False)
 			if row["net_qty"] > 0
 		][:TOP],
 		"by_hour": _by_hour(bills, returns),

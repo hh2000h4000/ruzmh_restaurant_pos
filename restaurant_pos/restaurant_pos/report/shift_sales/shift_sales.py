@@ -150,8 +150,9 @@ def _columns() -> list[dict]:
 		money("returns", _("Refunded")),
 		money("net", _("Net")),
 		money("average", _("Average Bill")),
-		money("expected", _("Expected")),
-		money("counted", _("Counted")),
+		# Every method together: read as the notes alone, they look wrong.
+		money("expected", _("Expected (all payment methods)")),
+		money("counted", _("Counted (all payment methods)")),
 		money("difference", _("Difference", context="RPOS report")),
 		{
 			"fieldname": "status",

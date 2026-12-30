@@ -43,7 +43,9 @@ class TestTheSameMoneyEveryWay(ShiftTestBase):
 		order = self._order()
 		orders.add_item(order, item=ITEM, qty=1)
 		order.reload()
-		second = _another_method(self.profile)
+		# Left behind by the test before: the payment commits.
+		card = "RPOS test card"
+		second = card if frappe.db.exists("Mode of Payment", card) else _another_method(self.profile)
 		part = flt(order.total_amount / 3, 2)
 		paid = [
 			{"method": CASH, "amount": part},
@@ -86,6 +88,20 @@ class TestTheSameMoneyEveryWay(ShiftTestBase):
 		for column in columns:
 			if column["fieldname"].startswith("across_"):
 				self.assertAlmostEqual(table[-1][column["fieldname"]], took[column["label"]], places=2)
+
+	def test_a_year_read_in_batches_is_the_same_year(self):
+		self._paid_two_ways()
+		self._sold_by(frappe.session.user)
+		asked = {"figures": ",".join(report.FIGURES), "across": "payment", "levels": 1}
+		whole = self._run("day,shift,invoice,item", **asked)
+		with patch.object(report, "BATCH", 1):
+			self.assertEqual(self._run("day,shift,invoice,item", **asked), whole)
+
+	def test_too_many_lines_are_refused_as_soon_as_they_are_too_many(self):
+		self._sold_by(frappe.session.user)
+		self._sold_by(frappe.session.user)
+		with patch.object(report, "MOST_ROWS", 1), self.assertRaises(frappe.ValidationError):
+			self._run("invoice")
 
 	def test_rounding_dish_by_dish_does_not_move_a_halala_between_the_methods(self):
 		"""100 in cash and 30 by card read 100.01 and 29.99, on a real bill."""

@@ -1980,8 +1980,11 @@ Sent to the printer of {0}.,انرسل لطابعة {0}.
 Choose at least one column to group by.,اختر عمود واحد على الأقل للتجميع.
 There is no column named {0}.,ما فيه عمود اسمه {0}.
 {0} bills are too many for one report. Choose a shorter period.,{0} فاتورة كثيرة على تقرير واحد. اختر فترة أقصر.
-{0} rows are too many for one report. Choose a shorter period or fewer columns.,{0} سطر كثير على تقرير واحد. اختر فترة أقصر أو أعمدة أقل.
+More than {0} rows are too many for one report. Choose a shorter period or fewer columns.,أكثر من {0} سطر كثير على تقرير واحد. اختر فترة أقصر أو أعمدة أقل.
 {0} columns are too many side by side. Choose a shorter period.,{0} عمود كثير جنب بعض. اختر فترة أقصر.
 A bill paid two ways is shared between its items by what each method paid.,الفاتورة المدفوعة بطريقتين ينقسم مبلغها على أصنافها بنسبة كل طريقة.
 Table,الطاولة,RPOS report
 Bills and Their Items,الفواتير بأصنافها
+Expected (all payment methods),المتوقع (كل طرق الدفع)
+Counted (all payment methods),المعدود (كل طرق الدفع)
+"A shift is counted whole on the day it was closed, even if it was opened the day before.",المناوبة تنحسب كاملة في يوم إقفالها حتى لو انفتحت في اليوم اللي قبله.

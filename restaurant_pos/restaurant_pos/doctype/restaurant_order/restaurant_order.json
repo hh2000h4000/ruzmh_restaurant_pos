@@ -383,7 +383,8 @@
    "fieldname": "closed_at",
    "fieldtype": "Datetime",
    "label": "Closed At",
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "sales_invoice",
@@ -391,7 +392,8 @@
    "label": "Sales Invoice",
    "no_copy": 1,
    "options": "POS Invoice",
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "description": "The drawer this bill was settled into. Written at payment, so a report reads it rather than reconstructing it from times (D-227).",
@@ -478,7 +480,7 @@
  "index_web_pages_for_search": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-30 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "Restaurant Order",

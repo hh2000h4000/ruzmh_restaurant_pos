@@ -33,6 +33,8 @@ to mean nothing.
 Refs: FR-8.1, FR-8.2, FR-8.3, BR-040..BR-045, D-029, D-046, D-047
 """
 
+from itertools import chain
+
 import frappe
 from frappe import _
 from frappe.utils import cint, flt, format_datetime, now_datetime, nowdate, nowtime
@@ -764,9 +766,13 @@ def drawer_finder(first, last):
 		drawers.setdefault(entry.pos_profile, []).append(entry)
 	shared = {till: _profile(till).branch_shift_type == "single" for till in drawers}
 
+	latest: dict[str, frappe._dict] = {}
+
 	def find(till: str, user: str, at) -> str | None:
-		for entry in drawers.get(till, ()):
+		# The bill before it was in the same drawer, nearly always.
+		for entry in chain([latest[till]] if till in latest else [], drawers.get(till, ())):
 			if entry.period_start_date <= at <= entry.end and (shared[till] or entry.user == user):
+				latest[till] = entry
 				return entry.name
 		return None
 

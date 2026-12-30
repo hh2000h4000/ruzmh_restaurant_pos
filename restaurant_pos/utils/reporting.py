@@ -68,6 +68,7 @@ class Period:
 		self.reach = [_midnight(first), _midnight(add_days(last, 2)) - TICK]
 		self._nights, self.forgotten = ({}, []) if by_date else _nights(add_days(first, -1), last, among)
 		self._spans: dict[str | None, tuple[datetime, datetime]] = {}
+		self._begins: dict[tuple, datetime] = {}
 		branches = {branch for branch, _opened_on in self._nights}
 		self._only = branches.pop() if len(branches) == 1 else None
 
@@ -91,8 +92,10 @@ class Period:
 
 	def _starts(self, branch: str | None, on: date) -> datetime:
 		"""When a date's trade begins: once the night before has closed."""
-		closed = self._nights.get((branch or self._only, add_days(on, -1)))
-		return closed + TICK if closed else _midnight(on)
+		if (branch, on) not in self._begins:
+			closed = self._nights.get((branch or self._only, add_days(on, -1)))
+			self._begins[branch, on] = closed + TICK if closed else _midnight(on)
+		return self._begins[branch, on]
 
 
 def _nights(

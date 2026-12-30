@@ -61,6 +61,9 @@ def execute(filters=None):
 	orders = reporting.settled_orders(filters, period, ORDER_FIELDS)
 	credits = reporting.credit_notes(filters, period)
 	bills = _bills(orders, credits)
+	paid = _payments(list(bills))
+	for name, bill in bills.items():
+		bill["paid_by"] = paid.get(name, "")
 	if filters.discounted_only:
 		bills = {name: bill for name, bill in bills.items() if bill["discount"]}
 
@@ -113,19 +116,24 @@ def _bills(orders: list, credits: list[str]) -> dict[str, dict]:
 		):
 			by_invoice.setdefault(order.sales_invoice, order)
 
-	paid = _payments(list(invoices))
 	names_of = _people(
 		{order.cashier for order in orders}
 		| {order.discount_approved_by for order in orders}
 		| {row.owner for row in invoices.values()}
 	)
 	titles = _titles({order.order_type for order in by_invoice.values()})
-	offers = _offers({name for order in orders for name in reporting.offers_on(order)})
+	offers = _offers(
+		{name for order in orders if order.promotion_amount for name in reporting.offers_on(order)}
+	)
 
 	bills = {}
 	for name, invoice in invoices.items():
 		order = by_invoice.get(invoice.return_against if invoice.is_return else name) or frappe._dict()
 		cashier = invoice.owner if invoice.is_return else order.cashier
+		# Kept to the halala by the invoice itself, so `round` only drops what adding
+		# floats leaves; `flt` asks the settings how to round, three million times a year.
+		sales, tax = round(invoice.net_total or 0, 2), round(invoice.total_taxes_and_charges or 0, 2)
+		total = round(reporting.billed(invoice), 2)
 		bills[name] = {
 			"at": order.closed_at
 			if not invoice.is_return
@@ -145,21 +153,31 @@ def _bills(orders: list, credits: list[str]) -> dict[str, dict]:
 			# Whose drawer it went through, and when: `shift.drawer_finder` asks.
 			"user": cashier,
 			"settled_at": invoice.creation if invoice.is_return else order.closed_at,
-			"sales": flt(invoice.net_total, 2),
-			"tax": flt(invoice.total_taxes_and_charges, 2),
-			"rounding": flt(
-				reporting.billed(invoice) - flt(invoice.net_total) - flt(invoice.total_taxes_and_charges), 2
-			),
-			"total": flt(reporting.billed(invoice), 2),
-			"paid_by": paid.get(name, ""),
+			"sales": sales,
+			"tax": tax,
+			"rounding": round(total - sales - tax, 2),
+			"total": total,
 			**({} if invoice.is_return else _reductions(order, offers, names_of)),
 		}
 		bills[name].setdefault("discount", 0.0)
 	return bills
 
 
+NOTHING_OFF = {
+	"discount": 0.0,
+	"offer": None,
+	"coupon": None,
+	"offer_amount": 0.0,
+	"manual_discount": 0.0,
+	"approved_by": None,
+	"loyalty": 0.0,
+}
+
+
 def _reductions(order, offers: dict, names_of: dict) -> dict:
 	"""The bill's one discount figure taken apart (`D-163`, `D-189`)."""
+	if not order.discount_amount and not order.promotion_amount and not order.loyalty_amount:
+		return dict(NOTHING_OFF)  # most bills
 	offer = flt(order.promotion_amount)
 	taken = reporting.offers_on(order) if offer else {}
 	points = flt(order.loyalty_amount)

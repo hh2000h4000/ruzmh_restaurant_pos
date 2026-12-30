@@ -60,6 +60,7 @@ def execute(filters=None):
 		filters.item_group,
 		by_group=by_group,
 		meals=meals,
+		costed=costed,
 	)
 
 	total = sum(row["amount"] for row in rows)
@@ -90,10 +91,14 @@ def dishes(
 	*,
 	by_group: bool = False,
 	meals: bool = False,
+	costed: bool = True,
 ) -> list[dict]:
 	"""What these bills sold less what these credit notes took back, the most money first."""
 	rows = _tally(
-		_lines_of(invoices, item_group), _lines_of(credits, item_group), by_group=by_group, meals=meals
+		_lines_of(invoices, item_group, costed=costed),
+		_lines_of(credits, item_group, costed=costed),
+		by_group=by_group,
+		meals=meals,
 	)
 	rows = [row for row in rows if row["qty"] or row["returned_qty"]]
 	return sorted(rows, key=lambda row: row["amount"], reverse=True)
@@ -129,7 +134,7 @@ def _total(rows: list[dict], heading: str, *, costed: bool) -> dict:
 # --------------------------------------------------------------------------- #
 
 
-def _lines_of(invoices: list[str], item_group: str | None) -> list[frappe._dict]:
+def _lines_of(invoices: list[str], item_group: str | None, *, costed: bool = True) -> list[frappe._dict]:
 	if not invoices:
 		return []
 
@@ -166,6 +171,11 @@ def _lines_of(invoices: list[str], item_group: str | None) -> list[frappe._dict]
 		fields=["item_row", "amount"],
 	):
 		vat[part.item_row] = vat.get(part.item_row, 0.0) + flt(part.amount)
+	for line in lines:
+		line.vat = vat.get(line.name, 0.0)
+	if not costed:
+		return lines
+
 	posted = _with_their_cost_written(invoices)
 	recipe_rows = get_all_in(
 		"Packed Item",
@@ -179,7 +189,6 @@ def _lines_of(invoices: list[str], item_group: str | None) -> list[frappe._dict]
 
 	recipes = _recipe_costs(recipe_rows)
 	for line in lines:
-		line.vat = vat.get(line.name, 0.0)
 		line.posted = line.parent in posted
 		if not line.posted:
 			line.incoming_rate = expected(line.item_code, line.warehouse)

@@ -21,7 +21,7 @@ Refs: FR-11.2, D-502, D-503
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, get_datetime
+from frappe.utils import cint, flt, get_datetime, now_datetime
 
 from restaurant_pos.restaurant_pos.report.invoice_sales import invoice_sales
 from restaurant_pos.restaurant_pos.report.item_sales import item_sales
@@ -72,8 +72,10 @@ ACROSS = ("payment", "shift", "order_type", "cashier", "branch", "till", "day")
 
 #: What came off the bill: all of it, then what it was made of.
 REDUCTIONS = ("discount", "offer_amount", "manual_discount", "loyalty")
+NOTHING_OFF = dict.fromkeys(REDUCTIONS, 0.0)
 #: Added up; the other figures are worked out from these.
 SUMS = ("qty", *REDUCTIONS, "sales", "tax", "rounding", "total", "cost")
+TOTAL = SUMS.index("total")
 
 DEFAULT = {
 	"group_by": ("day", "shift", "invoice", "item"),
@@ -83,8 +85,10 @@ DEFAULT = {
 }
 
 #: Past these the answer is a file nobody reads and a server nobody else can use.
-MOST_ROWS = 20000
-MOST_BILLS = 30000
+MOST_ROWS = 50000
+MOST_BILLS = 150000
+#: Read and added up this many bills at a time, so a year costs the memory of an evening.
+BATCH = 4000
 MOST_ACROSS = 31
 
 
@@ -102,11 +106,14 @@ def execute(filters=None):
 			message = item_sales._no_cost()
 		figures = [name for name in figures if name not in COSTED]
 
-	lines = _lines(filters, by_payment="payment" in (*dims, across), by_shift="shift" in (*dims, across))
-	if any(line.get("part") for line in lines) and "item" in dims:
+	cube = _Cube(dims, across, bills="bills" in figures)
+	costed = bool(set(figures) & set(COSTED))
+	for bill, rows in _bills_with_rows(filters, {*dims, across}, costed=costed):
+		cube.add(bill, rows)
+	if cube.shared and "item" in dims:
 		shared = _("A bill paid two ways is shared between its items by what each method paid.")
 		message = " ".join(filter(None, (message, shared)))
-	return _table(lines, dims, figures, across, levels=cint(filters.levels), message=message)
+	return _table(cube, figures, levels=cint(filters.levels), message=message)
 
 
 def _asked(filters, name: str, known) -> list[str]:
@@ -128,77 +135,81 @@ def _asked(filters, name: str, known) -> list[str]:
 # --------------------------------------------------------------------------- #
 
 
-def _lines(filters, *, by_payment: bool, by_shift: bool) -> list[dict]:
-	"""One dict per dish on a bill, or per dish and payment when the payment is asked about."""
+def _bills_with_rows(filters, asked: set, *, costed: bool):
+	"""Each bill as ``(what it can be grouped by, its rows)``, a batch of them in memory at a time.
+
+	Only what was asked for is read: the payments, the drawers and the cost are
+	each a walk of their own over every bill of a year.
+	"""
 	period = reporting.window(filters)
 	orders = reporting.settled_orders(filters, period, invoice_sales.ORDER_FIELDS)
 	if len(orders) > MOST_BILLS:
 		frappe.throw(_("{0} bills are too many for one report. Choose a shorter period.").format(len(orders)))
-	bills = invoice_sales._bills(orders, reporting.credit_notes(filters, period))
-	if not bills:
-		return []
+	credits = reporting.credit_notes(filters, period)
+	drawer = shifts.drawer_finder(period.reach[0], now_datetime()) if "shift" in asked else None
 
-	dishes: dict[str, list] = {}
-	for line in item_sales._lines_of(list(bills), filters.item_group):
-		dishes.setdefault(line.parent, []).append(line)
+	while orders or credits:
+		some, orders = orders[:BATCH], orders[BATCH:]
+		returned, credits = credits[:BATCH], credits[BATCH:]
+		bills = invoice_sales._bills(some, returned)
+		dishes: dict[str, list] = {}
+		for line in item_sales._lines_of(list(bills), filters.item_group, costed=costed):
+			dishes.setdefault(line.parent, []).append(line)
+		paid = _paid(list(bills)) if "payment" in asked else None
 
-	moments = [get_datetime(bill["settled_at"]) for bill in bills.values()]
-	drawer = shifts.drawer_finder(min(moments), max(moments)) if by_shift else None
-	paid = _paid(list(bills)) if by_payment else {}
-
-	lines = []
-	for name, bill in bills.items():
-		if name not in dishes:
-			continue
-		at = get_datetime(bill["at"])
-		about = {
-			"day": str(period.day_of(bill["branch"], at)),
-			"hour": f"{at.hour:02d}:00",
-			"invoice": name,
-			"order_type": bill["order_type"],
-			"cashier": bill["cashier"],
-			"customer": bill["customer_name"],
-			"branch": bill["branch"],
-			"till": bill["till"],
-			"table": bill["table"],
-			"offer": bill.get("offer"),
-			"coupon": bill.get("coupon"),
-			"bill": None if bill["against"] else name,
-		}
-		if drawer:
-			about["shift"] = drawer(bill["till"], bill["user"], get_datetime(bill["settled_at"]))
-		rows = _of_bill(bill, dishes[name], whole=not filters.item_group)
-		if by_payment:
-			rows = _by_payment(rows, paid.get(name))
-		lines.extend(row | about for row in rows)
-	return lines
+		for name, bill in bills.items():
+			if name not in dishes:
+				continue
+			at = get_datetime(bill["at"])
+			about = {
+				"invoice": name,
+				"order_type": bill["order_type"],
+				"cashier": bill["cashier"],
+				"customer": bill["customer_name"],
+				"branch": bill["branch"],
+				"till": bill["till"],
+				"table": bill["table"],
+				"offer": bill.get("offer"),
+				"coupon": bill.get("coupon"),
+				"bill": None if bill["against"] else name,
+			}
+			if "day" in asked:
+				about["day"] = str(period.day_of(bill["branch"], at))
+			if "hour" in asked:
+				about["hour"] = f"{at.hour:02d}:00"
+			if drawer:
+				about["shift"] = drawer(bill["till"], bill["user"], get_datetime(bill["settled_at"]))
+			rows = _of_bill(bill, dishes[name], whole=not filters.item_group, costed=costed)
+			yield about, rows if paid is None else _by_payment(rows, paid.get(name))
 
 
-def _of_bill(bill: dict, dishes: list, *, whole: bool) -> list[dict]:
+def _of_bill(bill: dict, dishes: list, *, whole: bool, costed: bool) -> list[dict]:
 	"""A bill's dishes with their money, and its rounding on a line of its own."""
 	rows = []
 	taken_off = []
 	for dish in dishes:
-		cost = frappe._dict(cost=0.0, uncosted_qty=0.0, short_costed_qty=0.0, expected_qty=0.0)
-		item_sales._add_cost(cost, dish)
-		sales, tax = flt(dish.net_amount, 2), flt(dish.vat, 2)
+		cost = {"cost": 0.0, "uncosted_qty": 0.0, "short_costed_qty": 0.0, "expected_qty": 0.0}
+		if costed:
+			item_sales._add_cost(cost, dish)
+		# Written to the halala already: `round` only drops what adding floats leaves.
+		sales, tax, qty = round(dish.net_amount or 0, 2), round(dish.vat, 2), dish.qty or 0.0
 		rows.append(
 			{
 				"item_group": dish.item_group,
 				"item": dish.item_name,
 				"item_code": dish.item_code,
-				"qty": flt(dish.qty),
-				**dict.fromkeys(REDUCTIONS, 0.0),
+				"qty": qty,
+				**NOTHING_OFF,
 				"sales": sales,
 				"tax": tax,
 				"rounding": 0.0,
-				"total": flt(sales + tax, 2),
-				"cost": cost.cost,
+				"total": round(sales + tax, 2),
+				"cost": cost["cost"],
 			}
 		)
-		taken_off.append(max(flt(dish.price_list_rate) * flt(dish.qty) - sales - tax, 0.0))
+		taken_off.append(max((dish.price_list_rate or 0.0) * qty - sales - tax, 0.0))
 
-	if whole:
+	if whole and bill["discount"]:
 		# The bill says how much; the lines only say where it fell.
 		where = taken_off if sum(taken_off) else [abs(row["total"]) for row in rows]
 		for figure in REDUCTIONS:
@@ -206,7 +217,7 @@ def _of_bill(bill: dict, dishes: list, *, whole: bool) -> list[dict]:
 				for row, part in zip(rows, _split(bill[figure], where), strict=True):
 					row[figure] = part
 
-	left = flt(bill["total"] - sum(row["total"] for row in rows), 2)
+	left = round(bill["total"] - sum(row["total"] for row in rows), 2)
 	if whole and left:
 		rows.append(
 			dict.fromkeys(SUMS, 0.0)
@@ -241,7 +252,7 @@ def _by_payment(rows: list[dict], paid: list[tuple[str, float]] | None) -> list[
 		for figure in ("sales", "total"):
 			largest[figure][at] = flt(largest[figure][at] + off, 2)
 	return [
-		row | {"payment": method, "part": True} | {figure: share[figure][at] for figure in SUMS}
+		row | {"payment": method} | {figure: share[figure][at] for figure in SUMS}
 		for row, share in zip(rows, shares, strict=True)
 		for at, (method, _amount) in enumerate(paid)
 	]
@@ -250,7 +261,7 @@ def _by_payment(rows: list[dict], paid: list[tuple[str, float]] | None) -> list[
 def _split(amount: float, weights: list[float], places: int | None = 2) -> list[float]:
 	"""An amount by weight, the last part taking what the rounding left."""
 	whole = sum(weights)
-	if not whole:
+	if not whole or not amount:
 		return [amount, *[0.0] * (len(weights) - 1)]
 	parts = [amount * weight / whole for weight in weights[:-1]]
 	if places is not None:
@@ -267,9 +278,9 @@ def _paid(invoices: list[str]) -> dict[str, list[tuple[str, float]]]:
 		fields=["parent", "mode_of_payment", "amount"],
 		order_by="idx asc",
 	):
-		if flt(row.amount):
+		if row.amount:
 			methods = paid.setdefault(row.parent, {})
-			methods[row.mode_of_payment] = methods.get(row.mode_of_payment, 0.0) + abs(flt(row.amount))
+			methods[row.mode_of_payment] = methods.get(row.mode_of_payment, 0.0) + abs(row.amount)
 	return {name: list(methods.items()) for name, methods in paid.items()}
 
 
@@ -279,26 +290,24 @@ def _paid(invoices: list[str]) -> dict[str, list[tuple[str, float]]]:
 
 
 class _Sum:
-	"""What a set of lines comes to."""
+	"""What a set of rows comes to."""
 
 	__slots__ = ("across", "bills", "figures")
 
 	def __init__(self):
-		self.figures = dict.fromkeys(SUMS, 0.0)
+		self.figures = [0.0] * len(SUMS)
 		self.bills = set()
 		self.across: dict[str, float] = {}
 
-	def add(self, line: dict, across: str | None) -> None:
-		for figure in SUMS:
-			self.figures[figure] += line[figure]
-		if line["bill"]:
-			self.bills.add(line["bill"])
-		if across:
-			value = line[across] or ""
-			self.across[value] = self.across.get(value, 0.0) + line["total"]
+	def take(self, other: "_Sum") -> None:
+		"""A line of the report into the level above it."""
+		self.figures = [mine + its for mine, its in zip(self.figures, other.figures, strict=True)]
+		self.bills |= other.bills
+		for value, amount in other.across.items():
+			self.across[value] = self.across.get(value, 0.0) + amount
 
 	def row(self, figures: list[str], columns: list[str]) -> dict:
-		got = {name: flt(value, 2) for name, value in self.figures.items()}
+		got = {name: flt(value, 2) for name, value in zip(SUMS, self.figures, strict=True)}
 		got["bills"] = len(self.bills)
 		got["price"] = flt((got["total"] - got["rounding"]) / got["qty"], 2) if got["qty"] else 0.0
 		got["profit"] = flt(got["sales"] - got["cost"], 2)
@@ -308,30 +317,64 @@ class _Sum:
 		}
 
 
-def _table(lines: list[dict], dims: list[str], figures: list[str], across: str | None, *, levels, message):
+class _Cube:
+	"""The lines of the report, each added up as its bills go by."""
+
+	def __init__(self, dims: list[str], across: str | None, *, bills: bool):
+		self.dims = dims
+		self.across = across
+		self.count_bills = bills
+		self.lines: dict[tuple, _Sum] = {}
+		self.shown: dict[tuple, dict] = {}
+		#: Whether a bill paid two ways was shared between its items.
+		self.shared = False
+
+	def add(self, bill: dict, rows: list[dict]) -> None:
+		first = rows[0].get("payment")
+		for row in rows:
+			said = [row[name] if name in row else bill[name] for name in self.dims]
+			# Two dishes of one name are two dishes.
+			key = tuple(
+				(row["item_code"] if name == "item" else value) or ""
+				for name, value in zip(self.dims, said, strict=True)
+			)
+			line = self.lines.get(key)
+			if line is None:
+				if len(self.lines) == MOST_ROWS:
+					frappe.throw(
+						_(
+							"More than {0} rows are too many for one report. Choose a shorter period or fewer columns."
+						).format(MOST_ROWS)
+					)
+				line = self.lines[key] = _Sum()
+				# A level with no name would be a total over nothing.
+				nameless = _("None", context="RPOS report")
+				self.shown[key] = {
+					name: value or nameless for name, value in zip(self.dims, said, strict=True)
+				}
+			figures = line.figures
+			for at, figure in enumerate(SUMS):
+				figures[at] += row[figure]
+			if self.count_bills and bill["bill"]:
+				line.bills.add(bill["bill"])
+			if self.across:
+				value = (row[self.across] if self.across in row else bill[self.across]) or ""
+				line.across[value] = line.across.get(value, 0.0) + row["total"]
+			if row.get("payment") != first:
+				self.shared = True
+
+
+def _table(cube: _Cube, figures: list[str], *, levels, message):
+	dims, across, shown = cube.dims, cube.across, cube.shown
 	total = _Sum()
 	# By every prefix of the grouping: the whole of it is a line, a shorter one is
 	# what its lines come to, and that money is what puts it before its neighbours.
-	sums: dict[tuple, _Sum] = {}
-	shown = {}
-	for line in lines:
-		total.add(line, across)
-		# Two dishes of one name are two dishes.
-		key = tuple((line["item_code"] if name == "item" else line[name]) or "" for name in dims)
-		# A level with no name would be a total over nothing.
-		shown[key] = {name: line[name] or _("None", context="RPOS report") for name in dims}
-		for depth in range(1, len(dims) + 1):
-			prefix = key[:depth]
-			if prefix not in sums:
-				sums[prefix] = _Sum()
-			sums[prefix].add(line, across)
+	sums: dict[tuple, _Sum] = dict(cube.lines)
+	for key, line in cube.lines.items():
+		total.take(line)
+		for depth in range(1, len(dims)):
+			sums.setdefault(key[:depth], _Sum()).take(line)
 
-	if len(shown) > MOST_ROWS:
-		frappe.throw(
-			_("{0} rows are too many for one report. Choose a shorter period or fewer columns.").format(
-				len(shown)
-			)
-		)
 	columns = sorted(total.across, key=lambda value: value if across in IN_ORDER else -total.across[value])
 	if len(columns) > MOST_ACROSS:
 		frappe.throw(
@@ -340,7 +383,7 @@ def _table(lines: list[dict], dims: list[str], figures: list[str], across: str |
 
 	def place(key: tuple) -> list:
 		return [
-			(0.0 if name in IN_ORDER else -sums[key[: at + 1]].figures["total"], str(key[at]))
+			(0.0 if name in IN_ORDER else -sums[key[: at + 1]].figures[TOTAL], str(key[at]))
 			for at, name in enumerate(dims)
 		]
 

@@ -62,3 +62,12 @@ class EveryReportOpensForItsRoles(RPOSTestCase):
 				},
 			)
 		)
+
+	def test_a_slow_answer_does_not_send_the_report_to_the_background_for_everyone(self):
+		"""Frappe does that after fifteen seconds, for good: one year asked, and today's waits (`D-503`)."""
+		self.assertFalse(
+			frappe.get_all(
+				"Report",
+				{"module": "Restaurant POS", "is_standard": "Yes", "disable_prepared_report_automation": 0},
+			)
+		)

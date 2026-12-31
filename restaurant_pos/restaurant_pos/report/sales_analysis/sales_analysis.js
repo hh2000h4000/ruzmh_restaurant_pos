@@ -59,7 +59,7 @@ frappe.query_reports["Sales Analysis"] = {
 			label: __("Group By"),
 			fieldtype: "Data",
 			default: "day,shift,invoice,item",
-			description: "day, hour, shift, invoice, item_group, item, payment, order_type, cashier, customer, branch, till, table, offer, coupon",
+			description: "day, hour, time, shift, invoice, item_group, item, payment, order_type, cashier, customer, branch, till, table, offer, coupon",
 		},
 		{
 			fieldname: "figures",

@@ -6,7 +6,7 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.utils import flt, today
+from frappe.utils import add_days, flt, get_datetime, today
 
 from restaurant_pos.restaurant_pos.report.daily_sales import daily_sales
 from restaurant_pos.restaurant_pos.report.item_sales import item_sales
@@ -174,6 +174,24 @@ class TestTheSameMoneyEveryWay(ShiftTestBase):
 			for figure in ("qty", "sales", "tax", "rounding", "total"):
 				self.assertAlmostEqual(sum(row[figure] for row in level), total[figure], places=2, msg=name)
 		self.assertEqual(rows[0]["bills"], total["bills"])
+
+	def test_half_past_midnight_ends_its_day(self):
+		"""An evening reads 13:42 then 00:30, by the hour and by the minute."""
+		tomorrow = add_days(today(), 1)
+		for moment in (f"{tomorrow} 00:30:00", f"{today()} 13:42:59"):
+			order = self._sold_by(frappe.session.user)
+			frappe.db.set_value("Restaurant Order", order.name, "closed_at", moment)
+		night = {(order.branch, get_datetime(today()).date()): get_datetime(f"{tomorrow} 01:00:00")}
+
+		for name, times in (("time", ["13:42", "00:30"]), ("hour", ["13:00", "00:00"])):
+			for dims in (f"day,{name}", name, f"{name},item"):
+				with (
+					self.subTest(group_by=dims),
+					patch.object(report.reporting, "_nights", return_value=(night, [])),
+				):
+					read = [row[name] for row in self._lines(dims)[0]]
+					self.assertEqual(list(dict.fromkeys(at for at in read if at in times)), times)
+					self.assertEqual(read[-1], times[-1])
 
 	def test_no_line_is_without_a_name(self):
 		"""A bill with no table, no customer and no offer, and its rounding with no group."""

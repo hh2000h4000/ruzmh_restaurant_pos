@@ -1958,7 +1958,8 @@ Shift Sales,مبيعات المناوبات
 Sales (incl. VAT),المبيعات (شامل الضريبة)
 Open,مفتوح,RPOS report
 Drawer,الدرج,RPOS report
-Print Report,طباعة التقرير
+View Report,عرض التقرير
+Shift Report,تقرير المناوبة
 Sales Analysis,المبيعات الشامل
 Group By,اجمع حسب
 Figures,الأرقام
@@ -1966,7 +1967,8 @@ Total of Each Level,مجموع كل مستوى
 Spread the Amount Over,وزّع المبلغ على أعمدة
 Hour,الساعة,RPOS report
 Shift,المناوبة,RPOS report
-Net Quantity,الكمية,RPOS report
+Number of Bills,عدد الفواتير,RPOS report
+Item Quantity,كمية الأصناف,RPOS report
 Average Price,متوسط السعر,RPOS report
 None,بدون,RPOS report
 No Payment,بلا دفع,RPOS report

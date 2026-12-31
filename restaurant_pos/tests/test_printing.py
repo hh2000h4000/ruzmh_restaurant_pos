@@ -12,6 +12,8 @@ Refs: FR-6.4, FR-7.2, FR-7.3, FR-7.5, BR-070, BR-072, D-084, D-085
 
 import base64
 import io
+import os
+import pathlib
 from unittest.mock import patch
 
 import frappe
@@ -1959,6 +1961,56 @@ class TestTheFinancialReportOnPaper(PaymentTestBase):
 		context, _ = self._printed(entry)
 
 		self.assertEqual(context["kind"], "Z")
+
+	def test_it_is_read_on_a_screen_with_no_printer_and_the_same_figures(self):
+		"""`D-506` — for an office: nothing queued, nothing outside the page, nothing typed run."""
+		from restaurant_pos.api import shift as shift_api
+		from restaurant_pos.utils import cash_movement
+
+		self._pay(self._payable_order())
+		entry = self._till()
+		cash_movement.record(self.profile, direction="in", amount=37, reason="<script>x</script>")
+		frappe.db.set_value("POS Profile", self.profile, "default_printer", None)
+		logo = pathlib.Path(frappe.get_site_path("public", "files", "rpos-test-logo.png")).resolve()
+		logo.write_bytes(b"logo")
+		self.addCleanup(logo.unlink)
+
+		jobs = frappe.db.count("POS Print Job")
+		company = frappe.db.get_value("POS Profile", self.profile, "company")
+		had = frappe.db.get_value("Company", company, "company_logo")
+		self.addCleanup(frappe.clear_document_cache, "Company", company)
+		self.addCleanup(frappe.db.set_value, "Company", company, "company_logo", had)
+		frappe.db.set_value("Company", company, "company_logo", "/files/rpos-test-logo.png")
+		frappe.clear_document_cache("Company", company)
+		page = shift_api.view_till_report(entry)
+
+		self.assertEqual(frappe.db.count("POS Print Job"), jobs)
+		sales = service.shift_report_context(pos_profile=self.profile, opening_entry=entry)["report"]["sales"]
+		self.assertIn(f"{sales:.2f}", page["html"])
+		self.assertIn("+37.00", page["html"])
+		self.assertNotIn("<script", page["html"])
+		self.assertIn("data:image/png;base64,", page["html"])
+		self.assertNotIn("file://", page["html"])
+		self.assertIn(self.profile, page["title"])
+
+	def test_a_logo_is_inside_the_page_where_a_site_is_served_from(self):
+		"""Its path is relative there, and a company with a logo printed nothing at all."""
+		logo = pathlib.Path(frappe.get_site_path("public", "files", "rpos-test-logo.png")).resolve()
+		logo.write_bytes(b"logo")
+		self.addCleanup(logo.unlink)
+		relative = os.path.relpath(frappe.get_site_path())
+		with patch.object(frappe.local, "site_path", relative):
+			found = service.logo_url(frappe._dict(company_logo="/files/rpos-test-logo.png"))
+		self.assertEqual(found, "data:image/png;base64," + base64.b64encode(b"logo").decode())
+
+	def test_only_who_reads_the_report_sees_it(self):
+		from restaurant_pos.api import shift as shift_api
+
+		with (
+			patch.object(shift_api.reporting, "may_read", return_value=False),
+			self.assertRaises(frappe.PermissionError),
+		):
+			shift_api.view_till_report(self._till())
 
 	def test_the_button_is_refused_on_a_terminal_with_no_printer(self):
 		"""`D-148` — refused before promising: the paper comes out behind the cashier."""

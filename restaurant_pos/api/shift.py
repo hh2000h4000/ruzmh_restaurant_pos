@@ -100,6 +100,17 @@ def print_till_report(opening_entry: str, queue_id: str | None = None) -> dict:
 
 
 @frappe.whitelist()
+def view_till_report(opening_entry: str) -> dict:
+	"""The same report on the reader's own screen, as ``{"title", "html"}`` (`D-506`).
+
+	For Ruzmh: whoever reads it sits in an office, with no till and no receipt
+	printer. Reads only, and only for who may read the report it is opened from.
+	"""
+	reporting.assert_may_read("Shift Sales")
+	return printing.shift_report_page(opening_entry)
+
+
+@frappe.whitelist()
 @retried
 def open_day(pos_profile: str, title: str | None = None, queue_id: str | None = None) -> dict:
 	"""Start the branch's day (FR-8.1)."""

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import base64
 import io
+import mimetypes
 import pathlib
 import subprocess
 from dataclasses import dataclass
@@ -851,6 +852,51 @@ def print_shift_report(
 		return None
 
 
+def shift_report_page(opening_entry: str) -> dict:
+	"""A drawer's report as a page to read in an office, away from any printer (`D-506`).
+
+	The paper's own template and figures. A browser differs in two ways: it reads a
+	page as markup, so what a cashier typed is escaped; and the sizes in the template
+	are a print head's dots.
+	"""
+	from restaurant_pos.setup.print_templates import ROOT_PX
+
+	pos_profile = frappe.db.get_value("POS Opening Entry", opening_entry, "pos_profile")
+	context = shift_report_context(pos_profile=pos_profile, opening_entry=opening_entry)
+	context["company"] = context["company"].as_dict()
+	context = _escaped(context)
+
+	printer = _cashier_printer(pos_profile)
+	paper_width, branch = (
+		frappe.db.get_value("POS Printer", printer, ["paper_width", "branch"])
+		if printer
+		else ("80mm", _branch_of_profile(pos_profile))
+	)
+	template = resolve_template("shift_report", paper_width=paper_width, branch=branch)
+	# Last, so it is what holds: the same line length, at a size a screen reads.
+	wide = PAPER_DOTS[paper_width] / ROOT_PX[paper_width]
+	fit = (
+		f"@page {{ margin: 12mm; }} body {{ max-width: {wide:.2f}rem; margin: 0 auto; }}"
+		# Printed, the roll's own width, which puts an ordinary drawer on one sheet.
+		" html { font-size: 16px; } @media print { html { font-size: 12px; } }"
+	)
+	number = context["report"].get("z_number") or ""
+	return {
+		"title": f"{_('Shift Report')} {context['kind']}{number} - {pos_profile} - {context['closed']}",
+		"html": f"<!doctype html>{render_html(template, context)}<style>{fit}</style>",
+	}
+
+
+def _escaped(value):
+	if isinstance(value, str):
+		return frappe.utils.escape_html(value)
+	if isinstance(value, dict):
+		return frappe._dict({key: _escaped(one) for key, one in value.items()})
+	if isinstance(value, list | tuple):
+		return [_escaped(one) for one in value]
+	return value
+
+
 def shift_report_context(
 	*, pos_profile: str | None = None, opening_entry: str | None = None, shift: str | None = None
 ) -> dict:
@@ -1027,12 +1073,12 @@ def _receipt_loyalty(invoice, order) -> dict | None:
 
 
 def logo_url(company) -> str | None:
-	"""The company logo as something wkhtmltoimage can actually open.
+	"""The company logo, carried inside the page itself.
 
-	It renders with `--enable-local-file-access` and no network, so the
-	`/files/...` URL stored on the Company fetches nothing at all — the receipt
-	prints with a broken-image box where the logo should be. It needs the file
-	on disk.
+	A page is drawn by wkhtmltoimage with no network, by the till's browser, and in
+	an office: `/files/...` opens in one of them and a path on the server in another.
+	A path also raised where a site is served, and a company with a logo printed
+	nothing at all (`D-506`).
 
 	Returns nothing when no logo is set or the file has been deleted, and the
 	template simply omits it: a missing logo must not cost a customer a receipt.
@@ -1042,7 +1088,10 @@ def logo_url(company) -> str | None:
 		return None
 
 	path = pathlib.Path(frappe.get_site_path("public", url.lstrip("/")))
-	return path.as_uri() if path.exists() else None
+	if not path.is_file():
+		return None
+	kind = mimetypes.guess_type(path.name)[0] or "image/png"
+	return f"data:{kind};base64,{base64.b64encode(path.read_bytes()).decode()}"
 
 
 def _receipt_order(order_name: str | None):

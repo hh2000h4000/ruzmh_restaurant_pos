@@ -34,6 +34,7 @@ from restaurant_pos.utils.sale_doc import SALE
 DIMENSIONS = {
 	"day": ("Day", 110),
 	"hour": ("Hour", 80),
+	"time": ("Time", 80),
 	"shift": ("Shift", 160),
 	"invoice": ("Invoice", 150),
 	"item_group": ("Item Group", 150),
@@ -49,11 +50,13 @@ DIMENSIONS = {
 	"coupon": ("Coupon", 120),
 }
 #: Read in their own order; the rest put the most money first.
-IN_ORDER = ("day", "hour", "shift", "invoice")
+IN_ORDER = ("day", "hour", "time", "shift", "invoice")
+#: Read by the clock, where half past midnight ends the evening it belongs to.
+CLOCK = ("hour", "time")
 
 FIGURES = {
-	"bills": "Bills",
-	"qty": "Net Quantity",
+	"bills": "Number of Bills",
+	"qty": "Item Quantity",
 	"price": "Average Price",
 	"discount": "Total Discount",
 	"offer_amount": "Offer Discount",
@@ -173,10 +176,14 @@ def _bills_with_rows(filters, asked: set, *, costed: bool):
 				"coupon": bill.get("coupon"),
 				"bill": None if bill["against"] else name,
 			}
-			if "day" in asked:
-				about["day"] = str(period.day_of(bill["branch"], at))
-			if "hour" in asked:
-				about["hour"] = f"{at.hour:02d}:00"
+			if asked & {"day", *CLOCK}:
+				day = period.day_of(bill["branch"], at)
+				about |= {
+					"day": str(day),
+					"hour": f"{at.hour:02d}:00",
+					"time": f"{at.hour:02d}:{at.minute:02d}",
+					"past_midnight": at.date() > day,
+				}
 			if drawer:
 				about["shift"] = drawer(bill["till"], bill["user"], get_datetime(bill["settled_at"]))
 			rows = _of_bill(bill, dishes[name], whole=not filters.item_group, costed=costed)
@@ -326,6 +333,8 @@ class _Cube:
 		self.count_bills = bills
 		self.lines: dict[tuple, _Sum] = {}
 		self.shown: dict[tuple, dict] = {}
+		#: The times, each with what it is under, that came after their day's midnight.
+		self.past_midnight: set[tuple] = set()
 		#: Whether a bill paid two ways was shared between its items.
 		self.shared = False
 
@@ -352,6 +361,8 @@ class _Cube:
 				self.shown[key] = {
 					name: value or nameless for name, value in zip(self.dims, said, strict=True)
 				}
+			if bill.get("past_midnight"):
+				self.past_midnight.update(key[: at + 1] for at, name in enumerate(self.dims) if name in CLOCK)
 			figures = line.figures
 			for at, figure in enumerate(SUMS):
 				figures[at] += row[figure]
@@ -383,7 +394,12 @@ def _table(cube: _Cube, figures: list[str], *, levels, message):
 
 	def place(key: tuple) -> list:
 		return [
-			(0.0 if name in IN_ORDER else -sums[key[: at + 1]].figures[TOTAL], str(key[at]))
+			(
+				key[: at + 1] in cube.past_midnight
+				if name in IN_ORDER
+				else -sums[key[: at + 1]].figures[TOTAL],
+				str(key[at]),
+			)
 			for at, name in enumerate(dims)
 		]
 

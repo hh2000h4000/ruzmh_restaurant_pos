@@ -215,8 +215,8 @@ def catalog() -> dict:
 			hint="A shift is counted whole on the day it was closed, even if it was opened the day before.",
 			# One button on each line; Ruzmh's server calls it as the reader.
 			row_action={
-				"label": "Print Report",
-				"method": "restaurant_pos.api.shift.print_till_report",
+				"label": "View Report",
+				"method": "restaurant_pos.api.shift.view_till_report",
 				"args": {"opening_entry": "opening"},
 			},
 		),

@@ -56,7 +56,7 @@ import {
 } from "@/composables/useCustomerDisplay";
 import { useDismiss } from "@/composables/useDismiss";
 import { useOpenOrders } from "@/composables/useOpenOrders";
-import { formatNumber, t, tn } from "@/i18n";
+import { formatNumber, hoursSince, sinceWhen, t, tn } from "@/i18n";
 import { unlockSound } from "@/sound";
 import { receiptProblem } from "@/printing/direct";
 import { useAlertsStore } from "@/stores/alerts";
@@ -239,6 +239,20 @@ watch(
 const ALERTS_EVERY_MS = 30_000;
 let alertsTimer: ReturnType<typeof setInterval> | null = null;
 
+/**
+ * A day open longer than a day was forgotten (`D-468`), and the drawer left open
+ * with it never asks (`D-507`). Read off the bell's clock; the server is asked
+ * once when it turns true, in case another till closed it.
+ */
+const clock = ref(Date.now());
+const longDay = computed(() => {
+  const openedAt = shift.state?.day.opened_at;
+  return openedAt && hoursSince(openedAt, clock.value) >= 24 ? sinceWhen(openedAt) : null;
+});
+watch(longDay, (since) => {
+  if (since) void shift.refresh();
+});
+
 // A receipt just failed here (`D-487`): in the bell once the agent's report is in,
 // not at the next half minute.
 watch(receiptProblem, (problem) => {
@@ -251,7 +265,9 @@ function startAlerts(): void {
   // What is finished or running low rides the same clock (`D-321`): another
   // till marks the soup, and this one hears within half a minute.
   void stock.refresh();
+  clock.value = Date.now();
   alertsTimer = setInterval(() => {
+    clock.value = Date.now();
     void alerts.refresh();
     void stock.refresh();
   }, ALERTS_EVERY_MS);
@@ -453,6 +469,8 @@ const viewingReport = ref(false);
 const movingCash = ref(false);
 const sellingGiftCard = ref(false);
 const closingDay = ref(false);
+/** The day is being closed to open a drawer on a new one (`D-507`). */
+const startingNewDay = ref(false);
 const installingAgent = ref(false);
 const showingDevice = ref(false);
 const choosingDisplay = ref(false);
@@ -1052,6 +1070,13 @@ function maySell(): boolean {
 function openShiftFromNotice(): void {
   askingForShift.value = false;
   openingTill.value = true;
+}
+
+function onDayDialogClosed(): void {
+  closingDay.value = false;
+  // Back to the drawer they came to open — unless they thought better of it.
+  if (startingNewDay.value && !shift.dayOpen) openingTill.value = true;
+  startingNewDay.value = false;
 }
 
 /**
@@ -1672,6 +1697,21 @@ async function send(): Promise<void> {
               {{ t("home.terminalDisabledHint") }}
             </p>
             <p
+              v-if="longDay"
+              role="status"
+              data-long-day
+              class="flex items-center gap-3 rounded-rpos bg-status-reserved/10 p-3 text-sm text-status-reserved"
+            >
+              <span class="min-w-0 flex-1">{{ t("shift.longDay", { since: longDay }) }}</span>
+              <button
+                type="button"
+                class="min-h-tap shrink-0 rounded-rpos border border-current px-3 font-medium"
+                @click="closingDay = true"
+              >
+                {{ t("shift.closeDay") }}
+              </button>
+            </p>
+            <p
               v-if="startupError"
               role="alert"
               class="rounded-rpos bg-danger/10 p-3 text-sm text-danger"
@@ -2233,6 +2273,11 @@ async function send(): Promise<void> {
     <OpenTillDialog
       :open="openingTill"
       @close="onTillOpened"
+      @close-day="
+        openingTill = false;
+        startingNewDay = true;
+        closingDay = true;
+      "
     />
 
     <TillReportDialog
@@ -2265,7 +2310,7 @@ async function send(): Promise<void> {
 
     <CloseDayDialog
       :open="closingDay"
-      @close="closingDay = false"
+      @close="onDayDialogClosed"
     />
 
     <LineDetailDialog

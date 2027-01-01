@@ -461,6 +461,15 @@ export const messages = {
   "roster.needsHr": "Attendance needs the HR app. Ask an administrator to install it.",
   "shift.openTill": "Open a shift",
   "shift.openTillTitle": "Open a new shift",
+  "shift.earlierDayTitle": "The day is still open",
+  "shift.earlierDay":
+    "This branch's day has been open since {since}. Close it and start a new one, or carry on with it?",
+  "shift.earlierDayManager":
+    "This branch's day has been open since {since}. If it was forgotten, call a manager to close it.",
+  "shift.closeEarlierDay": "Close it and start a new day",
+  "shift.keepEarlierDay": "Carry on with it",
+  "shift.longDay":
+    "The day has been open since {since}. Its sales reach the accounts only once it is closed.",
   "shift.openingTotal": "Opening total",
   "shift.closeTill": "Close the shift",
   "shift.printReport": "Print shift report (X)",

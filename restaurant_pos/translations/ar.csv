@@ -1990,3 +1990,5 @@ Bills and Their Items,الفواتير بأصنافها
 Expected (all payment methods),المتوقع (كل طرق الدفع)
 Counted (all payment methods),المعدود (كل طرق الدفع)
 "A shift is counted whole on the day it was closed, even if it was opened the day before.",المناوبة تنحسب كاملة في يوم إقفالها حتى لو انفتحت في اليوم اللي قبله.
+"The till's sales of these days are not in the accounts yet, and could not be added once the period is closed: {0} Close the day at the till, or choose «Post a branch now» in the POS Posting Batch list. A posting that failed says why there.","مبيعات هذي الأيام ما دخلت الحسابات للحين، وإذا أقفلت الفترة ما تقدر تدخل بعدها: {0} أقفل اليوم من الكاشير، أو اضغط «رحّل فرع الآن» في قائمة دفعة ترحيل نقاط البيع. والترحيل اللي فشل مكتوب سببه هناك."
+and {0} more days,و{0} أيام غيرها

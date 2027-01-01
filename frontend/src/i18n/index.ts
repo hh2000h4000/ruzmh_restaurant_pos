@@ -215,15 +215,17 @@ export function timeOnly(value: string): string {
  * the welcome screen and the manager's roster (`CLAUDE.md` §5.5).
  */
 export function sinceWhen(value: string): string {
-  const at = parse(value);
-  const now = new Date();
+  return isToday(value) ? timeOnly(value) : `${dateOnly(value)} ${timeOnly(value)}`;
+}
 
-  const sameDay =
-    at.getFullYear() === now.getFullYear() &&
-    at.getMonth() === now.getMonth() &&
-    at.getDate() === now.getDate();
+/** Whether a server timestamp is of today's date. */
+export function isToday(value: string): boolean {
+  return parse(value).toDateString() === new Date().toDateString();
+}
 
-  return sameDay ? timeOnly(value) : `${dateOnly(value)} ${timeOnly(value)}`;
+/** Hours from a server timestamp to ``now``, in milliseconds since the epoch. */
+export function hoursSince(value: string, now: number): number {
+  return (now - parse(value).getTime()) / 3_600_000;
 }
 
 export function setLocale(next: Locale): void {

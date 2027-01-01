@@ -3,7 +3,7 @@ import { computed, ref, watch } from "vue";
 
 import BaseDialog from "@/components/BaseDialog.vue";
 import TillCount, { type CountRow } from "@/components/shift/TillCount.vue";
-import { formatNumber, t } from "@/i18n";
+import { formatNumber, isToday, sinceWhen, t } from "@/i18n";
 import { useSessionStore } from "@/stores/session";
 import { useShiftStore } from "@/stores/shift";
 
@@ -25,9 +25,14 @@ import { useShiftStore } from "@/stores/shift";
  * **Only cash is asked for** (`D-329`). A platform, a card machine and a gift
  * card never put anything in a till before the first sale, so a float against
  * one would inflate an expected figure for money that does not exist (D-029).
+ *
+ * **And first, whose day it is** (`D-507`). A drawer joins the day already open,
+ * and one forgotten last night was joined without a word: two days in one Z, and
+ * nothing in the accounts. Asked whenever the day began on an earlier date, and
+ * never refused: at one in the morning it is simply tonight.
  */
 const props = defineProps<{ open: boolean }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; closeDay: [] }>();
 
 const session = useSessionStore();
 const shift = useShiftStore();
@@ -51,11 +56,28 @@ const rows = computed<CountRow[]>(() => methods.value.map((method) => ({ method 
 
 const floats = ref<Record<string, string>>({});
 
+/** Since when, if the day began on an earlier date and nobody has said to carry on. */
+const keepDay = ref(false);
+const earlierDay = computed(() => {
+  const openedAt = shift.state?.day.opened_at;
+  return openedAt && !isToday(openedAt) && !keepDay.value ? sinceWhen(openedAt) : null;
+});
+
+/** Ending somebody else's day is a right of its own (BR-045); the server checks it again. */
+const mayCloseDay = computed(
+  () =>
+    session.can("can_close_shift") &&
+    (Boolean(shift.state?.day.is_mine) || session.can("can_close_others_shift")),
+);
+
 watch(
   () => props.open,
   (isOpen) => {
     if (!isOpen) return;
     floats.value = Object.fromEntries(methods.value.map((method) => [method, "0"]));
+    keepDay.value = false;
+    // A till left on since last night still holds last night's answer.
+    void shift.refresh();
   },
 );
 
@@ -81,6 +103,35 @@ async function confirm(): Promise<void> {
 
 <template>
   <BaseDialog
+    v-if="earlierDay"
+    :open="open"
+    :title="t('shift.earlierDayTitle')"
+    @close="emit('close')"
+  >
+    <p class="mb-4 text-sm">
+      {{ t(mayCloseDay ? "shift.earlierDay" : "shift.earlierDayManager", { since: earlierDay }) }}
+    </p>
+    <div class="flex flex-wrap gap-2">
+      <button
+        type="button"
+        class="min-h-tap flex-1 rounded-rpos border border-line px-3"
+        @click="keepDay = true"
+      >
+        {{ t("shift.keepEarlierDay") }}
+      </button>
+      <button
+        v-if="mayCloseDay"
+        type="button"
+        class="min-h-tap flex-1 rounded-rpos bg-primary px-3 font-medium text-primary-contrast"
+        @click="emit('closeDay')"
+      >
+        {{ t("shift.closeEarlierDay") }}
+      </button>
+    </div>
+  </BaseDialog>
+
+  <BaseDialog
+    v-else
     :open="open"
     :title="t('shift.openTillTitle')"
     pad

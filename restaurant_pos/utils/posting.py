@@ -39,6 +39,7 @@ from restaurant_pos.utils import bell
 from restaurant_pos.utils.bulk import get_all_in
 from restaurant_pos.utils.permissions import server_rights
 from restaurant_pos.utils.sale_doc import LINE_COST, POSTED_ENTRY, RETURNED_LINE, SALE, SALE_ITEM, WASTED
+from restaurant_pos.utils.sold_items import still_accepted
 
 BATCH = "POS Posting Batch"
 
@@ -48,8 +49,10 @@ DONE = ("Posted", "Nothing To Post")
 SAVEPOINT = "rpos_posting_step"
 
 
-def post_branch(branch: str, shift: str | None = None) -> list[str]:
+def post_branch(branch: str, shift: str | None = None, before=None) -> list[str]:
 	"""Post every sale of ``branch`` that is not posted yet. Returns the batches it ran.
+
+	``before`` leaves the sales of that date and after it unclaimed.
 
 	Batches left unfinished by an earlier run are finished first, oldest date
 	first: a day's stock is not taken before the day before it (`docs/14` §7.1).
@@ -61,7 +64,7 @@ def post_branch(branch: str, shift: str | None = None) -> list[str]:
 	# everything claimed and posted.
 	frappe.db.get_value("Branch", branch, "name", for_update=True)
 
-	for date in _unclaimed_dates(branch):
+	for date in _unclaimed_dates(branch, before):
 		_claim(branch, date, shift)
 	return _finish(branch)
 
@@ -69,12 +72,20 @@ def post_branch(branch: str, shift: str | None = None) -> list[str]:
 def retry_unfinished() -> None:
 	"""Every hour: run again what an earlier posting left unfinished (`D-317`).
 
-	**Only what was already claimed.** Sales nobody has claimed belong to a day
-	still open, and they wait for its close — or for someone who asks.
+	**And what was never begun** (`D-508`). A day's posting is one background job,
+	and a server restarted under it left no batch: nothing failed, nothing rang,
+	and the sales stayed out. The sales of a day still open wait for its close.
 	"""
-	for branch in frappe.get_all(BATCH, filters={"status": ("!=", "Posted")}, pluck="branch", distinct=True):
-		frappe.db.get_value("Branch", branch, "name", for_update=True)
-		_finish(branch)
+	unfinished = set(
+		frappe.get_all(BATCH, filters={"status": ("!=", "Posted")}, pluck="branch", distinct=True)
+	)
+	for branch in frappe.get_all("Branch", pluck="name"):
+		opened = frappe.db.get_value(
+			"Restaurant Shift", {"branch": branch, "status": "open"}, "opened_at", order_by="opened_at asc"
+		)
+		before = getdate(opened) if opened else None
+		if branch in unfinished or _unclaimed_dates(branch, before):
+			post_branch(branch, before=before)
 
 
 def post_now(branch: str) -> None:
@@ -127,7 +138,7 @@ def _run(batch):
 
 		frappe.db.savepoint(SAVEPOINT)
 		try:
-			with server_rights():
+			with server_rights(), still_accepted(_items_of(batch)):
 				made = step(batch)
 		except Exception as error:
 			frappe.db.rollback(save_point=SAVEPOINT)
@@ -201,8 +212,10 @@ def _unposted(branch: str):
 	)
 
 
-def _unclaimed_dates(branch: str) -> list:
+def _unclaimed_dates(branch: str, before=None) -> list:
 	invoice, unposted = _unposted(branch)
+	if before:
+		unposted &= invoice.posting_date < before
 	rows = frappe.qb.from_(invoice).select(invoice.posting_date).distinct().where(unposted).run()
 	return sorted(row[0] for row in rows)
 
@@ -584,6 +597,21 @@ def _post_stock(batch) -> dict:
 	if wasted:
 		made["waste_entry"] = _waste_entry(batch, wasted)
 	return made
+
+
+def _items_of(batch) -> set[str]:
+	"""Everything the batch's bills name: their lines, and the recipes under them."""
+	found = set()
+	for doctype in (SALE_ITEM, "Packed Item"):
+		row = frappe.qb.DocType(doctype)
+		found.update(
+			frappe.qb.from_(row)
+			.select(row.item_code)
+			.distinct()
+			.where((row.parenttype == SALE) & row.parent.isin(_invoices_in(batch)))
+			.run(pluck=True)
+		)
+	return found
 
 
 def _invoices_in(batch, is_return: int | None = None):

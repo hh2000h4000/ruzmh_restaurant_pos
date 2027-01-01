@@ -49,6 +49,7 @@ from restaurant_pos.utils.permissions import (
 	get_pos_permission_set,
 )
 from restaurant_pos.utils.sale_doc import SALE
+from restaurant_pos.utils.sold_items import still_accepted
 
 #: Anything below this is float noise, not a shortfall (BR-022).
 TOLERANCE = 0.005
@@ -901,9 +902,10 @@ def _create_sales_invoice(order, payments):
 		invoice.remarks = f"{invoice.remarks} | {_('Loyalty points')}: {points}"
 
 	invoice.flags.ignore_permissions = True
-	invoice.insert()
-	_take_the_invoices_figure(order, invoice, payments)
-	invoice.submit()
+	with still_accepted(row.item_code for row in invoice.items):
+		invoice.insert()
+		_take_the_invoices_figure(order, invoice, payments)
+		invoice.submit()
 	return invoice
 
 

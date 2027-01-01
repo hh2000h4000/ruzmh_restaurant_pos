@@ -34,6 +34,7 @@ from restaurant_pos.utils.permissions import (
 )
 from restaurant_pos.utils.sale_doc import RETURNED_LINE, SALE, SALE_ITEM, WASTED
 from restaurant_pos.utils.shift import assert_may_sell, selling_till
+from restaurant_pos.utils.sold_items import still_accepted
 from restaurant_pos.utils.totals import money
 
 #: Why a bill is being reversed, and what ZATCA calls that (D-065).
@@ -450,7 +451,8 @@ def _compose(invoice: str, wanted: dict[str, float], wasted: dict[str, bool] | N
 	# Before ERPNext fills it, as the sale does: it reads the guest's address, and
 	# a cashier who did not write that guest down was refused the return (`D-452`).
 	credit.flags.ignore_permissions = True
-	credit.set_missing_values()
+	with still_accepted(row.item_code for row in credit.items):
+		credit.set_missing_values()
 	# **On the total the sale took it off** (`D-473`). ERPNext has just refilled this
 	# from the POS Profile, whose default is the grand total: where VAT goes on
 	# top, the discount came back smaller and the guest got more than they paid.
@@ -538,8 +540,9 @@ def _build_credit_note(
 	credit.rpos_daily_number = numbering.next_order_number(branch=order.branch, shift=order.restaurant_shift)
 
 	credit.flags.ignore_permissions = True
-	credit.insert()
-	credit.submit()
+	with still_accepted(row.item_code for row in credit.items):
+		credit.insert()
+		credit.submit()
 
 	# `D-258` — and the money goes back where it came from. After the submit for
 	# the reason the sale's own card entries come after the invoice (`D-256`): a

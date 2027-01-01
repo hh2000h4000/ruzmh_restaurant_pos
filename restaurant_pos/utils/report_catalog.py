@@ -363,6 +363,7 @@ def catalog() -> dict:
 		"today": f"{HERE}.today",
 		"overview": f"{HERE}.overview",
 		"not_posted": f"{HERE}.not_posted",
+		"warnings": "restaurant_pos.utils.posting_watch.warnings",
 		"reports": {key: {**reports[key], "group": group} for group, keys in GROUPS.items() for key in keys},
 	}
 

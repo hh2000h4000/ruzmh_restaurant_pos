@@ -17,10 +17,15 @@ is the server's and the gate is the batches' own read permission.
 
 import frappe
 from frappe import _
-from frappe.utils import add_to_date, now_datetime, pretty_date
+from frappe.utils import add_to_date, format_date, now_datetime, pretty_date
+
+from restaurant_pos.utils import posting, reporting
 
 #: A scheduler that has run nothing for this long is stopped: `sweep_jobs` runs every minute.
 SCHEDULER_SILENT_MINUTES = 15
+
+#: Warnings of each kind: past this the list is the desk's.
+MOST = 10
 
 
 def _card(value: int, doctype: str, filters: dict) -> dict:
@@ -39,10 +44,71 @@ def days_left_open() -> dict:
 	By the hours, not the date: an evening still serving at one in the morning is
 	a day at work, not one somebody forgot (`D-468`).
 	"""
-	since = str(add_to_date(now_datetime(), days=-1, as_datetime=True))
-	filters = {"status": "open", "opened_at": ["<", since]}
-	count = frappe.db.count("Restaurant Shift", {"status": "open", "opened_at": ("<", since)})
-	return _card(count, "Restaurant Shift", filters)
+	filters = _left_open()
+	return _card(frappe.db.count("Restaurant Shift", filters), "Restaurant Shift", filters)
+
+
+def _left_open() -> dict:
+	return {
+		"status": "open",
+		"opened_at": ["<", str(add_to_date(now_datetime(), days=-1, as_datetime=True))],
+	}
+
+
+def warnings(company: str | None = None) -> list[dict]:
+	"""The same two, in words, for the home page of the simple screens (`D-509`).
+
+	An owner who works there never opens the desk, so neither its bell nor its
+	cards reach them, and a day that failed to post was nobody's news. Empty is
+	the ordinary answer. Oldest first, for the reader's own branches.
+	"""
+	if not frappe.has_permission(posting.BATCH, "read"):
+		return []
+	within = reporting.branches(frappe._dict(company=company))
+	mine = {} if within is None else {"branch": ("in", within)}
+
+	found = []
+	for batch in frappe.get_all(
+		posting.BATCH,
+		filters={"status": "Failed", **mine},
+		fields=["name", "branch", "posting_date", "accounting_status", "error"],
+		order_by="posting_date asc",
+		limit=MOST,
+	):
+		said = (
+			_("The stock used by the sales of {0} on {1} was not taken off")
+			if batch.accounting_status in posting.DONE
+			else _("The sales of {0} on {1} are not in the accounts")
+		)
+		found.append(
+			{
+				"key": batch.name,
+				"title": said.format(batch.branch, format_date(batch.posting_date)),
+				"detail": batch.error or "",
+				"action": {
+					"label": _("Post now"),
+					"method": "restaurant_pos.api.posting.post_now",
+					"args": {"branch": batch.branch},
+				},
+			}
+		)
+	for day in frappe.get_all(
+		"Restaurant Shift",
+		filters={**_left_open(), **mine},
+		fields=["name", "branch", "opened_at"],
+		order_by="opened_at asc",
+		limit=MOST,
+	):
+		found.append(
+			{
+				"key": day.name,
+				"title": _("The day of {0} has been open since {1}").format(
+					day.branch, format_date(day.opened_at)
+				),
+				"detail": _("Its sales reach the accounts only once the day is closed at the till."),
+			}
+		)
+	return found
 
 
 def negative_stock() -> dict:

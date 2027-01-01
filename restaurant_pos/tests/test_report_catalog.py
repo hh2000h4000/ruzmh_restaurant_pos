@@ -80,7 +80,7 @@ class TestTheList(CatalogTestBase):
 			"restaurant_pos.utils.report_catalog.catalog", frappe.get_hooks("simple_screens_reports")
 		)
 		given = report_catalog.catalog()
-		for name in ("today", "overview", "not_posted"):
+		for name in ("today", "overview", "not_posted", "warnings"):
 			self.assertTrue(callable(frappe.get_attr(given[name])))
 
 	def test_every_filter_is_one_the_report_reads(self):

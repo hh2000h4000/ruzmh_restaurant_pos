@@ -22,4 +22,8 @@ def post_now(branch: str) -> dict:
 		frappe.throw(_("Branch {0} does not exist.").format(branch))
 
 	service.post_now(branch)
-	return {"queued": True}
+	# `message` is what the simple screens show under the button (`docs/19`).
+	return {
+		"queued": True,
+		"message": _("Posting {0} has started. Refresh the page in a minute.").format(branch),
+	}
